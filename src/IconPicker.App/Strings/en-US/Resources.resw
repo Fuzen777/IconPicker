@@ -757,6 +757,18 @@ Details were saved to {1}.</value>
   <data name="BuilderSizeSlider.Header" xml:space="preserve">
     <value>Icon Size</value>
   </data>
+  <data name="BuilderFillZoomSlider.Header" xml:space="preserve">
+    <value>Zoom</value>
+  </data>
+  <data name="BuilderFillShapeToggle.Header" xml:space="preserve">
+    <value>Fill Shape</value>
+  </data>
+  <data name="BuilderOutlineSlider.Header" xml:space="preserve">
+    <value>Outline</value>
+  </data>
+  <data name="BuilderOutlineColorButton.Label" xml:space="preserve">
+    <value>Outline Color</value>
+  </data>
   <data name="BuilderNameBox.Header" xml:space="preserve">
     <value>Name</value>
   </data>

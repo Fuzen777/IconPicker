@@ -52,6 +52,10 @@ public sealed partial class IconBuilderViewModel : ObservableObject
     private const double MaximumIconSizePercent = 100;
     private const double IconSizeWheelStep = 5;
 
+    /// <summary>The Zoom slider's range when the glyph fills its shape, in percent: 100 just covers the shape.</summary>
+    private const double MinimumFillZoomPercent = IconStyle.MinimumFillZoom * 100;
+    private const double MaximumFillZoomPercent = IconStyle.MaximumFillZoom * 100;
+
     private bool _isScaleChangedByHand;
 
     internal IconBuilderViewModel(IServiceProvider services, bool isForFolder)
@@ -106,7 +110,7 @@ public sealed partial class IconBuilderViewModel : ObservableObject
     public partial Color IconColor { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Shape), nameof(UsesBackgroundColor))]
+    [NotifyPropertyChangedFor(nameof(Shape), nameof(UsesBackgroundColor), nameof(ShowsIconSize), nameof(ShowsFillZoom))]
     public partial int ShapeIndex { get; set; }
 
     [ObservableProperty]
@@ -115,6 +119,23 @@ public sealed partial class IconBuilderViewModel : ObservableObject
     /// <summary>How much of the icon the glyph fills, in percent.</summary>
     [ObservableProperty]
     public partial double IconSizePercent { get; set; }
+
+    /// <summary>Whether the glyph covers its shape, clipped to it.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsIconSize), nameof(ShowsFillZoom))]
+    public partial bool IsFillShape { get; set; }
+
+    /// <summary>How far a glyph covering its shape is zoomed in, in percent.</summary>
+    [ObservableProperty]
+    public partial double FillZoomPercent { get; set; }
+
+    [ObservableProperty]
+    public partial Color OutlineColor { get; set; }
+
+    /// <summary>The outline's thickness, in percent of the icon's side; 0 draws none.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsOutlineColor))]
+    public partial double OutlineThicknessPercent { get; set; }
 
     [ObservableProperty]
     public partial bool IsSaveToMyIconsChecked { get; set; }
@@ -165,6 +186,13 @@ public sealed partial class IconBuilderViewModel : ObservableObject
 
     public bool UsesBackgroundColor => CurrentStyle.UsesBackgroundColor;
 
+    /// <summary>The Zoom slider replaces Icon Size while the glyph covers its shape.</summary>
+    public bool ShowsFillZoom => CurrentStyle.FillsShape;
+
+    public bool ShowsIconSize => !ShowsFillZoom;
+
+    public bool ShowsOutlineColor => OutlineThicknessPercent > 0;
+
     public bool IsSettingsPane => Pane == BuilderPane.Settings;
 
     public bool IsBuiltInIconsPane => Pane == BuilderPane.BuiltInIcons;
@@ -178,7 +206,15 @@ public sealed partial class IconBuilderViewModel : ObservableObject
 
     public string SaveToMyIconsText => Strings.Get(EditedIcon is null ? "BuilderSaveToMyIcons" : "BuilderSaveChangesToMyIcons");
 
-    public IconStyle CurrentStyle => new(IsRecolored && CanRecolor ? ColorText.ToHex(IconColor) : null, Shape, ColorText.ToHex(BackgroundColor), IconSizePercent / 100);
+    public IconStyle CurrentStyle => new(
+        IsRecolored && CanRecolor ? ColorText.ToHex(IconColor) : null,
+        Shape,
+        ColorText.ToHex(BackgroundColor),
+        IconSizePercent / 100,
+        IsFillShape,
+        FillZoomPercent / 100,
+        ColorText.ToHex(OutlineColor),
+        OutlineThicknessPercent / 100);
 
     /// <summary>Starts a new icon from nothing.</summary>
     public void Reset()
@@ -370,15 +406,25 @@ public sealed partial class IconBuilderViewModel : ObservableObject
         OnLookChanged();
     }
 
-    /// <summary>Moves the icon size by whole steps, as the mouse wheel over the slider does.</summary>
+    /// <summary>Moves the icon size, or the zoom while the glyph covers its shape, by whole steps, as the mouse wheel over the slider does.</summary>
     public void NudgeIconSize(int steps)
     {
+        if (ShowsFillZoom)
+        {
+            FillZoomPercent = Math.Clamp(Math.Round(FillZoomPercent) + (steps * IconSizeWheelStep), MinimumFillZoomPercent, MaximumFillZoomPercent);
+            return;
+        }
         IconSizePercent = Math.Clamp(Math.Round(IconSizePercent) + (steps * IconSizeWheelStep), MinimumIconSizePercent, MaximumIconSizePercent);
     }
 
-    /// <summary>Back to the shape's natural size, which then follows the shape again until the slider is moved.</summary>
+    /// <summary>Back to the shape's natural size, which then follows the shape again until the slider is moved; while the glyph covers its shape, back to just covering it.</summary>
     public void ResetIconSize()
     {
+        if (ShowsFillZoom)
+        {
+            FillZoomPercent = MinimumFillZoomPercent;
+            return;
+        }
         _isLoading = true;
         IconSizePercent = IconStyle.DefaultScale(Shape) * 100;
         _isLoading = false;
@@ -391,6 +437,26 @@ public sealed partial class IconBuilderViewModel : ObservableObject
         {
             _isScaleChangedByHand = true;
         }
+        OnLookChanged();
+    }
+
+    partial void OnIsFillShapeChanged(bool value)
+    {
+        OnLookChanged();
+    }
+
+    partial void OnFillZoomPercentChanged(double value)
+    {
+        OnLookChanged();
+    }
+
+    partial void OnOutlineColorChanged(Color value)
+    {
+        OnLookChanged();
+    }
+
+    partial void OnOutlineThicknessPercentChanged(double value)
+    {
         OnLookChanged();
     }
 
@@ -445,6 +511,10 @@ public sealed partial class IconBuilderViewModel : ObservableObject
         ShapeIndex = (int)style.Shape;
         BackgroundColor = ColorText.FromHex(style.BackgroundColor, default);
         IconSizePercent = style.ClampedScale * 100;
+        IsFillShape = style.FillShape;
+        FillZoomPercent = style.ClampedFillZoom * 100;
+        OutlineColor = ColorText.FromHex(style.OutlineColor, default);
+        OutlineThicknessPercent = style.ClampedOutlineThickness * 100;
     }
 
     private void OnLookChanged()
@@ -491,7 +561,7 @@ public sealed partial class IconBuilderViewModel : ObservableObject
     /// <summary>The colors of an icon that was saved or used join the recent colors, newest first.</summary>
     private void RememberColors(IconStyle style)
     {
-        var usedColors = new[] { style.UsesBackgroundColor ? style.BackgroundColor : null, style.IconColor }.OfType<string>().ToList();
+        var usedColors = new[] { style.UsesBackgroundColor ? style.BackgroundColor : null, style.IconColor, style.HasOutline ? style.OutlineColor : null }.OfType<string>().ToList();
         if (usedColors.Count == 0)
         {
             return;

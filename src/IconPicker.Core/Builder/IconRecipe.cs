@@ -15,15 +15,31 @@ public enum IconShape
     Folder,
 }
 
-/// <summary>How a built icon looks: its glyph's color, the shape behind it and how much of the shape the glyph fills.</summary>
+/// <summary>How a built icon looks: its glyph's color, the shape behind it, how much of the shape the glyph fills, and the shape's outline.</summary>
 /// <param name="IconColor">The color an SVG drawn in one color is recolored to (#RRGGBB), or null to keep its colors.</param>
 /// <param name="Shape">The background shape.</param>
 /// <param name="BackgroundColor">The shape's color (#RRGGBB); unused for <see cref="IconShape.None"/> and <see cref="IconShape.Folder"/>.</param>
 /// <param name="IconScale">How much of the icon the glyph fills, from <see cref="MinimumScale"/> to <see cref="MaximumScale"/>.</param>
-public sealed record IconStyle(string? IconColor, IconShape Shape, string BackgroundColor, double IconScale)
+/// <param name="FillShape">Whether the glyph covers the shape instead, clipped to it (cropped, centered, keeping its proportions); only for a shape taking a background color.</param>
+/// <param name="FillZoom">With <paramref name="FillShape"/>, how far the glyph is zoomed in: 1 just covers the shape, up to <see cref="MaximumFillZoom"/>.</param>
+/// <param name="OutlineColor">The outline's color (#RRGGBB).</param>
+/// <param name="OutlineThickness">The outline's thickness as a share of the icon's side, up to <see cref="MaximumOutlineThickness"/>; 0 draws none. Only for a shape taking a background color.</param>
+public sealed record IconStyle(
+    string? IconColor,
+    IconShape Shape,
+    string BackgroundColor,
+    double IconScale,
+    bool FillShape = false,
+    double FillZoom = IconStyle.MinimumFillZoom,
+    string OutlineColor = IconStyle.DefaultOutlineColor,
+    double OutlineThickness = 0)
 {
     public const double MinimumScale = 0.4;
     public const double MaximumScale = 1.0;
+    public const double MinimumFillZoom = 1.0;
+    public const double MaximumFillZoom = 3.0;
+    public const double MaximumOutlineThickness = 0.1;
+    public const string DefaultOutlineColor = "#FFFFFF";
 
     public static IconStyle Default { get; } = new(null, IconShape.None, "#0078D4", DefaultScale(IconShape.None));
 
@@ -42,6 +58,16 @@ public sealed record IconStyle(string? IconColor, IconShape Shape, string Backgr
     public bool UsesBackgroundColor => Shape is not (IconShape.None or IconShape.Folder);
 
     public double ClampedScale => Math.Clamp(double.IsFinite(IconScale) ? IconScale : 1.0, MinimumScale, MaximumScale);
+
+    public double ClampedFillZoom => Math.Clamp(double.IsFinite(FillZoom) ? FillZoom : MinimumFillZoom, MinimumFillZoom, MaximumFillZoom);
+
+    public double ClampedOutlineThickness => Math.Clamp(double.IsFinite(OutlineThickness) ? OutlineThickness : 0, 0, MaximumOutlineThickness);
+
+    /// <summary>Whether the glyph covers the shape, clipped to it: asked for, and the shape takes a background color.</summary>
+    public bool FillsShape => FillShape && UsesBackgroundColor;
+
+    /// <summary>Whether an outline is drawn: thicker than 0, and the shape takes a background color.</summary>
+    public bool HasOutline => UsesBackgroundColor && ClampedOutlineThickness > 0;
 }
 
 /// <summary>A saved icon's recipe: its look, where its glyph came from, and when it was made and last used. Kept as recipe.json beside the source it was built from.</summary>

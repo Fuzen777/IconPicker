@@ -20,6 +20,15 @@ public static class IconComposer
     /// <summary>Where the glyph's center sits on the folder: the middle of its front panel.</summary>
     private const float FolderEmblemCenterRatio = 0.58f;
 
+    /// <summary>How opaque a pixel must be to count as part of a glyph covering its shape, so faint shadows and edges don't.</summary>
+    private const byte ContentAlphaThreshold = 16;
+
+    /// <summary>The size a glyph covering its shape is first drawn at, to find where its visible part lies.</summary>
+    private const int CoverProbeSize = 256;
+
+    /// <summary>The largest a glyph covering its shape is drawn before being placed, which bounds memory when zooming far into a small glyph.</summary>
+    private const int MaximumCoverRenderSize = 2048;
+
     /// <summary>The icon at size × size as premultiplied BGRA, or null when the glyph can't be drawn.</summary>
     public static async Task<byte[]?> ComposeAsync(IIconGlyph glyph, IconStyle style, int size)
     {
@@ -27,11 +36,25 @@ public static class IconComposer
         {
             glyph = vectorGlyph.WithColor(iconColor);
         }
+        var shapeBounds = GetShapeBounds(size);
+        CoverPlacement? cover = null;
+        byte[]? glyphPixels = null;
         var glyphSize = Math.Max(1, (int)Math.Round(size * style.ClampedScale));
-        var glyphPixels = await glyph.RenderAsync(glyphSize).ConfigureAwait(false);
-        if (glyphPixels is null)
+        if (style.FillsShape)
         {
-            return null;
+            cover = await PlaceCoverAsync(glyph, shapeBounds, style.ClampedFillZoom).ConfigureAwait(false);
+            if (cover is null)
+            {
+                return null;
+            }
+        }
+        else
+        {
+            glyphPixels = await glyph.RenderAsync(glyphSize).ConfigureAwait(false);
+            if (glyphPixels is null)
+            {
+                return null;
+            }
         }
         var folderPixels = style.Shape == IconShape.Folder ? await RenderFolderAsync(size).ConfigureAwait(false) : null;
 
@@ -45,16 +68,51 @@ public static class IconComposer
             }
             else if (style.UsesBackgroundColor)
             {
-                DrawShape(canvas, style, size);
+                DrawShape(canvas, style, shapeBounds);
             }
-            var glyphX = (size - glyphSize) / 2;
-            var glyphY = style.Shape == IconShape.Folder ? (int)Math.Round(size * FolderEmblemCenterRatio - glyphSize / 2.0) : (size - glyphSize) / 2;
-            DrawPixels(canvas, glyphPixels, glyphSize, glyphX, Math.Clamp(glyphY, 0, size - glyphSize));
+            if (cover is not null)
+            {
+                DrawCover(canvas, style.Shape, shapeBounds, cover);
+            }
+            else
+            {
+                var glyphX = (size - glyphSize) / 2;
+                var glyphY = style.Shape == IconShape.Folder ? (int)Math.Round(size * FolderEmblemCenterRatio - glyphSize / 2.0) : (size - glyphSize) / 2;
+                DrawPixels(canvas, glyphPixels!, glyphSize, glyphX, Math.Clamp(glyphY, 0, size - glyphSize));
+            }
+            if (style.HasOutline)
+            {
+                DrawOutline(canvas, style, shapeBounds, size);
+            }
             canvas.Flush();
         }
         var pixels = new byte[size * size * 4];
         System.Runtime.InteropServices.Marshal.Copy(bitmap.GetPixels(), pixels, 0, pixels.Length);
         return pixels;
+    }
+
+    /// <summary>
+    /// The visible part of square premultiplied pixels (what is at least faintly opaque), or null when nothing is.
+    /// A picture that isn't square, or an icon with empty margins, covers its shape by this part rather than by its whole square.
+    /// </summary>
+    internal static SKRectI? FindContentBounds(byte[] premultipliedPixels, int size)
+    {
+        int left = size, top = size, right = -1, bottom = -1;
+        for (var y = 0; y < size; y++)
+        {
+            var rowOffset = y * size * 4;
+            for (var x = 0; x < size; x++)
+            {
+                if (premultipliedPixels[rowOffset + (x * 4) + 3] >= ContentAlphaThreshold)
+                {
+                    left = Math.Min(left, x);
+                    right = Math.Max(right, x);
+                    top = Math.Min(top, y);
+                    bottom = Math.Max(bottom, y);
+                }
+            }
+        }
+        return right < 0 ? null : new SKRectI(left, top, right + 1, bottom + 1);
     }
 
     /// <summary>The icon at every size, each drawn afresh so small sizes stay sharp, or null when the glyph can't be drawn.</summary>
@@ -77,25 +135,93 @@ public static class IconComposer
         return new BuiltIcon(IcoFileBuilder.Build(images), previewPng!);
     }
 
-    private static void DrawShape(SKCanvas canvas, IconStyle style, int size)
+    /// <summary>The glyph drawn at <see cref="RenderSize"/>, and where that square goes on the icon so its visible part covers the shape.</summary>
+    private sealed record CoverPlacement(byte[] Pixels, int RenderSize, SKRect Destination);
+
+    /// <summary>Where a shape sits: the whole icon but a thin margin.</summary>
+    private static SKRect GetShapeBounds(int size)
+    {
+        var margin = (float)Math.Round(size * ShapeMarginRatio);
+        return new SKRect(margin, margin, size - margin, size - margin);
+    }
+
+    /// <summary>The shape's outline as a path, within <paramref name="bounds"/>; the rounded square's corners shrink by <paramref name="radiusInset"/> so an inset outline stays concentric.</summary>
+    private static SKPath CreateShapePath(IconShape shape, SKRect bounds, float radiusInset = 0)
+    {
+        using var builder = new SKPathBuilder();
+        switch (shape)
+        {
+            case IconShape.Rounded:
+                var radius = Math.Max(0, ((bounds.Width + (radiusInset * 2)) * CornerRadiusRatio) - radiusInset);
+                builder.AddRoundRect(bounds, radius, radius);
+                break;
+            case IconShape.Circle:
+                builder.AddOval(bounds);
+                break;
+            default:
+                builder.AddRect(bounds);
+                break;
+        }
+        return builder.Detach();
+    }
+
+    private static void DrawShape(SKCanvas canvas, IconStyle style, SKRect bounds)
     {
         var color = SKColor.TryParse(style.BackgroundColor, out var parsedColor) ? parsedColor : SKColors.Gray;
         using var paint = new SKPaint { Color = color, IsAntialias = true, Style = SKPaintStyle.Fill };
-        var margin = (float)Math.Round(size * ShapeMarginRatio);
-        var bounds = new SKRect(margin, margin, size - margin, size - margin);
-        switch (style.Shape)
+        using var path = CreateShapePath(style.Shape, bounds);
+        canvas.DrawPath(path, paint);
+    }
+
+    /// <summary>The outline, drawn inside the shape's edge so the icon's margin stays clear; at least a pixel thick so small sizes keep it.</summary>
+    private static void DrawOutline(SKCanvas canvas, IconStyle style, SKRect bounds, int size)
+    {
+        var color = SKColor.TryParse(style.OutlineColor, out var parsedColor) ? parsedColor : SKColors.White;
+        var strokeWidth = Math.Max(1f, (float)(size * style.ClampedOutlineThickness));
+        var inset = strokeWidth / 2;
+        var strokeBounds = new SKRect(bounds.Left + inset, bounds.Top + inset, bounds.Right - inset, bounds.Bottom - inset);
+        using var paint = new SKPaint { Color = color, IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = strokeWidth };
+        using var path = CreateShapePath(style.Shape, strokeBounds, inset);
+        canvas.DrawPath(path, paint);
+    }
+
+    /// <summary>
+    /// Draws the glyph large enough that its visible part covers the shape (its shorter side across the shape's side, times the zoom), centered.
+    /// It is first drawn at a probe size to find that part, then again at the size it will be placed at, so it is barely resampled.
+    /// </summary>
+    private static async Task<CoverPlacement?> PlaceCoverAsync(IIconGlyph glyph, SKRect shapeBounds, double zoom)
+    {
+        var probePixels = await glyph.RenderAsync(CoverProbeSize).ConfigureAwait(false);
+        if (probePixels is null)
         {
-            case IconShape.Square:
-                canvas.DrawRect(bounds, paint);
-                break;
-            case IconShape.Rounded:
-                var radius = bounds.Width * CornerRadiusRatio;
-                canvas.DrawRoundRect(bounds, radius, radius, paint);
-                break;
-            case IconShape.Circle:
-                canvas.DrawOval(bounds, paint);
-                break;
+            return null;
         }
+        var coverSide = shapeBounds.Width * zoom;
+        var probeBounds = FindContentBounds(probePixels, CoverProbeSize) ?? new SKRectI(0, 0, CoverProbeSize, CoverProbeSize);
+        var visibleShare = Math.Min(probeBounds.Width, probeBounds.Height) / (double)CoverProbeSize;
+        var renderSize = (int)Math.Clamp(Math.Ceiling(coverSide / visibleShare), 1, MaximumCoverRenderSize);
+        var pixels = renderSize == CoverProbeSize ? probePixels : await glyph.RenderAsync(renderSize).ConfigureAwait(false);
+        if (pixels is null)
+        {
+            return null;
+        }
+        var contentBounds = FindContentBounds(pixels, renderSize) ?? new SKRectI(0, 0, renderSize, renderSize);
+        var scale = (float)(coverSide / Math.Min(contentBounds.Width, contentBounds.Height));
+        var contentCenterX = (contentBounds.Left + contentBounds.Right) / 2f;
+        var contentCenterY = (contentBounds.Top + contentBounds.Bottom) / 2f;
+        var left = shapeBounds.MidX - (contentCenterX * scale);
+        var top = shapeBounds.MidY - (contentCenterY * scale);
+        return new CoverPlacement(pixels, renderSize, new SKRect(left, top, left + (renderSize * scale), top + (renderSize * scale)));
+    }
+
+    private static void DrawCover(SKCanvas canvas, IconShape shape, SKRect shapeBounds, CoverPlacement cover)
+    {
+        using var image = SKImage.FromPixelCopy(SkiaPixels.SquareInfo(cover.RenderSize), cover.Pixels, cover.RenderSize * 4);
+        using var clip = CreateShapePath(shape, shapeBounds);
+        canvas.Save();
+        canvas.ClipPath(clip, SKClipOperation.Intersect, antialias: true);
+        canvas.DrawImage(image, cover.Destination, new SKSamplingOptions(SKCubicResampler.Mitchell));
+        canvas.Restore();
     }
 
     private static void DrawPixels(SKCanvas canvas, byte[] premultipliedPixels, int size, int x, int y)

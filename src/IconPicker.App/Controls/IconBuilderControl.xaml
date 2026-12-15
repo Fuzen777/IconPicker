@@ -166,6 +166,30 @@
             PresetColors="{x:Bind ViewModel.PresetColors}"
             RecentColors="{x:Bind ViewModel.RecentColors, Mode=OneWay}"
             Visibility="{x:Bind ViewModel.UsesBackgroundColor, Mode=OneWay}" />
+        <!-- Square, rounded square and circle only: the glyph covering the shape, and an outline drawn over it. -->
+        <StackPanel Spacing="12" Visibility="{x:Bind ViewModel.UsesBackgroundColor, Mode=OneWay}">
+          <ToggleSwitch x:Uid="BuilderFillShapeToggle" IsOn="{x:Bind ViewModel.IsFillShape, Mode=TwoWay}" />
+          <Grid ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Slider
+                x:Uid="BuilderOutlineSlider"
+                Maximum="10"
+                Minimum="0"
+                StepFrequency="0.5"
+                Value="{x:Bind ViewModel.OutlineThicknessPercent, Mode=TwoWay}" />
+            <controls:ColorPickerButton
+                x:Uid="BuilderOutlineColorButton"
+                Grid.Column="1"
+                VerticalAlignment="Bottom"
+                Color="{x:Bind ViewModel.OutlineColor, Mode=TwoWay}"
+                PresetColors="{x:Bind ViewModel.PresetColors}"
+                RecentColors="{x:Bind ViewModel.RecentColors, Mode=OneWay}"
+                Visibility="{x:Bind ViewModel.ShowsOutlineColor, Mode=OneWay}" />
+          </Grid>
+        </StackPanel>
 
         <!-- The wheel nudges it by 5%; a right-click puts back the shape's natural size (see the code-behind). -->
         <Slider
@@ -175,7 +199,18 @@
             Maximum="100"
             Minimum="40"
             StepFrequency="1"
-            Value="{x:Bind ViewModel.IconSizePercent, Mode=TwoWay}" />
+            Value="{x:Bind ViewModel.IconSizePercent, Mode=TwoWay}"
+            Visibility="{x:Bind ViewModel.ShowsIconSize, Mode=OneWay}" />
+        <!-- In its place while the glyph covers its shape: 100% just covers it; the wheel and a right-click work the same. -->
+        <Slider
+            x:Name="FillZoomSlider"
+            x:Uid="BuilderFillZoomSlider"
+            Margin="0,8,0,0"
+            Maximum="300"
+            Minimum="100"
+            StepFrequency="1"
+            Value="{x:Bind ViewModel.FillZoomPercent, Mode=TwoWay}"
+            Visibility="{x:Bind ViewModel.ShowsFillZoom, Mode=OneWay}" />
 
         <TextBox x:Uid="BuilderNameBox" Text="{x:Bind ViewModel.Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
       </StackPanel>

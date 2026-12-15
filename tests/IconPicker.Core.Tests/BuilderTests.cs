@@ -19,6 +19,12 @@ public sealed class BuilderTests
     /// <summary>A black square filling its viewBox: the glyph covers exactly its share of the icon.</summary>
     private static readonly byte[] SquareGlyphSvg = Encoding.UTF8.GetBytes("""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24"/></svg>""");
 
+    /// <summary>A black picture twice as wide as tall: drawn within a square, it leaves transparent bands above and below.</summary>
+    private static readonly byte[] WideGlyphSvg = Encoding.UTF8.GetBytes("""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 24"><rect width="48" height="24"/></svg>""");
+
+    /// <summary>A black square with a blue square in its middle third, to see how far a glyph is zoomed.</summary>
+    private static readonly byte[] TargetGlyphSvg = Encoding.UTF8.GetBytes("""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24"/><rect x="8" y="8" width="8" height="8" fill="#0000FF"/></svg>""");
+
     [TestMethod]
     public void IconRecipe_RoundTripsThroughJson()
     {
@@ -49,6 +55,149 @@ public sealed class BuilderTests
         Assert.AreEqual(IconStyle.MaximumScale, (IconStyle.Default with { IconScale = double.NaN }).ClampedScale);
         Assert.IsFalse((IconStyle.Default with { Shape = IconShape.Folder }).UsesBackgroundColor);
         Assert.IsTrue((IconStyle.Default with { Shape = IconShape.Square }).UsesBackgroundColor);
+    }
+
+    [TestMethod]
+    public void IconRecipe_WithFillAndOutline_RoundTripsThroughJson()
+    {
+        var recipe = new IconRecipe
+        {
+            Name = "Photo",
+            SourceFileName = "source.png",
+            Style = new IconStyle(null, IconShape.Circle, RedHex, 0.6, FillShape: true, FillZoom: 1.5, OutlineColor: GreenHex, OutlineThickness: 0.05),
+        };
+
+        var json = JsonSerializer.Serialize(recipe, IconRecipeJsonContext.Default.IconRecipe);
+
+        Assert.AreEqual(recipe, JsonSerializer.Deserialize(json, IconRecipeJsonContext.Default.IconRecipe));
+    }
+
+    [TestMethod]
+    public void IconRecipe_SavedBeforeFillAndOutline_LoadsWithThemOff()
+    {
+        const string json = """
+            {
+              "Name": "Music",
+              "SourceFileName": "source.svg",
+              "Style": { "IconColor": null, "Shape": "Rounded", "BackgroundColor": "#FF0000", "IconScale": 0.6 },
+              "Created": "2026-10-18T09:00:00+02:00",
+              "LastUsed": "2026-10-18T10:00:00+02:00"
+            }
+            """;
+
+        var style = JsonSerializer.Deserialize(json, IconRecipeJsonContext.Default.IconRecipe)!.Style;
+
+        Assert.AreEqual(new IconStyle(null, IconShape.Rounded, RedHex, 0.6), style);
+        Assert.IsFalse(style.FillShape);
+        Assert.AreEqual(IconStyle.MinimumFillZoom, style.FillZoom);
+        Assert.AreEqual(0, style.OutlineThickness);
+        Assert.AreEqual(IconStyle.DefaultOutlineColor, style.OutlineColor);
+    }
+
+    [TestMethod]
+    public void IconStyle_FillAndOutline_ApplyOnlyToShapesWithABackgroundColor()
+    {
+        var filledAndOutlined = IconStyle.Default with { FillShape = true, OutlineThickness = 0.05 };
+
+        foreach (var shape in new[] { IconShape.Square, IconShape.Rounded, IconShape.Circle })
+        {
+            Assert.IsTrue((filledAndOutlined with { Shape = shape }).FillsShape);
+            Assert.IsTrue((filledAndOutlined with { Shape = shape }).HasOutline);
+        }
+        foreach (var shape in new[] { IconShape.None, IconShape.Folder })
+        {
+            Assert.IsFalse((filledAndOutlined with { Shape = shape }).FillsShape);
+            Assert.IsFalse((filledAndOutlined with { Shape = shape }).HasOutline);
+        }
+        Assert.IsFalse((filledAndOutlined with { Shape = IconShape.Square, OutlineThickness = 0 }).HasOutline);
+        Assert.AreEqual(IconStyle.MaximumOutlineThickness, (IconStyle.Default with { OutlineThickness = 1 }).ClampedOutlineThickness);
+        Assert.AreEqual(0, (IconStyle.Default with { OutlineThickness = double.NaN }).ClampedOutlineThickness);
+        Assert.AreEqual(IconStyle.MinimumFillZoom, (IconStyle.Default with { FillZoom = 0.2 }).ClampedFillZoom);
+        Assert.AreEqual(IconStyle.MaximumFillZoom, (IconStyle.Default with { FillZoom = 10 }).ClampedFillZoom);
+    }
+
+    [TestMethod]
+    public async Task ComposeAsync_FillShape_CoversTheCircleAndIsClippedToIt()
+    {
+        var glyph = new VectorGlyph(SvgFile.TryParse(WideGlyphSvg)!);
+
+        var pixels = await IconComposer.ComposeAsync(glyph, new IconStyle(null, IconShape.Circle, RedHex, 0.6, FillShape: true), Size);
+
+        // The wide picture is cropped at its sides so its height covers the circle: black at the top and bottom of the circle, where it would have left bands.
+        Assert.AreEqual((0, 0, 0, 255), PixelAt(pixels!, 128, 14));
+        Assert.AreEqual((0, 0, 0, 255), PixelAt(pixels!, 128, 242));
+        Assert.AreEqual((0, 0, 0, 255), PixelAt(pixels!, 14, 128));
+        // Clipped to the circle: nothing in its corners, nor in the margin.
+        Assert.AreEqual(0, PixelAt(pixels!, 30, 30).Alpha);
+        Assert.AreEqual(0, PixelAt(pixels!, 128, 4).Alpha);
+    }
+
+    [TestMethod]
+    public async Task ComposeAsync_FillShape_ZoomsIntoTheMiddle()
+    {
+        var glyph = new VectorGlyph(SvgFile.TryParse(TargetGlyphSvg)!);
+        var style = new IconStyle(null, IconShape.Square, RedHex, 0.6, FillShape: true);
+
+        var covering = await IconComposer.ComposeAsync(glyph, style, Size);
+        var zoomed = await IconComposer.ComposeAsync(glyph, style with { FillZoom = 3 }, Size);
+
+        Assert.AreEqual((0, 0, 0, 255), PixelAt(covering!, 20, 20));
+        Assert.AreEqual((0, 0, 255, 255), PixelAt(covering!, 128, 128));
+        // At 300%, the middle third covers the whole square.
+        Assert.AreEqual((0, 0, 255, 255), PixelAt(zoomed!, 20, 20));
+        Assert.AreEqual((0, 0, 255, 255), PixelAt(zoomed!, 236, 236));
+    }
+
+    [TestMethod]
+    public async Task ComposeAsync_FillShape_CoversByThePicturesVisiblePart()
+    {
+        // A glyph with empty margins: only its middle third is drawn.
+        var glyph = new VectorGlyph(SvgFile.TryParse(Encoding.UTF8.GetBytes("""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect x="8" y="8" width="8" height="8"/></svg>"""))!);
+
+        var pixels = await IconComposer.ComposeAsync(glyph, new IconStyle(null, IconShape.Square, RedHex, 0.6, FillShape: true), Size);
+
+        Assert.AreEqual((0, 0, 0, 255), PixelAt(pixels!, 14, 14));
+        Assert.AreEqual((0, 0, 0, 255), PixelAt(pixels!, 241, 241));
+    }
+
+    [TestMethod]
+    public async Task ComposeAsync_Outline_IsDrawnInsideTheShapesEdgeOnTop()
+    {
+        var style = new IconStyle(null, IconShape.Square, RedHex, 1.0, OutlineColor: GreenHex, OutlineThickness: 0.05);
+
+        var pixels = await IconComposer.ComposeAsync(SquareGlyph(), style, Size);
+
+        // 13 px thick, from the shape's edge at 10 px inward, over the glyph that fills the icon; the margin keeps the glyph.
+        Assert.AreEqual((0, 0, 0, 255), PixelAt(pixels!, 5, 128));
+        Assert.AreEqual((0, 255, 0, 255), PixelAt(pixels!, 11, 128));
+        Assert.AreEqual((0, 255, 0, 255), PixelAt(pixels!, 21, 128));
+        Assert.AreEqual((0, 0, 0, 255), PixelAt(pixels!, 30, 128));
+        Assert.AreEqual((0, 255, 0, 255), PixelAt(pixels!, 128, 244));
+    }
+
+    [TestMethod]
+    public async Task ComposeAsync_Outline_IsIgnoredWithoutABackground()
+    {
+        var style = new IconStyle(null, IconShape.None, RedHex, 0.5, OutlineColor: GreenHex, OutlineThickness: 0.1);
+
+        var pixels = await IconComposer.ComposeAsync(SquareGlyph(), style, Size);
+
+        Assert.AreEqual(0, PixelAt(pixels!, 14, 128).Alpha);
+    }
+
+    [TestMethod]
+    public void FindContentBounds_GivesTheVisiblePartOrNull()
+    {
+        const int size = 8;
+        var pixels = new byte[size * size * 4];
+        Assert.IsNull(IconComposer.FindContentBounds(pixels, size));
+
+        pixels[((2 * size) + 3) * 4 + 3] = 255;
+        pixels[((5 * size) + 6) * 4 + 3] = 200;
+        // Too faint to count.
+        pixels[((7 * size) + 7) * 4 + 3] = 4;
+
+        Assert.AreEqual(new SkiaSharp.SKRectI(3, 2, 7, 6), IconComposer.FindContentBounds(pixels, size));
     }
 
     [TestMethod]

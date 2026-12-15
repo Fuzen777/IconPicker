@@ -21,8 +21,11 @@ public sealed partial class IconBuilderControl : UserControl, IIconFileDropTarge
     {
         InitializeComponent();
         // Handled events too: the slider's own parts may take them first.
-        IconSizeSlider.AddHandler(PointerWheelChangedEvent, new PointerEventHandler(OnIconSizeWheel), handledEventsToo: true);
-        IconSizeSlider.AddHandler(RightTappedEvent, new RightTappedEventHandler(OnIconSizeRightTapped), handledEventsToo: true);
+        foreach (var slider in new[] { IconSizeSlider, FillZoomSlider })
+        {
+            slider.AddHandler(PointerWheelChangedEvent, new PointerEventHandler(OnIconSizeWheel), handledEventsToo: true);
+            slider.AddHandler(RightTappedEvent, new RightTappedEventHandler(OnIconSizeRightTapped), handledEventsToo: true);
+        }
     }
 
     public IconBuilderViewModel? ViewModel
@@ -63,7 +66,7 @@ public sealed partial class IconBuilderControl : UserControl, IIconFileDropTarge
 
     private void OnIconSizeWheel(object sender, PointerRoutedEventArgs eventArgs)
     {
-        var wheelDelta = eventArgs.GetCurrentPoint(IconSizeSlider).Properties.MouseWheelDelta;
+        var wheelDelta = eventArgs.GetCurrentPoint((UIElement)sender).Properties.MouseWheelDelta;
         if (wheelDelta != 0)
         {
             ViewModel?.NudgeIconSize(Math.Sign(wheelDelta));
