@@ -67,6 +67,8 @@
   - **Icon Color**: an SVG drawn in one color takes any color; one in several colors keeps them, and the builder says so. Templates that draw nothing until colored come back once colored.
   - **Background**: none, square, rounded square, circle, or Windows' own folder with the glyph on its front, picked from tiles drawing each shape (named on hover and to screen readers). Square, rounded square and circle take a background color.
   - **Icon Size**: how much of the background the glyph fills, from 40 to 100%, with a natural size for each shape until the slider is moved. The mouse wheel over the slider moves it by 5%, and a right-click puts back the shape's natural size.
+  - **Fill Shape**: on a square, rounded square or circle, the glyph covers the whole shape and is clipped to it, cropped and centered, keeping its proportions; a picture's transparent margins don't count. Icon Size becomes **Zoom**, from 100% (just covering the shape) to 300%, with the same wheel steps and a right-click back to 100%.
+  - **Outline**: on a square, rounded square or circle, an outline in its own color, from 0 (none) to 10% of the icon's size, drawn over the glyph inside the shape's edge, so it also frames a filled picture.
   - **Colors**: preset swatches, the last 8 colors used on a saved or applied icon, and Windows' color picker.
   - **Name**: the source's name until another is typed.
   - Every size of the finished icon is drawn afresh, so 16 px stays sharp.
