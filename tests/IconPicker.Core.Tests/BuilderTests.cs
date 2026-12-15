@@ -23,6 +23,9 @@ public sealed class BuilderTests
     private static readonly byte[] WideGlyphSvg = Encoding.UTF8.GetBytes("""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 24"><rect width="48" height="24"/></svg>""");
 
     /// <summary>A black square with a blue square in its middle third, to see how far a glyph is zoomed.</summary>
+    /// <summary>A picture twice as wide as tall, its left half blue and its right half black.</summary>
+    private static readonly byte[] HalvesGlyphSvg = Encoding.UTF8.GetBytes("""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 24"><rect width="48" height="24"/><rect width="24" height="24" fill="#0000FF"/></svg>""");
+
     private static readonly byte[] TargetGlyphSvg = Encoding.UTF8.GetBytes("""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24"/><rect x="8" y="8" width="8" height="8" fill="#0000FF"/></svg>""");
 
     [TestMethod]
@@ -64,7 +67,7 @@ public sealed class BuilderTests
         {
             Name = "Photo",
             SourceFileName = "source.png",
-            Style = new IconStyle(null, IconShape.Circle, RedHex, 0.6, FillShape: true, FillZoom: 1.5, OutlineColor: GreenHex, OutlineThickness: 0.05),
+            Style = new IconStyle(null, IconShape.Circle, RedHex, 0.6, FillShape: true, FillZoom: 1.5, OutlineColor: GreenHex, OutlineThickness: 0.05, FillOffsetX: 0.25, FillOffsetY: -0.1),
         };
 
         var json = JsonSerializer.Serialize(recipe, IconRecipeJsonContext.Default.IconRecipe);
@@ -92,6 +95,55 @@ public sealed class BuilderTests
         Assert.AreEqual(IconStyle.MinimumFillZoom, style.FillZoom);
         Assert.AreEqual(0, style.OutlineThickness);
         Assert.AreEqual(IconStyle.DefaultOutlineColor, style.OutlineColor);
+        Assert.AreEqual((0.0, 0.0), (style.FillOffsetX, style.FillOffsetY));
+    }
+
+    [TestMethod]
+    public void IconStyle_FillOffset_StaysWhereTheGlyphCoversTheShape()
+    {
+        var style = IconStyle.Default with { Shape = IconShape.Square, FillShape = true };
+
+        // Twice as wide as tall, just covering: it moves half the shape's side sideways, and not at all up or down.
+        Assert.AreEqual((0.5, 0.0), style.GetFillPanLimits(2));
+        // Square at 300%: a side's worth each way.
+        Assert.AreEqual((1.0, 1.0), (style with { FillZoom = 3 }).GetFillPanLimits(1));
+        // Taller than wide.
+        Assert.AreEqual((0.0, 0.5), style.GetFillPanLimits(0.5));
+
+        var clamped = (style with { FillOffsetX = 2, FillOffsetY = -2 }).WithClampedFillOffset(2);
+        Assert.AreEqual((0.5, 0.0), (clamped.FillOffsetX, clamped.FillOffsetY));
+        var unknown = (style with { FillOffsetX = double.NaN, FillOffsetY = 0.3 }).WithClampedFillOffset(double.NaN);
+        Assert.AreEqual((0.0, 0.0), (unknown.FillOffsetX, unknown.FillOffsetY));
+    }
+
+    [TestMethod]
+    public async Task ComposeAsync_FillOffset_MovesTheGlyphWithoutLeavingAGap()
+    {
+        var glyph = new VectorGlyph(SvgFile.TryParse(HalvesGlyphSvg)!);
+        var style = new IconStyle(null, IconShape.Square, RedHex, 0.6, FillShape: true);
+
+        var centered = await IconComposer.ComposeAsync(glyph, style, Size);
+        var movedRight = await IconComposer.ComposeAsync(glyph, style with { FillOffsetX = 0.5 }, Size);
+        var pastTheEdge = await IconComposer.ComposeAsync(glyph, style with { FillOffsetX = 5, FillOffsetY = 5 }, Size);
+        var movedLeft = await IconComposer.ComposeAsync(glyph, style with { FillOffsetX = -0.5 }, Size);
+
+        Assert.AreEqual((0, 0, 255, 255), PixelAt(centered!, 30, 128));
+        Assert.AreEqual((0, 0, 0, 255), PixelAt(centered!, 226, 128));
+        // Moved right by half the shape, the blue half fills it.
+        Assert.AreEqual((0, 0, 255, 255), PixelAt(movedRight!, 226, 128));
+        // Asked to go further, it stops at the edge: still covered, top to bottom.
+        Assert.AreEqual((0, 0, 255, 255), PixelAt(pastTheEdge!, 14, 14));
+        Assert.AreEqual((0, 0, 255, 255), PixelAt(pastTheEdge!, 241, 241));
+        Assert.AreEqual((0, 0, 0, 255), PixelAt(movedLeft!, 30, 128));
+    }
+
+    [TestMethod]
+    public async Task MeasureContentAspectAsync_GivesTheVisiblePartsProportions()
+    {
+        var aspect = await IconComposer.MeasureContentAspectAsync(new VectorGlyph(SvgFile.TryParse(WideGlyphSvg)!));
+
+        Assert.AreEqual(2.0, aspect!.Value, 0.05);
+        Assert.AreEqual(236.0 / 256, IconComposer.GetShapeSideShare(256));
     }
 
     [TestMethod]

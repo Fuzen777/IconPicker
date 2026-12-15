@@ -42,7 +42,7 @@ public static class IconComposer
         var glyphSize = Math.Max(1, (int)Math.Round(size * style.ClampedScale));
         if (style.FillsShape)
         {
-            cover = await PlaceCoverAsync(glyph, shapeBounds, style.ClampedFillZoom).ConfigureAwait(false);
+            cover = await PlaceCoverAsync(glyph, shapeBounds, style).ConfigureAwait(false);
             if (cover is null)
             {
                 return null;
@@ -89,6 +89,24 @@ public static class IconComposer
         var pixels = new byte[size * size * 4];
         System.Runtime.InteropServices.Marshal.Copy(bitmap.GetPixels(), pixels, 0, pixels.Length);
         return pixels;
+    }
+
+    /// <summary>The shape's side as a share of the icon's at that size, the margin taken off: how a drag across a preview maps to a fill offset.</summary>
+    public static double GetShapeSideShare(int size)
+    {
+        return GetShapeBounds(size).Width / size;
+    }
+
+    /// <summary>The proportions (width over height) of the glyph's visible part, as a glyph covering its shape measures them, or null when it can't be drawn.</summary>
+    public static async Task<double?> MeasureContentAspectAsync(IIconGlyph glyph)
+    {
+        var probePixels = await glyph.RenderAsync(CoverProbeSize).ConfigureAwait(false);
+        if (probePixels is null)
+        {
+            return null;
+        }
+        var bounds = FindContentBounds(probePixels, CoverProbeSize) ?? new SKRectI(0, 0, CoverProbeSize, CoverProbeSize);
+        return bounds.Width / (double)bounds.Height;
     }
 
     /// <summary>
@@ -186,11 +204,12 @@ public static class IconComposer
     }
 
     /// <summary>
-    /// Draws the glyph large enough that its visible part covers the shape (its shorter side across the shape's side, times the zoom), centered.
+    /// Draws the glyph large enough that its visible part covers the shape (its shorter side across the shape's side, times the zoom), centered, then moved by the style's fill offset as far as it can go without leaving a gap.
     /// It is first drawn at a probe size to find that part, then again at the size it will be placed at, so it is barely resampled.
     /// </summary>
-    private static async Task<CoverPlacement?> PlaceCoverAsync(IIconGlyph glyph, SKRect shapeBounds, double zoom)
+    private static async Task<CoverPlacement?> PlaceCoverAsync(IIconGlyph glyph, SKRect shapeBounds, IconStyle style)
     {
+        var zoom = style.ClampedFillZoom;
         var probePixels = await glyph.RenderAsync(CoverProbeSize).ConfigureAwait(false);
         if (probePixels is null)
         {
@@ -209,8 +228,9 @@ public static class IconComposer
         var scale = (float)(coverSide / Math.Min(contentBounds.Width, contentBounds.Height));
         var contentCenterX = (contentBounds.Left + contentBounds.Right) / 2f;
         var contentCenterY = (contentBounds.Top + contentBounds.Bottom) / 2f;
-        var left = shapeBounds.MidX - (contentCenterX * scale);
-        var top = shapeBounds.MidY - (contentCenterY * scale);
+        var offset = style.WithClampedFillOffset(contentBounds.Width / (double)contentBounds.Height);
+        var left = shapeBounds.MidX - (contentCenterX * scale) + (float)(offset.FillOffsetX * shapeBounds.Width);
+        var top = shapeBounds.MidY - (contentCenterY * scale) + (float)(offset.FillOffsetY * shapeBounds.Height);
         return new CoverPlacement(pixels, renderSize, new SKRect(left, top, left + (renderSize * scale), top + (renderSize * scale)));
     }
 
