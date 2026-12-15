@@ -138,6 +138,42 @@ public sealed class BuilderTests
     }
 
     [TestMethod]
+    public async Task ComposeAsync_WithACache_DrawsTheGlyphOnceAndGivesTheSameIcon()
+    {
+        var glyph = new CountingGlyph(new VectorGlyph(SvgFile.TryParse(HalvesGlyphSvg)!));
+        var cache = new GlyphRenderCache();
+        var style = new IconStyle(null, IconShape.Circle, RedHex, 0.6, FillShape: true);
+
+        var first = await IconComposer.ComposeAsync(glyph, style, Size, cache);
+        var renders = glyph.RenderCount;
+        var moved = await IconComposer.ComposeAsync(glyph, style with { FillOffsetX = 0.3 }, Size, cache);
+
+        // Moving it draws nothing again, and gives what drawing afresh would.
+        Assert.AreEqual(renders, glyph.RenderCount);
+        CollectionAssert.AreEqual(await IconComposer.ComposeAsync(glyph, style with { FillOffsetX = 0.3 }, Size), moved);
+        CollectionAssert.AreEqual(await IconComposer.ComposeAsync(glyph, style, Size), first);
+    }
+
+    [TestMethod]
+    public async Task GlyphRenderCache_KeepsTheNewestRendersPerGlyphAndColor()
+    {
+        var glyph = new CountingGlyph(SquareGlyph());
+        var cache = new GlyphRenderCache();
+
+        await IconComposer.ComposeAsync(glyph, new IconStyle(null, IconShape.Square, RedHex, 0.5), Size, cache);
+        await IconComposer.ComposeAsync(glyph, new IconStyle(null, IconShape.Circle, GreenHex, 0.5), Size, cache);
+        Assert.AreEqual(1, glyph.RenderCount);
+
+        for (var scale = 0.41; scale < 0.41 + (GlyphRenderCache.Capacity * 0.01) + 0.005; scale += 0.01)
+        {
+            await IconComposer.ComposeAsync(glyph, new IconStyle(null, IconShape.Square, RedHex, scale), Size, cache);
+        }
+        Assert.AreEqual(GlyphRenderCache.Capacity, cache.Count);
+        cache.Clear();
+        Assert.AreEqual(0, cache.Count);
+    }
+
+    [TestMethod]
     public async Task MeasureContentAspectAsync_GivesTheVisiblePartsProportions()
     {
         var aspect = await IconComposer.MeasureContentAspectAsync(new VectorGlyph(SvgFile.TryParse(WideGlyphSvg)!));
@@ -547,6 +583,20 @@ public sealed class BuilderTests
         }
         Assert.IsNotEmpty(library.Search("music", BuiltInIconStyle.Regular));
         Assert.IsTrue(SvgRenderer.HasVisiblePixels(SvgFile.TryParse(library.GetSvg("folder", BuiltInIconStyle.Regular)!)!));
+    }
+
+    /// <summary>A glyph counting how often it is drawn.</summary>
+    private sealed class CountingGlyph(IIconGlyph glyph) : IIconGlyph
+    {
+        public int RenderCount { get; private set; }
+
+        public bool CanRecolor => false;
+
+        public Task<byte[]?> RenderAsync(int size)
+        {
+            RenderCount++;
+            return glyph.RenderAsync(size);
+        }
     }
 
     private static VectorGlyph SquareGlyph()
