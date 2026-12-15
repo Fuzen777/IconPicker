@@ -1,5 +1,7 @@
 using IconPicker.App.Services;
 using IconPicker.App.ViewModels;
+using IconPicker.Core.Builder;
+using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
@@ -15,6 +17,9 @@ public sealed partial class IconBuilderControl : UserControl, IIconFileDropTarge
 
     private bool _isStacked;
 
+    /// <summary>Where the pointer was when the last drag move was applied, while dragging the preview.</summary>
+    private Point? _lastPanPoint;
+
     public static readonly DependencyProperty ViewModelProperty = DependencyProperty.Register(nameof(ViewModel), typeof(IconBuilderViewModel), typeof(IconBuilderControl), new PropertyMetadata(null, OnViewModelChanged));
 
     public IconBuilderControl()
@@ -26,6 +31,14 @@ public sealed partial class IconBuilderControl : UserControl, IIconFileDropTarge
             slider.AddHandler(PointerWheelChangedEvent, new PointerEventHandler(OnIconSizeWheel), handledEventsToo: true);
             slider.AddHandler(RightTappedEvent, new RightTappedEventHandler(OnIconSizeRightTapped), handledEventsToo: true);
         }
+        LargePreviewBorder.PointerEntered += OnPreviewPointerEntered;
+        LargePreviewBorder.PointerExited += OnPreviewPointerExited;
+        LargePreviewBorder.PointerPressed += OnPreviewPointerPressed;
+        LargePreviewBorder.PointerMoved += OnPreviewPointerMoved;
+        LargePreviewBorder.PointerReleased += OnPreviewPointerReleased;
+        LargePreviewBorder.PointerCaptureLost += OnPreviewPointerCaptureLost;
+        LargePreviewBorder.DoubleTapped += OnPreviewDoubleTapped;
+        LargePreviewBorder.RightTapped += OnPreviewRightTapped;
     }
 
     public IconBuilderViewModel? ViewModel
@@ -73,6 +86,71 @@ public sealed partial class IconBuilderControl : UserControl, IIconFileDropTarge
             // The settings pane would scroll otherwise.
             eventArgs.Handled = true;
         }
+    }
+
+    /// <summary>The move cursor shows over the preview only while the glyph covers its shape, so dragging it does something.</summary>
+    private void OnPreviewPointerEntered(object sender, PointerRoutedEventArgs eventArgs)
+    {
+        ProtectedCursor = ViewModel?.ShowsFillZoom == true ? InputSystemCursor.Create(InputSystemCursorShape.SizeAll) : null;
+    }
+
+    private void OnPreviewPointerExited(object sender, PointerRoutedEventArgs eventArgs)
+    {
+        if (_lastPanPoint is null)
+        {
+            ProtectedCursor = null;
+        }
+    }
+
+    private void OnPreviewPointerPressed(object sender, PointerRoutedEventArgs eventArgs)
+    {
+        var point = eventArgs.GetCurrentPoint(LargePreviewImage);
+        if (ViewModel?.ShowsFillZoom != true || !point.Properties.IsLeftButtonPressed)
+        {
+            return;
+        }
+        // The cursor may have entered before Fill Shape was turned on.
+        ProtectedCursor = InputSystemCursor.Create(InputSystemCursorShape.SizeAll);
+        _lastPanPoint = point.Position;
+        LargePreviewBorder.CapturePointer(eventArgs.Pointer);
+        eventArgs.Handled = true;
+    }
+
+    /// <summary>The glyph follows the pointer: a move across the shape's side on screen moves it by that side.</summary>
+    private void OnPreviewPointerMoved(object sender, PointerRoutedEventArgs eventArgs)
+    {
+        if (_lastPanPoint is not { } lastPoint || ViewModel is null)
+        {
+            return;
+        }
+        var position = eventArgs.GetCurrentPoint(LargePreviewImage).Position;
+        var shapeSide = LargePreviewImage.ActualWidth * IconComposer.GetShapeSideShare(IconBuilderViewModel.LargePreviewSize);
+        if (shapeSide > 0)
+        {
+            ViewModel.PanFill((position.X - lastPoint.X) / shapeSide, (position.Y - lastPoint.Y) / shapeSide);
+        }
+        _lastPanPoint = position;
+        eventArgs.Handled = true;
+    }
+
+    private void OnPreviewPointerReleased(object sender, PointerRoutedEventArgs eventArgs)
+    {
+        LargePreviewBorder.ReleasePointerCapture(eventArgs.Pointer);
+    }
+
+    private void OnPreviewPointerCaptureLost(object sender, PointerRoutedEventArgs eventArgs)
+    {
+        _lastPanPoint = null;
+    }
+
+    private void OnPreviewDoubleTapped(object sender, DoubleTappedRoutedEventArgs eventArgs)
+    {
+        ViewModel?.CenterFill();
+    }
+
+    private void OnPreviewRightTapped(object sender, RightTappedRoutedEventArgs eventArgs)
+    {
+        ViewModel?.CenterFill();
     }
 
     private void OnIconSizeRightTapped(object sender, RightTappedRoutedEventArgs eventArgs)

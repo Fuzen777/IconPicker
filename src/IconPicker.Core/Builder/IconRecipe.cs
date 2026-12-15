@@ -23,6 +23,8 @@ public enum IconShape
 /// <param name="FillShape">Whether the glyph covers the shape instead, clipped to it (cropped, centered, keeping its proportions); only for a shape taking a background color.</param>
 /// <param name="FillZoom">With <paramref name="FillShape"/>, how far the glyph is zoomed in: 1 just covers the shape, up to <see cref="MaximumFillZoom"/>.</param>
 /// <param name="OutlineColor">The outline's color (#RRGGBB).</param>
+/// <param name="FillOffsetX">With <paramref name="FillShape"/>, how far the glyph is moved right from the center (left when negative), as a share of the shape's side; kept within <see cref="GetFillPanLimits"/> so it always covers the shape.</param>
+/// <param name="FillOffsetY">The same, downward.</param>
 /// <param name="OutlineThickness">The outline's thickness as a share of the icon's side, up to <see cref="MaximumOutlineThickness"/>; 0 draws none. Only for a shape taking a background color.</param>
 public sealed record IconStyle(
     string? IconColor,
@@ -32,7 +34,9 @@ public sealed record IconStyle(
     bool FillShape = false,
     double FillZoom = IconStyle.MinimumFillZoom,
     string OutlineColor = IconStyle.DefaultOutlineColor,
-    double OutlineThickness = 0)
+    double OutlineThickness = 0,
+    double FillOffsetX = 0,
+    double FillOffsetY = 0)
 {
     public const double MinimumScale = 0.4;
     public const double MaximumScale = 1.0;
@@ -65,6 +69,31 @@ public sealed record IconStyle(
 
     /// <summary>Whether the glyph covers the shape, clipped to it: asked for, and the shape takes a background color.</summary>
     public bool FillsShape => FillShape && UsesBackgroundColor;
+
+    /// <summary>
+    /// How far a glyph covering its shape can move each way from the center, as shares of the shape's side, before it would leave a gap.
+    /// It depends on the zoom and on the proportions of the glyph's visible part (width over height): one that just covers the shape only moves along its longer side.
+    /// </summary>
+    public (double X, double Y) GetFillPanLimits(double contentAspect)
+    {
+        var aspect = double.IsFinite(contentAspect) && contentAspect > 0 ? contentAspect : 1;
+        var zoom = ClampedFillZoom;
+        var width = aspect >= 1 ? zoom * aspect : zoom;
+        var height = aspect >= 1 ? zoom : zoom / aspect;
+        return ((width - 1) / 2, (height - 1) / 2);
+    }
+
+    /// <summary>The style with its fill offset kept within <see cref="GetFillPanLimits"/>.</summary>
+    public IconStyle WithClampedFillOffset(double contentAspect)
+    {
+        var (limitX, limitY) = GetFillPanLimits(contentAspect);
+        return this with { FillOffsetX = ClampOffset(FillOffsetX, limitX), FillOffsetY = ClampOffset(FillOffsetY, limitY) };
+    }
+
+    private static double ClampOffset(double offset, double limit)
+    {
+        return Math.Clamp(double.IsFinite(offset) ? offset : 0, -limit, limit);
+    }
 
     /// <summary>Whether an outline is drawn: thicker than 0, and the shape takes a background color.</summary>
     public bool HasOutline => UsesBackgroundColor && ClampedOutlineThickness > 0;

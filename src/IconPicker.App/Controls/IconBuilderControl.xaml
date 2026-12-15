@@ -70,6 +70,7 @@
         <RowDefinition Height="Auto" />
         <RowDefinition Height="Auto" />
       </Grid.RowDefinitions>
+      <!-- While the glyph covers its shape, dragging here moves it, and a double-click or right-click centers it again (see the code-behind). -->
       <Border x:Name="LargePreviewBorder" Width="208" Height="208" VerticalAlignment="Top" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8">
         <Grid>
           <Image x:Name="LargePreviewImage" Width="192" Height="192" Source="{x:Bind ViewModel.LargePreview, Mode=OneWay}" Stretch="Uniform" />

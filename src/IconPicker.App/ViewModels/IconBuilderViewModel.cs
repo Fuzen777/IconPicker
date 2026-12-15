@@ -58,6 +58,14 @@ public sealed partial class IconBuilderViewModel : ObservableObject
 
     private bool _isScaleChangedByHand;
 
+    /// <summary>The glyph whose visible part was last measured, and its proportions, which bound how far a drag can move it.</summary>
+    private IIconGlyph? _measuredGlyph;
+    private double? _contentAspect;
+
+    /// <summary>A drag redraws the preview as fast as it can, one redraw at a time, rather than waiting for the drag to pause.</summary>
+    private bool _isPanPreviewRunning;
+    private bool _isPanPreviewPending;
+
     internal IconBuilderViewModel(IServiceProvider services, bool isForFolder)
     {
         _store = services.GetRequiredService<MyIconsStore>();
@@ -128,6 +136,11 @@ public sealed partial class IconBuilderViewModel : ObservableObject
     /// <summary>How far a glyph covering its shape is zoomed in, in percent.</summary>
     [ObservableProperty]
     public partial double FillZoomPercent { get; set; }
+
+    /// <summary>Where a glyph covering its shape sits: how far it is moved from the center, as shares of the shape's side.</summary>
+    public double FillOffsetX { get; private set; }
+
+    public double FillOffsetY { get; private set; }
 
     [ObservableProperty]
     public partial Color OutlineColor { get; set; }
@@ -214,7 +227,9 @@ public sealed partial class IconBuilderViewModel : ObservableObject
         IsFillShape,
         FillZoomPercent / 100,
         ColorText.ToHex(OutlineColor),
-        OutlineThicknessPercent / 100);
+        OutlineThicknessPercent / 100,
+        FillOffsetX,
+        FillOffsetY);
 
     /// <summary>Starts a new icon from nothing.</summary>
     public void Reset()
@@ -447,7 +462,50 @@ public sealed partial class IconBuilderViewModel : ObservableObject
 
     partial void OnFillZoomPercentChanged(double value)
     {
+        // Zooming out leaves less room to move: the offset follows, so a later drag starts from where the glyph shows.
+        if (!_isLoading && _contentAspect is { } aspect)
+        {
+            SetFillOffset(CurrentStyle.WithClampedFillOffset(aspect));
+        }
         OnLookChanged();
+    }
+
+    /// <summary>Moves a glyph covering its shape by a drag across the preview, as shares of the shape's side, as far as it can go without leaving a gap.</summary>
+    public void PanFill(double deltaX, double deltaY)
+    {
+        if (!ShowsFillZoom || !HasSource)
+        {
+            return;
+        }
+        var moved = CurrentStyle with { FillOffsetX = FillOffsetX + deltaX, FillOffsetY = FillOffsetY + deltaY };
+        if (_contentAspect is { } aspect)
+        {
+            moved = moved.WithClampedFillOffset(aspect);
+        }
+        if (moved.FillOffsetX == FillOffsetX && moved.FillOffsetY == FillOffsetY)
+        {
+            return;
+        }
+        SetFillOffset(moved);
+        IsDirty = true;
+        RequestPanPreview();
+    }
+
+    /// <summary>Puts a glyph covering its shape back in the middle.</summary>
+    public void CenterFill()
+    {
+        if (!ShowsFillZoom || (FillOffsetX == 0 && FillOffsetY == 0))
+        {
+            return;
+        }
+        SetFillOffset(CurrentStyle with { FillOffsetX = 0, FillOffsetY = 0 });
+        OnLookChanged();
+    }
+
+    private void SetFillOffset(IconStyle style)
+    {
+        FillOffsetX = style.FillOffsetX;
+        FillOffsetY = style.FillOffsetY;
     }
 
     partial void OnOutlineColorChanged(Color value)
@@ -469,10 +527,10 @@ public sealed partial class IconBuilderViewModel : ObservableObject
     {
         Pane = BuilderPane.Settings;
         // A built-in icon replacing another keeps the look chosen so far.
-        Load(source, Source?.BuiltInIconId is not null || EditedIcon is not null ? CurrentStyle with { IconColor = CurrentStyle.IconColor ?? BuiltInIconColor } : BuiltInStyle(), name: null, EditedIcon, opensAsSaved: false);
+        Load(source, Source?.BuiltInIconId is not null || EditedIcon is not null ? CurrentStyle with { IconColor = CurrentStyle.IconColor ?? BuiltInIconColor, FillOffsetX = 0, FillOffsetY = 0 } : BuiltInStyle(), name: null, EditedIcon, opensAsSaved: false);
     }
 
-    /// <summary>Another source keeps the look chosen so far.</summary>
+    /// <summary>Another source keeps the look chosen so far, centered.</summary>
     private void LoadFile(IconSource iconSource)
     {
         if (GlyphSource.FromFile(iconSource) is not { } source)
@@ -480,7 +538,7 @@ public sealed partial class IconBuilderViewModel : ObservableObject
             ProblemText = Strings.Format("BuilderUnreadableFile", Path.GetFileName(iconSource.FilePath));
             return;
         }
-        Load(source, Source is null && EditedIcon is null ? IconStyle.Default : CurrentStyle, name: null, EditedIcon, opensAsSaved: false);
+        Load(source, Source is null && EditedIcon is null ? IconStyle.Default : CurrentStyle with { FillOffsetX = 0, FillOffsetY = 0 }, name: null, EditedIcon, opensAsSaved: false);
     }
 
     /// <param name="opensAsSaved">Opening an icon as it was saved (or a new, empty one) starts with nothing to lose; giving an icon another glyph is a change.</param>
@@ -515,6 +573,7 @@ public sealed partial class IconBuilderViewModel : ObservableObject
         FillZoomPercent = style.ClampedFillZoom * 100;
         OutlineColor = ColorText.FromHex(style.OutlineColor, default);
         OutlineThicknessPercent = style.ClampedOutlineThickness * 100;
+        SetFillOffset(style);
     }
 
     private void OnLookChanged()
@@ -581,6 +640,35 @@ public sealed partial class IconBuilderViewModel : ObservableObject
     /// <summary>Redraws the preview off the UI thread once changes pause; a newer change drops an older redraw.</summary>
     private async void SchedulePreview()
     {
+        await RenderPreviewAsync(waitsForPause: true);
+    }
+
+    /// <summary>Redraws at once for a drag; moves made meanwhile are drawn by one more redraw when it ends.</summary>
+    private async void RequestPanPreview()
+    {
+        if (_isPanPreviewRunning)
+        {
+            _isPanPreviewPending = true;
+            return;
+        }
+        _isPanPreviewRunning = true;
+        try
+        {
+            do
+            {
+                _isPanPreviewPending = false;
+                await RenderPreviewAsync(waitsForPause: false);
+            }
+            while (_isPanPreviewPending);
+        }
+        finally
+        {
+            _isPanPreviewRunning = false;
+        }
+    }
+
+    private async Task RenderPreviewAsync(bool waitsForPause)
+    {
         _previewCancellation?.Cancel();
         var cancellation = new CancellationTokenSource();
         _previewCancellation = cancellation;
@@ -589,18 +677,28 @@ public sealed partial class IconBuilderViewModel : ObservableObject
             ShowPreview(null, null, null, null);
             return;
         }
-        try
+        if (waitsForPause)
         {
-            await Task.Delay(PreviewDelayMilliseconds, cancellation.Token);
-        }
-        catch (OperationCanceledException)
-        {
-            return;
+            try
+            {
+                await Task.Delay(PreviewDelayMilliseconds, cancellation.Token);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
         }
         var glyph = source.Glyph;
         var style = CurrentStyle;
+        // A glyph covering its shape is measured once, to bound how far a drag can move it.
+        var measuresGlyph = style.FillsShape && !ReferenceEquals(glyph, _measuredGlyph);
+        double? measuredAspect = null;
         var renders = await Task.Run(async () =>
         {
+            if (measuresGlyph)
+            {
+                measuredAspect = await IconComposer.MeasureContentAspectAsync(glyph);
+            }
             var sizes = SmallPreviewSizes.Prepend(LargePreviewSize).ToArray();
             var pixels = new byte[]?[sizes.Length];
             for (var index = 0; index < sizes.Length && !cancellation.IsCancellationRequested; index++)
@@ -609,6 +707,11 @@ public sealed partial class IconBuilderViewModel : ObservableObject
             }
             return pixels;
         });
+        if (measuresGlyph)
+        {
+            _measuredGlyph = glyph;
+            _contentAspect = measuredAspect;
+        }
         if (cancellation.IsCancellationRequested)
         {
             return;
