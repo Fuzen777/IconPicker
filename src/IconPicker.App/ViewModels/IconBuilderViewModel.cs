@@ -66,6 +66,9 @@ public sealed partial class IconBuilderViewModel : ObservableObject
     private bool _isPanPreviewRunning;
     private bool _isPanPreviewPending;
 
+    /// <summary>The glyph's renders, kept so a drag only places it again instead of drawing (or decoding) it on every move.</summary>
+    private readonly GlyphRenderCache _renderCache = new();
+
     internal IconBuilderViewModel(IServiceProvider services, bool isForFolder)
     {
         _store = services.GetRequiredService<MyIconsStore>();
@@ -491,6 +494,12 @@ public sealed partial class IconBuilderViewModel : ObservableObject
         RequestPanPreview();
     }
 
+    /// <summary>A drag on the preview ended: the small previews, left as they were while it went on, catch up.</summary>
+    public void EndPanFill()
+    {
+        SchedulePreview();
+    }
+
     /// <summary>Puts a glyph covering its shape back in the middle.</summary>
     public void CenterFill()
     {
@@ -546,6 +555,10 @@ public sealed partial class IconBuilderViewModel : ObservableObject
     {
         _isLoading = true;
         var keepsTypedName = _isNameChangedByHand && editedIcon == EditedIcon && name is null;
+        if (!ReferenceEquals(source?.Glyph, Source?.Glyph))
+        {
+            _renderCache.Clear();
+        }
         Source = source;
         EditedIcon = editedIcon;
         ProblemText = null;
@@ -608,7 +621,7 @@ public sealed partial class IconBuilderViewModel : ObservableObject
             {
                 return null;
             }
-            return await IconComposer.BuildAsync(glyph, style);
+            return await IconComposer.BuildAsync(glyph, style, _renderCache);
         });
         if (builtIcon is null)
         {
@@ -657,7 +670,7 @@ public sealed partial class IconBuilderViewModel : ObservableObject
             do
             {
                 _isPanPreviewPending = false;
-                await RenderPreviewAsync(waitsForPause: false);
+                await RenderPreviewAsync(waitsForPause: false, isLargeOnly: true);
             }
             while (_isPanPreviewPending);
         }
@@ -667,7 +680,8 @@ public sealed partial class IconBuilderViewModel : ObservableObject
         }
     }
 
-    private async Task RenderPreviewAsync(bool waitsForPause)
+    /// <param name="isLargeOnly">For a drag: only the large preview is redrawn, and the check that an SVG draws something is left to the redraw when it ends.</param>
+    private async Task RenderPreviewAsync(bool waitsForPause, bool isLargeOnly = false)
     {
         _previewCancellation?.Cancel();
         var cancellation = new CancellationTokenSource();
@@ -697,13 +711,13 @@ public sealed partial class IconBuilderViewModel : ObservableObject
         {
             if (measuresGlyph)
             {
-                measuredAspect = await IconComposer.MeasureContentAspectAsync(glyph);
+                measuredAspect = await IconComposer.MeasureContentAspectAsync(glyph, _renderCache);
             }
-            var sizes = SmallPreviewSizes.Prepend(LargePreviewSize).ToArray();
+            var sizes = isLargeOnly ? new[] { LargePreviewSize } : SmallPreviewSizes.Prepend(LargePreviewSize).ToArray();
             var pixels = new byte[]?[sizes.Length];
             for (var index = 0; index < sizes.Length && !cancellation.IsCancellationRequested; index++)
             {
-                pixels[index] = await IconComposer.ComposeAsync(glyph, style, sizes[index]);
+                pixels[index] = await IconComposer.ComposeAsync(glyph, style, sizes[index], _renderCache);
             }
             return pixels;
         });
@@ -714,6 +728,11 @@ public sealed partial class IconBuilderViewModel : ObservableObject
         }
         if (cancellation.IsCancellationRequested)
         {
+            return;
+        }
+        if (isLargeOnly && renders[0] is { } largeRender)
+        {
+            LargePreview = await ToImageAsync(largeRender, LargePreviewSize);
             return;
         }
         if (renders[0] is null || (glyph is VectorGlyph vectorGlyph && !SvgRenderer.HasVisiblePixels(style.IconColor is { } color ? vectorGlyph.WithColor(color).Svg : vectorGlyph.Svg)))

@@ -140,7 +140,11 @@ public sealed partial class IconBuilderControl : UserControl, IIconFileDropTarge
 
     private void OnPreviewPointerCaptureLost(object sender, PointerRoutedEventArgs eventArgs)
     {
-        _lastPanPoint = null;
+        if (_lastPanPoint is not null)
+        {
+            _lastPanPoint = null;
+            ViewModel?.EndPanFill();
+        }
     }
 
     private void OnPreviewDoubleTapped(object sender, DoubleTappedRoutedEventArgs eventArgs)

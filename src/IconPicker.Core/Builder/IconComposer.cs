@@ -30,19 +30,17 @@ public static class IconComposer
     private const int MaximumCoverRenderSize = 2048;
 
     /// <summary>The icon at size × size as premultiplied BGRA, or null when the glyph can't be drawn.</summary>
-    public static async Task<byte[]?> ComposeAsync(IIconGlyph glyph, IconStyle style, int size)
+    /// <param name="cache">Keeps the glyph's renders between calls, so a redraw changing only the glyph's place reuses them.</param>
+    public static async Task<byte[]?> ComposeAsync(IIconGlyph glyph, IconStyle style, int size, GlyphRenderCache? cache = null)
     {
-        if (style.IconColor is { } iconColor && glyph is VectorGlyph { CanRecolor: true } vectorGlyph)
-        {
-            glyph = vectorGlyph.WithColor(iconColor);
-        }
+        var drawnGlyph = new DrawnGlyph(glyph, style.IconColor, cache);
         var shapeBounds = GetShapeBounds(size);
         CoverPlacement? cover = null;
         byte[]? glyphPixels = null;
         var glyphSize = Math.Max(1, (int)Math.Round(size * style.ClampedScale));
         if (style.FillsShape)
         {
-            cover = await PlaceCoverAsync(glyph, shapeBounds, style).ConfigureAwait(false);
+            cover = await PlaceCoverAsync(drawnGlyph, shapeBounds, style).ConfigureAwait(false);
             if (cover is null)
             {
                 return null;
@@ -50,7 +48,7 @@ public static class IconComposer
         }
         else
         {
-            glyphPixels = await glyph.RenderAsync(glyphSize).ConfigureAwait(false);
+            glyphPixels = (await drawnGlyph.RenderAsync(glyphSize).ConfigureAwait(false))?.Pixels;
             if (glyphPixels is null)
             {
                 return null;
@@ -98,14 +96,13 @@ public static class IconComposer
     }
 
     /// <summary>The proportions (width over height) of the glyph's visible part, as a glyph covering its shape measures them, or null when it can't be drawn.</summary>
-    public static async Task<double?> MeasureContentAspectAsync(IIconGlyph glyph)
+    public static async Task<double?> MeasureContentAspectAsync(IIconGlyph glyph, GlyphRenderCache? cache = null)
     {
-        var probePixels = await glyph.RenderAsync(CoverProbeSize).ConfigureAwait(false);
-        if (probePixels is null)
+        if (await new DrawnGlyph(glyph, iconColor: null, cache).RenderAsync(CoverProbeSize).ConfigureAwait(false) is not { } probe)
         {
             return null;
         }
-        var bounds = FindContentBounds(probePixels, CoverProbeSize) ?? new SKRectI(0, 0, CoverProbeSize, CoverProbeSize);
+        var bounds = probe.ContentBounds;
         return bounds.Width / (double)bounds.Height;
     }
 
@@ -134,14 +131,14 @@ public static class IconComposer
     }
 
     /// <summary>The icon at every size, each drawn afresh so small sizes stay sharp, or null when the glyph can't be drawn.</summary>
-    public static async Task<BuiltIcon?> BuildAsync(IIconGlyph glyph, IconStyle style, CancellationToken cancellationToken = default)
+    public static async Task<BuiltIcon?> BuildAsync(IIconGlyph glyph, IconStyle style, GlyphRenderCache? cache = null, CancellationToken cancellationToken = default)
     {
         var images = new List<IcoImage>(ImageIconConverter.IconSizes.Count);
         byte[]? previewPng = null;
         foreach (var size in ImageIconConverter.IconSizes)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var pixels = await ComposeAsync(glyph, style, size).ConfigureAwait(false);
+            var pixels = await ComposeAsync(glyph, style, size, cache).ConfigureAwait(false);
             if (pixels is null)
             {
                 return null;
@@ -151,6 +148,33 @@ public static class IconComposer
             previewPng ??= png;
         }
         return new BuiltIcon(IcoFileBuilder.Build(images), previewPng!);
+    }
+
+    /// <summary>The glyph as drawn: recolored when it can take the style's color, and through the cache when there is one.</summary>
+    private sealed class DrawnGlyph
+    {
+        private readonly IIconGlyph _sourceGlyph;
+        private readonly IIconGlyph _glyph;
+        private readonly string? _color;
+        private readonly GlyphRenderCache? _cache;
+
+        public DrawnGlyph(IIconGlyph glyph, string? iconColor, GlyphRenderCache? cache)
+        {
+            _sourceGlyph = glyph;
+            var recolors = iconColor is not null && glyph is VectorGlyph { CanRecolor: true };
+            _glyph = recolors ? ((VectorGlyph)glyph).WithColor(iconColor!) : glyph;
+            _color = recolors ? iconColor : null;
+            _cache = cache;
+        }
+
+        public async Task<RenderedGlyph?> RenderAsync(int size)
+        {
+            if (_cache is not null)
+            {
+                return await _cache.GetAsync(_sourceGlyph, _color, size, () => _glyph.RenderAsync(size)).ConfigureAwait(false);
+            }
+            return await _glyph.RenderAsync(size).ConfigureAwait(false) is { } pixels ? new RenderedGlyph(pixels, size) : null;
+        }
     }
 
     /// <summary>The glyph drawn at <see cref="RenderSize"/>, and where that square goes on the icon so its visible part covers the shape.</summary>
@@ -207,24 +231,24 @@ public static class IconComposer
     /// Draws the glyph large enough that its visible part covers the shape (its shorter side across the shape's side, times the zoom), centered, then moved by the style's fill offset as far as it can go without leaving a gap.
     /// It is first drawn at a probe size to find that part, then again at the size it will be placed at, so it is barely resampled.
     /// </summary>
-    private static async Task<CoverPlacement?> PlaceCoverAsync(IIconGlyph glyph, SKRect shapeBounds, IconStyle style)
+    private static async Task<CoverPlacement?> PlaceCoverAsync(DrawnGlyph glyph, SKRect shapeBounds, IconStyle style)
     {
         var zoom = style.ClampedFillZoom;
-        var probePixels = await glyph.RenderAsync(CoverProbeSize).ConfigureAwait(false);
-        if (probePixels is null)
+        if (await glyph.RenderAsync(CoverProbeSize).ConfigureAwait(false) is not { } probe)
         {
             return null;
         }
         var coverSide = shapeBounds.Width * zoom;
-        var probeBounds = FindContentBounds(probePixels, CoverProbeSize) ?? new SKRectI(0, 0, CoverProbeSize, CoverProbeSize);
+        var probeBounds = probe.ContentBounds;
         var visibleShare = Math.Min(probeBounds.Width, probeBounds.Height) / (double)CoverProbeSize;
         var renderSize = (int)Math.Clamp(Math.Ceiling(coverSide / visibleShare), 1, MaximumCoverRenderSize);
-        var pixels = renderSize == CoverProbeSize ? probePixels : await glyph.RenderAsync(renderSize).ConfigureAwait(false);
-        if (pixels is null)
+        var rendered = renderSize == CoverProbeSize ? probe : await glyph.RenderAsync(renderSize).ConfigureAwait(false);
+        if (rendered is null)
         {
             return null;
         }
-        var contentBounds = FindContentBounds(pixels, renderSize) ?? new SKRectI(0, 0, renderSize, renderSize);
+        var pixels = rendered.Pixels;
+        var contentBounds = rendered.ContentBounds;
         var scale = (float)(coverSide / Math.Min(contentBounds.Width, contentBounds.Height));
         var contentCenterX = (contentBounds.Left + contentBounds.Right) / 2f;
         var contentCenterY = (contentBounds.Top + contentBounds.Bottom) / 2f;
