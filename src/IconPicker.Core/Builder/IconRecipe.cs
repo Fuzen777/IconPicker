@@ -90,6 +90,22 @@ public sealed record IconStyle(
         return this with { FillOffsetX = ClampOffset(FillOffsetX, limitX), FillOffsetY = ClampOffset(FillOffsetY, limitY) };
     }
 
+    /// <summary>
+    /// The style zoomed to <paramref name="zoom"/> around a point, given from the shape's center as shares of its side: the part of the glyph under that point stays there, as far as it can without leaving a gap.
+    /// </summary>
+    /// <param name="contentAspect">The proportions of the glyph's visible part, to keep it covering the shape; null when not known yet, leaving the offset unclamped.</param>
+    public IconStyle ZoomFillAt(double zoom, double pointX, double pointY, double? contentAspect)
+    {
+        var zoomed = this with { FillZoom = zoom };
+        var ratio = zoomed.ClampedFillZoom / ClampedFillZoom;
+        var moved = zoomed with
+        {
+            FillOffsetX = pointX - ((pointX - FillOffsetX) * ratio),
+            FillOffsetY = pointY - ((pointY - FillOffsetY) * ratio),
+        };
+        return contentAspect is { } aspect ? moved.WithClampedFillOffset(aspect) : moved;
+    }
+
     private static double ClampOffset(double offset, double limit)
     {
         return Math.Clamp(double.IsFinite(offset) ? offset : 0, -limit, limit);

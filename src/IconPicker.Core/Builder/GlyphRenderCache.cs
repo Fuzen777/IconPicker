@@ -53,6 +53,23 @@ public sealed class GlyphRenderCache
         return rendered;
     }
 
+    /// <summary>The smallest kept render of <paramref name="glyph"/> in <paramref name="color"/> at least <paramref name="size"/> wide, or null when none is.</summary>
+    internal RenderedGlyph? FindAtLeast(IIconGlyph glyph, string? color, int size)
+    {
+        lock (_lock)
+        {
+            RenderedGlyph? best = null;
+            for (var node = _entries.First; node is not null; node = node.Next)
+            {
+                if (ReferenceEquals(node.Value.Glyph, glyph) && node.Value.Size >= size && string.Equals(node.Value.Color, color, StringComparison.OrdinalIgnoreCase) && (best is null || node.Value.Size < best.Size))
+                {
+                    best = node.Value.Rendered;
+                }
+            }
+            return best;
+        }
+    }
+
     internal int Count
     {
         get
