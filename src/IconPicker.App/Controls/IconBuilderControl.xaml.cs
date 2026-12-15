@@ -28,9 +28,11 @@ public sealed partial class IconBuilderControl : UserControl, IIconFileDropTarge
         // Handled events too: the slider's own parts may take them first.
         foreach (var slider in new[] { IconSizeSlider, FillZoomSlider })
         {
-            slider.AddHandler(PointerWheelChangedEvent, new PointerEventHandler(OnIconSizeWheel), handledEventsToo: true);
-            slider.AddHandler(RightTappedEvent, new RightTappedEventHandler(OnIconSizeRightTapped), handledEventsToo: true);
+            AttachWheel(slider, (steps, _) => ViewModel?.NudgeIconSize(steps));
+            AttachRightTapReset(slider, () => ViewModel?.ResetIconSize());
         }
+        AttachWheel(OutlineSlider, (steps, _) => ViewModel?.NudgeOutline(steps));
+        AttachRightTapReset(OutlineSlider, () => ViewModel?.ResetOutline());
         LargePreviewBorder.PointerEntered += OnPreviewPointerEntered;
         LargePreviewBorder.PointerExited += OnPreviewPointerExited;
         LargePreviewBorder.PointerPressed += OnPreviewPointerPressed;
@@ -39,6 +41,7 @@ public sealed partial class IconBuilderControl : UserControl, IIconFileDropTarge
         LargePreviewBorder.PointerCaptureLost += OnPreviewPointerCaptureLost;
         LargePreviewBorder.DoubleTapped += OnPreviewDoubleTapped;
         LargePreviewBorder.RightTapped += OnPreviewRightTapped;
+        AttachWheel(LargePreviewBorder, OnPreviewWheel);
     }
 
     public IconBuilderViewModel? ViewModel
@@ -77,15 +80,48 @@ public sealed partial class IconBuilderControl : UserControl, IIconFileDropTarge
         ((IconBuilderControl)owner).Bindings.Update();
     }
 
-    private void OnIconSizeWheel(object sender, PointerRoutedEventArgs eventArgs)
+    /// <summary>
+    /// The wheel over an element moves its setting by whole steps (up is one step up), and the settings pane doesn't scroll.
+    /// Handled events too: a slider's own parts may take them first.
+    /// </summary>
+    private static void AttachWheel(UIElement element, Action<int, PointerRoutedEventArgs> nudge)
     {
-        var wheelDelta = eventArgs.GetCurrentPoint((UIElement)sender).Properties.MouseWheelDelta;
-        if (wheelDelta != 0)
+        element.AddHandler(PointerWheelChangedEvent, new PointerEventHandler((_, eventArgs) =>
         {
-            ViewModel?.NudgeIconSize(Math.Sign(wheelDelta));
-            // The settings pane would scroll otherwise.
+            var wheelDelta = eventArgs.GetCurrentPoint(element).Properties.MouseWheelDelta;
+            if (wheelDelta != 0)
+            {
+                nudge(Math.Sign(wheelDelta), eventArgs);
+                eventArgs.Handled = true;
+            }
+        }), handledEventsToo: true);
+    }
+
+    /// <summary>A right-click puts the element's setting back to its natural value.</summary>
+    private static void AttachRightTapReset(UIElement element, Action reset)
+    {
+        element.AddHandler(RightTappedEvent, new RightTappedEventHandler((_, eventArgs) =>
+        {
+            reset();
             eventArgs.Handled = true;
+        }), handledEventsToo: true);
+    }
+
+    /// <summary>The wheel over the preview zooms toward the pointer while the glyph covers its shape, and moves Icon Size otherwise, as over its slider.</summary>
+    private void OnPreviewWheel(int steps, PointerRoutedEventArgs eventArgs)
+    {
+        if (ViewModel is null)
+        {
+            return;
         }
+        var shapeSide = LargePreviewImage.ActualWidth * IconComposer.GetShapeSideShare(IconBuilderViewModel.LargePreviewSize);
+        if (!ViewModel.ShowsFillZoom || shapeSide <= 0)
+        {
+            ViewModel.NudgeIconSize(steps);
+            return;
+        }
+        var position = eventArgs.GetCurrentPoint(LargePreviewImage).Position;
+        ViewModel.ZoomFillAt(steps, (position.X - (LargePreviewImage.ActualWidth / 2)) / shapeSide, (position.Y - (LargePreviewImage.ActualHeight / 2)) / shapeSide);
     }
 
     /// <summary>The move cursor shows over the preview only while the glyph covers its shape, so dragging it does something.</summary>
@@ -155,12 +191,6 @@ public sealed partial class IconBuilderControl : UserControl, IIconFileDropTarge
     private void OnPreviewRightTapped(object sender, RightTappedRoutedEventArgs eventArgs)
     {
         ViewModel?.CenterFill();
-    }
-
-    private void OnIconSizeRightTapped(object sender, RightTappedRoutedEventArgs eventArgs)
-    {
-        ViewModel?.ResetIconSize();
-        eventArgs.Handled = true;
     }
 
     private void OnModuleIconClick(object sender, ItemClickEventArgs eventArgs)

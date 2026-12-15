@@ -56,6 +56,15 @@ public sealed partial class IconBuilderViewModel : ObservableObject
     private const double MinimumFillZoomPercent = IconStyle.MinimumFillZoom * 100;
     private const double MaximumFillZoomPercent = IconStyle.MaximumFillZoom * 100;
 
+    /// <summary>The Outline slider's step of one wheel notch and its maximum, in percent of the icon's side.</summary>
+    private const double OutlineWheelStep = 0.5;
+    private const double MaximumOutlinePercent = IconStyle.MaximumOutlineThickness * 100;
+
+    /// <summary>How long the wheel must rest over the preview before the small previews catch up with its zoom.</summary>
+    private const int CatchUpDelayMilliseconds = 300;
+
+    private CancellationTokenSource? _catchUpCancellation;
+
     private bool _isScaleChangedByHand;
 
     /// <summary>The glyph whose visible part was last measured, and its proportions, which bound how far a drag can move it.</summary>
@@ -494,6 +503,58 @@ public sealed partial class IconBuilderViewModel : ObservableObject
         RequestPanPreview();
     }
 
+    /// <summary>Zooms a glyph covering its shape by whole wheel steps around a point of the preview (from the shape's center, as shares of its side), keeping the part under it in place.</summary>
+    public void ZoomFillAt(int steps, double pointX, double pointY)
+    {
+        if (!ShowsFillZoom || !HasSource)
+        {
+            return;
+        }
+        var zoomPercent = Math.Clamp(Math.Round(FillZoomPercent) + (steps * IconSizeWheelStep), MinimumFillZoomPercent, MaximumFillZoomPercent);
+        if (zoomPercent == FillZoomPercent)
+        {
+            return;
+        }
+        var zoomed = CurrentStyle.ZoomFillAt(zoomPercent / 100, pointX, pointY, _contentAspect);
+        // Set quietly: like a drag, the wheel redraws only the large preview until it rests.
+        _isLoading = true;
+        FillZoomPercent = zoomPercent;
+        _isLoading = false;
+        SetFillOffset(zoomed);
+        IsDirty = true;
+        RequestPanPreview();
+        ScheduleCatchUp();
+    }
+
+    /// <summary>Moves the outline by whole steps, as the mouse wheel over its slider does.</summary>
+    public void NudgeOutline(int steps)
+    {
+        OutlineThicknessPercent = Math.Clamp((Math.Round(OutlineThicknessPercent / OutlineWheelStep) + steps) * OutlineWheelStep, 0, MaximumOutlinePercent);
+    }
+
+    /// <summary>Turns the outline off.</summary>
+    public void ResetOutline()
+    {
+        OutlineThicknessPercent = 0;
+    }
+
+    /// <summary>The small previews catch up once the wheel rests; each notch puts that off.</summary>
+    private async void ScheduleCatchUp()
+    {
+        _catchUpCancellation?.Cancel();
+        var cancellation = new CancellationTokenSource();
+        _catchUpCancellation = cancellation;
+        try
+        {
+            await Task.Delay(CatchUpDelayMilliseconds, cancellation.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        SchedulePreview();
+    }
+
     /// <summary>A drag on the preview ended: the small previews, left as they were while it went on, catch up.</summary>
     public void EndPanFill()
     {
@@ -717,7 +778,7 @@ public sealed partial class IconBuilderViewModel : ObservableObject
             var pixels = new byte[]?[sizes.Length];
             for (var index = 0; index < sizes.Length && !cancellation.IsCancellationRequested; index++)
             {
-                pixels[index] = await IconComposer.ComposeAsync(glyph, style, sizes[index], _renderCache);
+                pixels[index] = await IconComposer.ComposeAsync(glyph, style, sizes[index], _renderCache, isQuick: isLargeOnly);
             }
             return pixels;
         });
@@ -742,6 +803,11 @@ public sealed partial class IconBuilderViewModel : ObservableObject
             return;
         }
         ProblemText = null;
+        if (style.FillsShape)
+        {
+            // Draws the glyph for the highest zoom in the background, so the first wheel notch over the preview doesn't wait for it.
+            _ = Task.Run(() => IconComposer.ComposeAsync(glyph, style, LargePreviewSize, _renderCache, isQuick: true));
+        }
         ShowPreview(await ToImageAsync(renders[0], LargePreviewSize), await ToImageAsync(renders[1], 48), await ToImageAsync(renders[2], 32), await ToImageAsync(renders[3], 16));
     }
 

@@ -70,7 +70,7 @@
         <RowDefinition Height="Auto" />
         <RowDefinition Height="Auto" />
       </Grid.RowDefinitions>
-      <!-- While the glyph covers its shape, dragging here moves it, and a double-click or right-click centers it again (see the code-behind). -->
+      <!-- While the glyph covers its shape, dragging here moves it, and a double-click or right-click centers it again; the wheel works as over the size slider (see the code-behind). -->
       <Border x:Name="LargePreviewBorder" Width="208" Height="208" VerticalAlignment="Top" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8">
         <Grid>
           <Image x:Name="LargePreviewImage" Width="192" Height="192" Source="{x:Bind ViewModel.LargePreview, Mode=OneWay}" Stretch="Uniform" />
@@ -175,7 +175,9 @@
               <ColumnDefinition Width="*" />
               <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
+            <!-- The wheel nudges it by 0.5%; a right-click turns it off (see the code-behind). -->
             <Slider
+                x:Name="OutlineSlider"
                 x:Uid="BuilderOutlineSlider"
                 Maximum="10"
                 Minimum="0"

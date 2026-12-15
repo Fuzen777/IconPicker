@@ -31,7 +31,11 @@ public static class IconComposer
 
     /// <summary>The icon at size × size as premultiplied BGRA, or null when the glyph can't be drawn.</summary>
     /// <param name="cache">Keeps the glyph's renders between calls, so a redraw changing only the glyph's place reuses them.</param>
-    public static async Task<byte[]?> ComposeAsync(IIconGlyph glyph, IconStyle style, int size, GlyphRenderCache? cache = null)
+    /// <param name="isQuick">
+    /// For a preview following the pointer: a glyph covering its shape may be scaled from a larger kept render instead of drawn at its exact size, and is drawn large enough for the highest zoom when none is kept, so zooming doesn't draw it again.
+    /// Needs <paramref name="cache"/>; a finished icon is never drawn this way.
+    /// </param>
+    public static async Task<byte[]?> ComposeAsync(IIconGlyph glyph, IconStyle style, int size, GlyphRenderCache? cache = null, bool isQuick = false)
     {
         var drawnGlyph = new DrawnGlyph(glyph, style.IconColor, cache);
         var shapeBounds = GetShapeBounds(size);
@@ -40,7 +44,7 @@ public static class IconComposer
         var glyphSize = Math.Max(1, (int)Math.Round(size * style.ClampedScale));
         if (style.FillsShape)
         {
-            cover = await PlaceCoverAsync(drawnGlyph, shapeBounds, style).ConfigureAwait(false);
+            cover = await PlaceCoverAsync(drawnGlyph, shapeBounds, style, isQuick && cache is not null).ConfigureAwait(false);
             if (cover is null)
             {
                 return null;
@@ -158,6 +162,12 @@ public static class IconComposer
         private readonly string? _color;
         private readonly GlyphRenderCache? _cache;
 
+        /// <summary>A kept render at least that wide, for a quick preview to scale down; null without a cache.</summary>
+        public RenderedGlyph? FindAtLeast(int size)
+        {
+            return _cache?.FindAtLeast(_sourceGlyph, _color, size);
+        }
+
         public DrawnGlyph(IIconGlyph glyph, string? iconColor, GlyphRenderCache? cache)
         {
             _sourceGlyph = glyph;
@@ -231,7 +241,7 @@ public static class IconComposer
     /// Draws the glyph large enough that its visible part covers the shape (its shorter side across the shape's side, times the zoom), centered, then moved by the style's fill offset as far as it can go without leaving a gap.
     /// It is first drawn at a probe size to find that part, then again at the size it will be placed at, so it is barely resampled.
     /// </summary>
-    private static async Task<CoverPlacement?> PlaceCoverAsync(DrawnGlyph glyph, SKRect shapeBounds, IconStyle style)
+    private static async Task<CoverPlacement?> PlaceCoverAsync(DrawnGlyph glyph, SKRect shapeBounds, IconStyle style, bool isQuick)
     {
         var zoom = style.ClampedFillZoom;
         if (await glyph.RenderAsync(CoverProbeSize).ConfigureAwait(false) is not { } probe)
@@ -242,7 +252,17 @@ public static class IconComposer
         var probeBounds = probe.ContentBounds;
         var visibleShare = Math.Min(probeBounds.Width, probeBounds.Height) / (double)CoverProbeSize;
         var renderSize = (int)Math.Clamp(Math.Ceiling(coverSide / visibleShare), 1, MaximumCoverRenderSize);
-        var rendered = renderSize == CoverProbeSize ? probe : await glyph.RenderAsync(renderSize).ConfigureAwait(false);
+        RenderedGlyph? rendered;
+        if (isQuick)
+        {
+            // Any zoom of this size is then scaled from one render, at most three times down.
+            var largestRenderSize = (int)Math.Clamp(Math.Ceiling(shapeBounds.Width * IconStyle.MaximumFillZoom / visibleShare), 1, MaximumCoverRenderSize);
+            rendered = glyph.FindAtLeast(largestRenderSize) ?? await glyph.RenderAsync(largestRenderSize).ConfigureAwait(false);
+        }
+        else
+        {
+            rendered = renderSize == CoverProbeSize ? probe : await glyph.RenderAsync(renderSize).ConfigureAwait(false);
+        }
         if (rendered is null)
         {
             return null;
@@ -255,7 +275,8 @@ public static class IconComposer
         var offset = style.WithClampedFillOffset(contentBounds.Width / (double)contentBounds.Height);
         var left = shapeBounds.MidX - (contentCenterX * scale) + (float)(offset.FillOffsetX * shapeBounds.Width);
         var top = shapeBounds.MidY - (contentCenterY * scale) + (float)(offset.FillOffsetY * shapeBounds.Height);
-        return new CoverPlacement(pixels, renderSize, new SKRect(left, top, left + (renderSize * scale), top + (renderSize * scale)));
+        // The render's own size: a quick preview's may be larger than asked.
+        return new CoverPlacement(pixels, rendered.Size, new SKRect(left, top, left + (rendered.Size * scale), top + (rendered.Size * scale)));
     }
 
     private static void DrawCover(SKCanvas canvas, IconShape shape, SKRect shapeBounds, CoverPlacement cover)

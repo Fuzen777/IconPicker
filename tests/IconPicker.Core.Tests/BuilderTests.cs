@@ -174,6 +174,50 @@ public sealed class BuilderTests
     }
 
     [TestMethod]
+    public void IconStyle_ZoomFillAt_KeepsThePointUnderThePointer()
+    {
+        var style = IconStyle.Default with { Shape = IconShape.Square, FillShape = true, FillOffsetX = 0.1, FillOffsetY = -0.05 };
+
+        // Around the shape's center, a centered glyph stays centered.
+        var centered = (style with { FillOffsetX = 0, FillOffsetY = 0 }).ZoomFillAt(2, 0, 0, 1);
+        Assert.AreEqual((2.0, 0.0, 0.0), (centered.FillZoom, centered.FillOffsetX, centered.FillOffsetY));
+
+        // The glyph's point under the pointer, (point - offset) / zoom from its center, is the same after zooming.
+        var zoomed = style.ZoomFillAt(1.5, 0.3, 0.2, 1);
+        Assert.AreEqual((0.3 - 0.1) / 1.0, (0.3 - zoomed.FillOffsetX) / 1.5, 1e-9);
+        Assert.AreEqual((0.2 + 0.05) / 1.0, (0.2 - zoomed.FillOffsetY) / 1.5, 1e-9);
+
+        // Zooming back out to just covering leaves no room to move.
+        var covering = zoomed.ZoomFillAt(1, 0.4, 0.4, 1);
+        Assert.AreEqual((1.0, 0.0, 0.0), (covering.FillZoom, covering.FillOffsetX, covering.FillOffsetY));
+
+        // A zoom asked past the range stays in it, and without a known shape the offset isn't clamped.
+        var tooFar = style.ZoomFillAt(9, 0.5, 0, contentAspect: null);
+        Assert.AreEqual(IconStyle.MaximumFillZoom, tooFar.ClampedFillZoom);
+        Assert.AreEqual(0.5 - ((0.5 - 0.1) * 3), tooFar.FillOffsetX, 1e-9);
+    }
+
+    [TestMethod]
+    public async Task ComposeAsync_Quick_ZoomsFromOneRenderAndLooksLikeTheExactOne()
+    {
+        var glyph = new CountingGlyph(new VectorGlyph(SvgFile.TryParse(TargetGlyphSvg)!));
+        var cache = new GlyphRenderCache();
+        var style = new IconStyle(null, IconShape.Square, RedHex, 0.6, FillShape: true);
+
+        await IconComposer.ComposeAsync(glyph, style, Size, cache, isQuick: true);
+        var renders = glyph.RenderCount;
+        var quick = await IconComposer.ComposeAsync(glyph, style with { FillZoom = 2 }, Size, cache, isQuick: true);
+
+        // Zooming draws nothing again; the result matches the exact one but for slight resampling.
+        Assert.AreEqual(renders, glyph.RenderCount);
+        var exact = await IconComposer.ComposeAsync(glyph, style with { FillZoom = 2 }, Size);
+        Assert.AreEqual((0, 0, 255, 255), PixelAt(quick!, 128, 128));
+        Assert.AreEqual((0, 0, 0, 255), PixelAt(quick!, 20, 20));
+        var differing = Enumerable.Range(0, quick!.Length).Count(index => Math.Abs(quick[index] - exact![index]) > 8);
+        Assert.IsLessThan(quick.Length / 100, differing);
+    }
+
+    [TestMethod]
     public async Task MeasureContentAspectAsync_GivesTheVisiblePartsProportions()
     {
         var aspect = await IconComposer.MeasureContentAspectAsync(new VectorGlyph(SvgFile.TryParse(WideGlyphSvg)!));
