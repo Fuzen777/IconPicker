@@ -43,6 +43,7 @@ You need Windows and the [.NET 10 SDK](https://dotnet.microsoft.com/download).
 | `Scripts\Run.cmd [folder]` | Builds and starts the app, optionally on a folder |
 | `Scripts\Check.cmd` | Builds with warnings as errors, runs the tests and checks formatting |
 | `Scripts\Install.cmd` | Publishes a release build to `%LocalAppData%\Programs\Icon Picker` with a Start menu shortcut |
+| `Scripts\Icon Picker - Build-Portable.cmd` | Publishes to `D:\Apps\Fuzen\Icon Picker` in the Apps workspace and opens the published copy |
 | `Scripts\Package.cmd` | Makes the release zip and its SHA-256 in `artifacts\release` |
 
 Build output goes to `artifacts\` in the repository. To build somewhere else, create a `Directory.Build.user.props` next to `Directory.Build.props` (it's ignored by git) that sets `IconPickerBuildRoot`.
