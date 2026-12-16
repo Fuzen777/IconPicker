@@ -9,3 +9,10 @@ SHChangeNotify
 ShellLink
 IShellLinkW
 IPersistFile
+BeginUpdateResource
+UpdateResource
+EndUpdateResource
+EnumResourceLanguages
+OpenProcess
+QueryFullProcessImageName
+FindResourceEx

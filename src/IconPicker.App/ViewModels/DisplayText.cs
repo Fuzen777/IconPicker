@@ -2,6 +2,7 @@ using System.Windows.Input;
 using IconPicker.App.Services;
 using IconPicker.Core.Applying;
 using IconPicker.Core.Folders;
+using IconPicker.Core.Patching;
 using Microsoft.UI.Xaml.Controls;
 
 namespace IconPicker.App.ViewModels;
@@ -99,5 +100,56 @@ internal static class DisplayText
         var severity = failed.Count > 0 ? InfoBarSeverity.Error : refused.Count > 0 ? InfoBarSeverity.Warning : InfoBarSeverity.Success;
         var canRetry = refused.Count > 0 && !wasElevated;
         status.Show(severity, string.Join(" · ", titleParts), string.Join(Environment.NewLine, messageLines), canRetry ? Strings.Get("RetryAsAdminButton") : null, canRetry ? retryAsAdminCommand : null);
+    }
+
+    /// <summary>A size in bytes as Explorer writes it: "245 MB", "1.2 GB".</summary>
+    public static string FileSize(long bytes)
+    {
+        string[] units = ["B", "KB", "MB", "GB", "TB"];
+        double size = bytes;
+        var unitIndex = 0;
+        while (size >= 1024 && unitIndex < units.Length - 1)
+        {
+            size /= 1024;
+            unitIndex++;
+        }
+        var format = unitIndex == 0 || size >= 100 ? "0" : size >= 10 ? "0.#" : "0.##";
+        return size.ToString(format, System.Globalization.CultureInfo.CurrentCulture) + " " + units[unitIndex];
+    }
+
+    /// <summary>
+    /// Shows what patching or restoring an exe did. A change that went through offers Restart Explorer, since Windows' icon cache can keep showing the old icon.
+    /// </summary>
+    /// <param name="appliedTitleKey">The title when it went through.</param>
+    public static void ShowExeOutcome(StatusMessage status, ExeIconOutcome outcome, string exePath, string appliedTitleKey, ICommand restartExplorerCommand)
+    {
+        var appName = Path.GetFileNameWithoutExtension(exePath);
+        switch (outcome.Result)
+        {
+            case ExeIconResult.Applied:
+                status.Show(InfoBarSeverity.Success, Strings.Format(appliedTitleKey, appName), Strings.Get("ExeOutcomeExplorerHint"), Strings.Get("RestartExplorerActionButton"), restartExplorerCommand);
+                break;
+            case ExeIconResult.Running:
+                status.Show(InfoBarSeverity.Warning, Strings.Format("ExeOutcomeRunningTitle", appName), Strings.Get("ExeOutcomeRunningMessage"));
+                break;
+            case ExeIconResult.AdminDeclined:
+                status.Show(InfoBarSeverity.Warning, Strings.Get("AdminNotGrantedTitle"), Strings.Get("ExeOutcomeAdminDeclinedMessage"));
+                break;
+            case ExeIconResult.Refused:
+                status.Show(InfoBarSeverity.Error, Strings.Format("ExeOutcomeFailedTitle", appName), Strings.Get("ExeOutcomeRefusedMessage"));
+                break;
+            case ExeIconResult.NoIcon:
+                status.Show(InfoBarSeverity.Error, Strings.Format("ExeOutcomeFailedTitle", appName), Strings.Get("ExeOutcomeNoIconMessage"));
+                break;
+            case ExeIconResult.AppendedData:
+                status.Show(InfoBarSeverity.Error, Strings.Format("ExeOutcomeFailedTitle", appName), Strings.Get("ExeOutcomeAppendedDataMessage"));
+                break;
+            case ExeIconResult.Missing:
+                status.Show(InfoBarSeverity.Error, Strings.Format("ExeOutcomeFailedTitle", appName), Strings.Get("ExeOutcomeMissingMessage"));
+                break;
+            default:
+                status.Show(InfoBarSeverity.Error, Strings.Format("ExeOutcomeFailedTitle", appName), outcome.FailureMessage);
+                break;
+        }
     }
 }

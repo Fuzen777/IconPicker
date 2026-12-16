@@ -5,8 +5,10 @@ using CommunityToolkit.Mvvm.Input;
 using IconPicker.App.Services;
 using IconPicker.Core.Applying;
 using IconPicker.Core.Candidates;
+using IconPicker.Core.Detection;
 using IconPicker.Core.Folders;
 using IconPicker.Core.Icons;
+using IconPicker.Core.Patching;
 using IconPicker.Core.Recent;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml.Controls;
@@ -26,6 +28,10 @@ public sealed partial class SingleModeViewModel : ObservableObject
     private readonly ElevatedRetry _elevatedRetry;
     private readonly RecentIconStore _recentIconStore;
     private readonly RecentIconRecorder _recentIconRecorder;
+    private readonly ExeIconPatching _exeIconPatching;
+
+    /// <summary>The folder's exes that hold an icon, which "Patch Exe Icon" can give the new icon to.</summary>
+    private IReadOnlyList<string> _patchableExes = [];
     private IReadOnlyList<IconChange> _refusedChanges = [];
     private bool _hasUserChoice;
     private CancellationTokenSource? _searchCancellation;
@@ -40,6 +46,7 @@ public sealed partial class SingleModeViewModel : ObservableObject
         _elevatedRetry = services.GetRequiredService<ElevatedRetry>();
         _recentIconStore = services.GetRequiredService<RecentIconStore>();
         _recentIconRecorder = services.GetRequiredService<RecentIconRecorder>();
+        _exeIconPatching = services.GetRequiredService<ExeIconPatching>();
         Picker = new IconPickerViewModel(folder, services.GetRequiredService<PickerService>(), _thumbnailLoader, _settings, services.GetRequiredService<IconBuilderService>());
         Picker.PropertyChanged += OnPickerPropertyChanged;
         Picker.ChoiceChangedByUser += OnChoiceChangedByUser;
@@ -77,13 +84,13 @@ public sealed partial class SingleModeViewModel : ObservableObject
     public partial bool IsVersionFolderWarningOpen { get; private set; }
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(ApplyCommand), nameof(RemoveCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ApplyCommand), nameof(RemoveCommand), nameof(PatchExeCommand))]
     public partial bool IsBusy { get; private set; }
 
     public async Task LoadAsync(CancellationToken cancellationToken)
     {
         UpdateNewIconDescription();
-        await Task.WhenAll(RefreshCurrentIconAsync(), RefreshRecentIconsAsync());
+        await Task.WhenAll(RefreshCurrentIconAsync(), RefreshRecentIconsAsync(), FindPatchableExesAsync());
         if (Picker.HasUserChoice)
         {
             Picker.StopSearch();
@@ -123,6 +130,55 @@ public sealed partial class SingleModeViewModel : ObservableObject
     {
         return RunChangesAsync((IconChange[])[new IconChange(_folder.FullName, IconChangeKind.Remove, ShortcutPath: _shortcutPath)]);
     }
+
+    private bool CanPatchExe => !IsBusy && Picker.Choice is not null && _patchableExes.Count > 0;
+
+    /// <summary>Gives one of the folder's exes the picked icon, inside the file itself, after asking which and whether to keep a full copy of it.</summary>
+    [RelayCommand(CanExecute = nameof(CanPatchExe))]
+    private async Task PatchExeAsync()
+    {
+        var choice = Picker.Choice!;
+        // The exe the picked icon came from comes first, since that is usually the one meant.
+        var exePaths = _patchableExes.OrderBy(exePath => string.Equals(exePath, choice.Source.FilePath, StringComparison.OrdinalIgnoreCase) ? 0 : 1).ToArray();
+        if (await _exeIconPatching.AskAsync(_folder.FullName, exePaths) is not { } answer)
+        {
+            return;
+        }
+        IsBusy = true;
+        Status.Close();
+        try
+        {
+            var outcome = await _exeIconPatching.PatchAsync(answer.ExePath, choice.Source, answer.KeepsFullCopy);
+            DisplayText.ShowExeOutcome(Status, outcome, answer.ExePath, "ExeOutcomePatchedTitle", RestartExplorerCommand);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    [RelayCommand]
+    private Task RestartExplorerAsync()
+    {
+        return _exeIconPatching.ConfirmAndRestartExplorerAsync();
+    }
+
+    /// <summary>The exes detection finds (directly in the folder or in its bin-style subfolders) that hold an icon, the shallowest first.</summary>
+    private async Task FindPatchableExesAsync()
+    {
+        _patchableExes = await Task.Run(() => (IReadOnlyList<string>)AppFolderDetector.GetCandidateExes(_folder)
+            .Where(candidate => ExeIconExtractor.CountIcons(candidate.File.FullName) > 0)
+            .OrderBy(candidate => candidate.Depth)
+            .ThenBy(candidate => string.Equals(Path.GetFileNameWithoutExtension(candidate.File.Name), _folder.Name, StringComparison.OrdinalIgnoreCase) ? 0 : 1)
+            .Select(candidate => candidate.File.FullName)
+            .ToArray());
+        HasPatchableExes = _patchableExes.Count > 0;
+        PatchExeCommand.NotifyCanExecuteChanged();
+    }
+
+    /// <summary>Whether the folder has an exe "Patch Exe Icon" can change.</summary>
+    [ObservableProperty]
+    public partial bool HasPatchableExes { get; private set; }
 
     public void PickRecentIcon(CandidateViewModel recentIcon)
     {
@@ -233,6 +289,7 @@ public sealed partial class SingleModeViewModel : ObservableObject
             return;
         }
         ApplyCommand.NotifyCanExecuteChanged();
+        PatchExeCommand.NotifyCanExecuteChanged();
         UpdateNewIconDescription();
         var choice = Picker.Choice;
         var newIcon = choice is null ? null : await _thumbnailLoader.LoadAsync(() => IconPreviewRenderer.RenderAsync(choice.Source, LargeIconSize));

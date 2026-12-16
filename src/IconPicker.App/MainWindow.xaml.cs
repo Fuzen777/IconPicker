@@ -197,6 +197,10 @@ public sealed partial class MainWindow : Window
         {
             await _navigator.OpenMyIconsAsync();
         }
+        else if (ReferenceEquals(args.InvokedItemContainer, PatchedAppsItem))
+        {
+            await _navigator.OpenPatchedAppsAsync();
+        }
         else if (ReferenceEquals(args.InvokedItemContainer, FolderItem))
         {
             await _navigator.ReturnToFolderAsync();
@@ -216,6 +220,7 @@ public sealed partial class MainWindow : Window
         {
             HomePage => HomeItem,
             MyIconsPage => MyIconsItem,
+            PatchedAppsPage => PatchedAppsItem,
             FolderPage => FolderItem,
             SettingsPage => Navigation.SettingsItem,
             _ => null,

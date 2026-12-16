@@ -59,6 +59,21 @@
 - **Picture conversion**: pictures are fitted into a square with transparent padding (never cropped) and saved with sizes from 16 to 256 px. An SVG is drawn afresh at each size, so even 16 px stays sharp; one that draws nothing fails with a reason instead of giving an invisible icon.
 - **Compatible with Set Folder Icons.ps1**: copies use the same `folder-icon.ico` and `IconResource=folder-icon.ico,0`, so the app and the script recognise and remove each other's icons. desktop.ini keeps its encoding and every setting the app doesn't touch.
 
+## Exe Icons
+
+- **Patch Exe Icon…**: in "Single", next to Apply, for a folder whose detection finds an exe with an icon. It writes the picked icon into the exe itself, so the app's own icon changes everywhere Windows draws it from the file (its window, the taskbar, shortcuts without an icon of their own). Only the main icon changes: document icons and other secondary icons stay. A dialog first shows which exe (a list when the folder has several, the exe the picked icon came from first) and what the patch means:
+  - **Signed exe**: patching breaks its signature, so Windows may warn when it starts and antivirus may flag it.
+  - **Anti-cheat**: Easy Anti-Cheat, BattlEye, EA Anti-Cheat, PunkBuster, GameGuard, XIGNCODE3 or mhyprot found in the folder (or two folders below) warns that online games can flag or ban a changed exe.
+  - **Can't patch**: an exe with no icon, or one carrying data after its code (a single-file app, a game packed into its exe, an installer), which patching would destroy.
+  - **Running**: an app that is running has to be closed first; nothing is changed while it runs.
+- **Backups**: every patch first saves the exe's original main icon in the data folder's `Patched apps` (a few KB). **Keep a Full Copy of the Exe**, unticked by default and showing the exe's size, also keeps a copy of the whole original exe. Patching an exe again keeps the original saved the first time.
+- **Admin rights**: asked for only when Windows refuses the change (an exe in Program Files), through the same short-lived elevated copy of the app as Retry as Admin. The exe is changed on a copy beside it, then swapped in with its permissions and attributes kept, so it is never left half-written.
+- **Icon cache**: after a change Explorer is told to redraw and Windows' icon cache is refreshed; the result offers Restart Explorer for an icon that still shows the old one.
+- **Patched Apps**: a page in the navigation listing every patched exe with its current icon, path, when it was patched and what restoring gives back.
+  - **Restore Original** puts back the full copy when one was kept (the exact original file, signature included), otherwise the saved icon (the file then differs from the original and stays unsigned), and takes the exe off the list.
+  - **Changed since patching**: an exe an update replaced shows so, can't be restored (that would undo the update's icon with an old one, or bring back the old version), and offers **Reapply**, which saves the new version's original and patches it again.
+  - **Open Folder**, and **Forget** (asked first), which deletes what was saved for the exe and leaves the exe as it is. A deleted exe shows as gone and can only be forgotten.
+
 ## My Icons
 
 - **My Icons tab**: icons built in the app and kept for any folder, most recently used first, three to a row to start with. The divider between the list and the builder resizes the list by whole tiles, one more or less to a row each step (dragged, or with the arrow keys; a double-click puts back three), and its width is remembered; a narrow window drops tiles so the builder keeps room. New Icon starts the builder afresh; a selected icon offers Edit (also on double-click), Duplicate, Rename and Delete (asked first; folders already using it keep their icon). Right-clicking an icon (or the menu key) selects it and opens a menu with the same four actions, then Open Folder (its folder in My icons, in the file manager), Copy Icon Path (its icon.ico), Copy Folder Path and Copy Icon (the image, and the .ico as a file for Explorer). With no icons yet, the tab offers to start from the built-in icons.

@@ -55,10 +55,13 @@
         </Grid>
         <InfoBar x:Uid="VersionFolderWarning" IsClosable="False" Severity="Warning" IsOpen="{x:Bind ViewModel.IsVersionFolderWarningOpen, Mode=OneWay}" />
 
-        <StackPanel Orientation="Horizontal" Spacing="8">
+        <!-- Wraps, so the column's narrowest width keeps every button in view. -->
+        <controls:WrapPanel Spacing="8">
           <Button x:Uid="ApplyButton" Style="{StaticResource AccentButtonStyle}" Command="{x:Bind ViewModel.ApplyCommand}" />
           <Button x:Uid="RemoveIconButton" Command="{x:Bind ViewModel.RemoveCommand}" />
-        </StackPanel>
+          <!-- Gives the folder's exe the new icon inside the file itself; restored from Patched Apps. -->
+          <Button x:Uid="PatchExeButton" Command="{x:Bind ViewModel.PatchExeCommand}" Visibility="{x:Bind ViewModel.HasPatchableExes, Mode=OneWay}" />
+        </controls:WrapPanel>
         <ProgressBar IsIndeterminate="True" Visibility="{x:Bind ViewModel.IsBusy, Mode=OneWay}" />
 
         <!-- The last icons applied by hand, to give this folder the same one; right-click one to take it off. -->

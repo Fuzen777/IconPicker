@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using IconPicker.Core.Applying;
 using IconPicker.Core.Launch;
+using IconPicker.Core.Patching;
 
 namespace IconPicker.App.Services;
 
@@ -11,19 +12,35 @@ namespace IconPicker.App.Services;
 internal sealed class ElevatedRetry
 {
     /// <summary>The elevated copy's outcomes, or null when admin rights weren't granted.</summary>
-    public async Task<IReadOnlyList<IconChangeOutcome>?> RunAsync(IReadOnlyList<IconChange> changes, IconTarget target)
+    public Task<IReadOnlyList<IconChangeOutcome>?> RunAsync(IReadOnlyList<IconChange> changes, IconTarget target)
+    {
+        return RunJobAsync(
+            LaunchArguments.ElevatedJobSwitch,
+            jobPath => ElevatedApplyJob.WriteJobAsync(jobPath, new ApplyJob(target, changes)),
+            async jobPath => (await ElevatedApplyJob.ReadResultAsync(jobPath))?.Outcomes,
+            ElevatedApplyJob.GetResultPath);
+    }
+
+    /// <summary>The elevated copy's outcome for an exe, or null when admin rights weren't granted.</summary>
+    public Task<ExeIconOutcome?> RunAsync(ExeIconOperation operation)
+    {
+        return RunJobAsync(LaunchArguments.ElevatedPatchJobSwitch, jobPath => ElevatedPatchJob.WriteJobAsync(jobPath, operation), ElevatedPatchJob.ReadResultAsync, ElevatedPatchJob.GetResultPath);
+    }
+
+    private static async Task<TResult?> RunJobAsync<TResult>(string jobSwitch, Func<string, Task> writeJob, Func<string, Task<TResult?>> readResult, Func<string, string> getResultPath)
+        where TResult : class
     {
         var jobsFolder = Path.Combine(SettingsStore.DataFolder, "jobs");
         Directory.CreateDirectory(jobsFolder);
         var jobPath = Path.Combine(jobsFolder, Guid.NewGuid().ToString("N") + ".json");
-        await ElevatedApplyJob.WriteJobAsync(jobPath, new ApplyJob(target, changes));
+        await writeJob(jobPath);
         try
         {
             var startInfo = new ProcessStartInfo(Environment.ProcessPath!)
             {
                 UseShellExecute = true,
                 Verb = "runas",
-                Arguments = $"{LaunchArguments.ElevatedJobSwitch} \"{jobPath}\"",
+                Arguments = $"{jobSwitch} \"{jobPath}\"",
             };
             using var process = Process.Start(startInfo);
             if (process is null)
@@ -31,8 +48,7 @@ internal sealed class ElevatedRetry
                 return null;
             }
             await process.WaitForExitAsync();
-            var result = await ElevatedApplyJob.ReadResultAsync(jobPath);
-            return result?.Outcomes;
+            return await readResult(jobPath);
         }
         catch (Win32Exception)
         {
@@ -42,7 +58,7 @@ internal sealed class ElevatedRetry
         finally
         {
             File.Delete(jobPath);
-            File.Delete(ElevatedApplyJob.GetResultPath(jobPath));
+            File.Delete(getResultPath(jobPath));
         }
     }
 }

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ContentDialog
+    x:Class="IconPicker.App.Views.PatchExeDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    DefaultButton="Primary">
+  <!-- Which exe, what patching it breaks, and whether a full copy of it is kept besides its original icon. -->
+  <StackPanel Width="460" Spacing="12">
+    <TextBlock x:Uid="PatchExeDialogIntro" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+
+    <ComboBox x:Name="ExeBox" x:Uid="PatchExeBox" HorizontalAlignment="Stretch" SelectionChanged="OnExeSelectionChanged" />
+
+    <InfoBar x:Name="RunningWarning" x:Uid="PatchExeRunningWarning" IsClosable="False" Severity="Warning" />
+    <InfoBar x:Name="AppendedDataError" x:Uid="PatchExeAppendedDataError" IsClosable="False" Severity="Error" />
+    <InfoBar x:Name="NoIconError" x:Uid="PatchExeNoIconError" IsClosable="False" Severity="Error" />
+    <InfoBar x:Name="AntiCheatWarning" x:Uid="PatchExeAntiCheatWarning" IsClosable="False" Severity="Error" />
+    <InfoBar x:Name="SignedWarning" x:Uid="PatchExeSignedWarning" IsClosable="False" Severity="Warning" />
+
+    <TextBlock x:Name="AlreadyPatchedText" x:Uid="PatchExeAlreadyPatched" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Visibility="Collapsed" />
+    <StackPanel x:Name="FullCopyPanel" Spacing="2">
+      <CheckBox x:Name="FullCopyBox" />
+      <TextBlock x:Uid="PatchExeFullCopyHint" Margin="28,0,0,0" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+    </StackPanel>
+  </StackPanel>
+</ContentDialog>

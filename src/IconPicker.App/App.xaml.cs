@@ -2,6 +2,7 @@ using IconPicker.App.Services;
 using IconPicker.Core.Builder;
 using IconPicker.Core.Launch;
 using IconPicker.Core.Library;
+using IconPicker.Core.Patching;
 using IconPicker.Core.Recent;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
@@ -43,6 +44,8 @@ public partial class App : Application
             .AddSingleton<IconBuilderService>()
             .AddSingleton(new RecentIconStore(Path.Combine(SettingsStore.DataFolder, "Recent icons")))
             .AddSingleton<RecentIconRecorder>()
+            .AddSingleton(new PatchedAppStore(Path.Combine(SettingsStore.DataFolder, "Patched apps")))
+            .AddSingleton<ExeIconPatching>()
             .BuildServiceProvider();
         _ = Task.Run(BuiltIconCache.DeleteOldIcons);
         _ = Task.Run(Services.GetRequiredService<RecentIconStore>().DeleteUnlisted);
