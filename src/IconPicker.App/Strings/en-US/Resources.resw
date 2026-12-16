@@ -865,4 +865,151 @@ Details were saved to {1}.</value>
   <data name="IconBuilderDialog.CloseButtonText" xml:space="preserve">
     <value>Cancel</value>
   </data>
+  <data name="PatchExeButton.Content" xml:space="preserve">
+    <value>Patch Exe Icon…</value>
+  </data>
+  <data name="PatchExeDialogTitle" xml:space="preserve">
+    <value>Patch {0}</value>
+  </data>
+  <data name="PatchExeDialogIntro.Text" xml:space="preserve">
+    <value>Writes the new icon into the exe itself. Patched Apps can restore the original.</value>
+  </data>
+  <data name="PatchExeBox.Header" xml:space="preserve">
+    <value>Exe</value>
+  </data>
+  <data name="PatchExeRunningTitle" xml:space="preserve">
+    <value>{0} Is Running</value>
+  </data>
+  <data name="PatchExeRunningWarning.Message" xml:space="preserve">
+    <value>Close it before patching.</value>
+  </data>
+  <data name="PatchExeAppendedDataError.Title" xml:space="preserve">
+    <value>Can't Patch This Exe</value>
+  </data>
+  <data name="PatchExeAppendedDataError.Message" xml:space="preserve">
+    <value>It carries data after its code (a single-file app or a packed game), which patching would destroy.</value>
+  </data>
+  <data name="PatchExeNoIconError.Title" xml:space="preserve">
+    <value>No Icon to Replace</value>
+  </data>
+  <data name="PatchExeNoIconError.Message" xml:space="preserve">
+    <value>This exe has no icon of its own.</value>
+  </data>
+  <data name="PatchExeAntiCheatTitle" xml:space="preserve">
+    <value>{0} Found</value>
+  </data>
+  <data name="PatchExeAntiCheatWarning.Message" xml:space="preserve">
+    <value>Online games can flag or ban a changed exe. Patch only a game you play offline.</value>
+  </data>
+  <data name="PatchExeSignedWarning.Title" xml:space="preserve">
+    <value>Signed Exe</value>
+  </data>
+  <data name="PatchExeSignedWarning.Message" xml:space="preserve">
+    <value>Patching breaks its signature: Windows may warn when it starts, and antivirus may flag it. Only a full copy brings the signature back.</value>
+  </data>
+  <data name="PatchExeAlreadyPatched.Text" xml:space="preserve">
+    <value>Already patched: the original icon saved the first time stays.</value>
+  </data>
+  <data name="PatchExeFullCopyBox" xml:space="preserve">
+    <value>Keep a Full Copy of the Exe ({0})</value>
+  </data>
+  <data name="PatchExeFullCopyHint.Text" xml:space="preserve">
+    <value>Restoring then gives back the exact original file, signature included. Otherwise only its original icon is saved, which takes a few KB.</value>
+  </data>
+  <data name="PatchExeConfirmButton" xml:space="preserve">
+    <value>Patch Exe</value>
+  </data>
+  <data name="ExeOutcomePatchedTitle" xml:space="preserve">
+    <value>{0} patched</value>
+  </data>
+  <data name="ExeOutcomeRestoredTitle" xml:space="preserve">
+    <value>{0} restored</value>
+  </data>
+  <data name="ExeOutcomeExplorerHint" xml:space="preserve">
+    <value>Windows caches icons: if the old one still shows, restart Explorer.</value>
+  </data>
+  <data name="RestartExplorerActionButton" xml:space="preserve">
+    <value>Restart Explorer</value>
+  </data>
+  <data name="ExeOutcomeRunningTitle" xml:space="preserve">
+    <value>{0} is running</value>
+  </data>
+  <data name="ExeOutcomeRunningMessage" xml:space="preserve">
+    <value>Close it, then try again. Nothing was changed.</value>
+  </data>
+  <data name="ExeOutcomeAdminDeclinedMessage" xml:space="preserve">
+    <value>The exe was left as it is.</value>
+  </data>
+  <data name="ExeOutcomeFailedTitle" xml:space="preserve">
+    <value>Couldn't change {0}</value>
+  </data>
+  <data name="ExeOutcomeRefusedMessage" xml:space="preserve">
+    <value>Windows refused access, even as admin.</value>
+  </data>
+  <data name="ExeOutcomeNoIconMessage" xml:space="preserve">
+    <value>It has no icon to replace.</value>
+  </data>
+  <data name="ExeOutcomeAppendedDataMessage" xml:space="preserve">
+    <value>It carries data after its code, which patching would destroy.</value>
+  </data>
+  <data name="ExeOutcomeMissingMessage" xml:space="preserve">
+    <value>The exe, or the file saved to restore it, is gone.</value>
+  </data>
+  <data name="ForgetPatchedAppTitle" xml:space="preserve">
+    <value>Forget {0}?</value>
+  </data>
+  <data name="ForgetPatchedAppMessage" xml:space="preserve">
+    <value>Its saved original icon is deleted, so it can no longer be restored. The exe stays as it is.</value>
+  </data>
+  <data name="ForgetPatchedAppButton" xml:space="preserve">
+    <value>Forget</value>
+  </data>
+  <data name="ForgetPatchedAppFailedTitle" xml:space="preserve">
+    <value>Couldn't forget {0}</value>
+  </data>
+  <data name="PatchedAppDetails" xml:space="preserve">
+    <value>Patched {0} · {1}</value>
+  </data>
+  <data name="PatchedAppFullCopy" xml:space="preserve">
+    <value>full copy kept ({0})</value>
+  </data>
+  <data name="PatchedAppIconOnly" xml:space="preserve">
+    <value>original icon saved</value>
+  </data>
+  <data name="PatchedAppChanged" xml:space="preserve">
+    <value>Changed since patching, probably by an update that brought its own icon back. Reapply gives it the patched icon again.</value>
+  </data>
+  <data name="PatchedAppMissing" xml:space="preserve">
+    <value>The exe is gone. Forget it to delete what was saved for it.</value>
+  </data>
+  <data name="RestoreOriginalButton.Content" xml:space="preserve">
+    <value>Restore Original</value>
+  </data>
+  <data name="ReapplyExeIconButton.Content" xml:space="preserve">
+    <value>Reapply</value>
+  </data>
+  <data name="OpenExeFolderButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Open Folder</value>
+  </data>
+  <data name="OpenExeFolderButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Open Folder</value>
+  </data>
+  <data name="ForgetPatchedAppRowButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Forget</value>
+  </data>
+  <data name="ForgetPatchedAppRowButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Forget</value>
+  </data>
+  <data name="NavigationPatchedApps.Content" xml:space="preserve">
+    <value>Patched Apps</value>
+  </data>
+  <data name="PatchedAppsTitle.Text" xml:space="preserve">
+    <value>Patched Apps</value>
+  </data>
+  <data name="PatchedAppsEmptyTitle.Text" xml:space="preserve">
+    <value>No Patched Apps</value>
+  </data>
+  <data name="PatchedAppsEmptyMessage.Text" xml:space="preserve">
+    <value>Open an app's folder, pick an icon, then use Patch Exe Icon to write it into the exe itself.</value>
+  </data>
 </root>

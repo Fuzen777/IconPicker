@@ -10,8 +10,8 @@ namespace IconPicker.Core.Icons;
 /// <remarks>Icon N in <c>IconResource=file,N</c> is the Nth icon group in resource order; a negative N is the resource ID -N.</remarks>
 public static class ExeIconExtractor
 {
-    private const int ResourceTypeIcon = 3;
-    private const int ResourceTypeGroupIcon = 14;
+    internal const int ResourceTypeIcon = 3;
+    internal const int ResourceTypeGroupIcon = 14;
 
     /// <summary>How many icons the file holds: 0 when it has none or can't be read.</summary>
     public static int CountIcons(string modulePath)
@@ -61,7 +61,7 @@ public static class ExeIconExtractor
         return WithModule(modulePath, module => (IReadOnlyList<ushort>)GetIconGroupNames(module).Where(name => name.Name is null).Select(name => name.Id).ToList()) ?? [];
     }
 
-    private static T? WithModule<T>(string modulePath, Func<HMODULE, T> action)
+    internal static T? WithModule<T>(string modulePath, Func<HMODULE, T> action)
     {
         using var module = PInvoke.LoadLibraryEx(modulePath, LOAD_LIBRARY_FLAGS.LOAD_LIBRARY_AS_DATAFILE | LOAD_LIBRARY_FLAGS.LOAD_LIBRARY_AS_IMAGE_RESOURCE);
         if (module.IsInvalid)
@@ -71,7 +71,7 @@ public static class ExeIconExtractor
         return action((HMODULE)module.DangerousGetHandle());
     }
 
-    private static unsafe List<ResourceName> GetIconGroupNames(HMODULE module)
+    internal static unsafe List<ResourceName> GetIconGroupNames(HMODULE module)
     {
         var groupNames = new List<ResourceName>();
         // Resource names are only valid during the enumeration, so string names are copied right away.
@@ -123,13 +123,13 @@ public static class ExeIconExtractor
         }
     }
 
-    private static unsafe PCWSTR IntResource(int resourceId)
+    internal static unsafe PCWSTR IntResource(int resourceId)
     {
         return new PCWSTR((char*)resourceId);
     }
 
     /// <summary>A resource is named by a number (stored in the pointer itself) or by a string.</summary>
-    private readonly record struct ResourceName(ushort Id, string? Name)
+    internal readonly record struct ResourceName(ushort Id, string? Name)
     {
         public static unsafe ResourceName From(PWSTR resourceName)
         {
@@ -149,7 +149,7 @@ public static class ExeIconExtractor
             }
         }
 
-        private static unsafe byte[]? ReadResource(HMODULE module, PCWSTR resourceName, PCWSTR resourceType)
+        internal static unsafe byte[]? ReadResource(HMODULE module, PCWSTR resourceName, PCWSTR resourceType)
         {
             var resourceInfo = PInvoke.FindResource(module, resourceName, resourceType);
             if (resourceInfo.IsNull)

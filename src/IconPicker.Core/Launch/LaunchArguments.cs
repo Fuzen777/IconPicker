@@ -13,9 +13,12 @@ public sealed record DataMoveRequest(bool ToPortable, int PreviousProcessId);
 /// <param name="FolderPath">The folder to open, already made absolute, or null to show Home.</param>
 /// <param name="ElevatedJobPath">The job file to apply when started as the elevated helper, or null for a normal start.</param>
 /// <param name="DataMove">When restarted to move its data, where to.</param>
-public sealed partial record LaunchArguments(string? FolderPath, string? ElevatedJobPath, DataMoveRequest? DataMove = null)
+/// <param name="ElevatedPatchJobPath">The exe change to make when started as the elevated helper for an exe, or null.</param>
+public sealed partial record LaunchArguments(string? FolderPath, string? ElevatedJobPath, DataMoveRequest? DataMove = null, string? ElevatedPatchJobPath = null)
 {
     public const string ElevatedJobSwitch = "--apply-elevated";
+
+    public const string ElevatedPatchJobSwitch = "--patch-elevated";
 
     public const string DataMoveSwitch = "--move-data";
 
@@ -42,6 +45,10 @@ public sealed partial record LaunchArguments(string? FolderPath, string? Elevate
         if (string.Equals(tokens[0], ElevatedJobSwitch, StringComparison.OrdinalIgnoreCase))
         {
             return tokens.Count > 1 ? new LaunchArguments(null, tokens[1]) : None;
+        }
+        if (string.Equals(tokens[0], ElevatedPatchJobSwitch, StringComparison.OrdinalIgnoreCase))
+        {
+            return tokens.Count > 1 ? new LaunchArguments(null, null, ElevatedPatchJobPath: tokens[1]) : None;
         }
         if (string.Equals(tokens[0], DataMoveSwitch, StringComparison.OrdinalIgnoreCase))
         {

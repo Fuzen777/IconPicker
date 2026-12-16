@@ -64,6 +64,14 @@ internal sealed class Navigator(DialogService dialogs, IServiceProvider services
         }
     }
 
+    public async Task OpenPatchedAppsAsync()
+    {
+        if (Frame.Content is not PatchedAppsPage && await ConfirmLeavingAsync())
+        {
+            Frame.Navigate(typeof(PatchedAppsPage));
+        }
+    }
+
     public async Task OpenSettingsAsync()
     {
         if (Frame.Content is not SettingsPage && await ConfirmLeavingAsync())
