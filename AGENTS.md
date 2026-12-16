@@ -15,31 +15,35 @@ title: AGENTS
 - `IconPicker.Core` has no UI dependency. Scanning, ranking, conversion and file writing go there, with unit tests; the app only presents and orchestrates.
 - Keep the on-disk format compatible with the script: a copied icon is `folder-icon.ico` (hidden, system) referenced as `IconResource=folder-icon.ico,0`.
 - Meta files (docs, scripts) go at the project root. `src/` holds only what ends up in the build, `tests/` the tests and their fixtures.
-- After implementing a feature, update [FEATURES](./FEATURES.md) and remove the item from [TODO](./TODO.md) if it is listed.
+- After implementing a feature, update [FEATURES](./FEATURES.md).
 
 ## Layout
 
-| Path | Contents |
-| --- | --- |
-| `src/IconPicker.Core` | UI-free logic: command line, rules, detection, candidates, icons, desktop.ini, applying |
-| `src/IconPicker.App` | The WinUI 3 app (assembly `IconPicker.exe`), in `lib\` in a release |
-| `src/IconPicker.Launcher` | The `IconPicker.exe` at the top of a release, starting `lib\IconPicker.exe` (.NET Framework 4.8, built into Windows, so a few kilobytes) |
-| `tests/IconPicker.Core.Tests` | MSTest tests for the Core library |
-| `Scripts` | Build, check, run and install scripts |
+
+| Path                          | Contents                                                                                                                                 |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/IconPicker.Core`         | UI-free logic: command line, rules, detection, candidates, icons, desktop.ini, applying                                                  |
+| `src/IconPicker.App`          | The WinUI 3 app (assembly `IconPicker.exe`), in `lib\` in a release                                                                      |
+| `src/IconPicker.Launcher`     | The `IconPicker.exe` at the top of a release, starting `lib\IconPicker.exe` (.NET Framework 4.8, built into Windows, so a few kilobytes) |
+| `tests/IconPicker.Core.Tests` | MSTest tests for the Core library                                                                                                        |
+| `Scripts`                     | Build, check, run and install scripts                                                                                                    |
+
 
 ## Building and Testing
 
-| Script | What it does |
-| --- | --- |
-| `Scripts\Build.cmd` | Builds the solution in Debug |
-| `Scripts\Check.cmd` | Builds from scratch with warnings as errors, runs the tests and checks formatting. Run it before every commit. |
-| `Scripts\Run.cmd [folder]` | Builds and starts the app, optionally on a folder |
-| `Scripts\Install.cmd` | Publishes Release, self-contained, to `%LocalAppData%\Programs\Icon Picker` and adds a Start menu shortcut |
-| `Scripts\Publish.cmd <folder>` | Publishes the release layout to a folder: the launcher `IconPicker.exe` and the licences at the top, the app in `lib\`; used by Package and Install |
-| `Scripts\Package.cmd` | Makes the release zip, `IconPicker-<version>-win-x64.zip` holding an `Icon Picker` folder, and its `.sha256`, in the build root's `release` folder; needs PowerShell 7 |
-| `Scripts\Uninstall.cmd` | Removes the right-click entry, the shortcut and the install folder, first moving a portable `Data` folder back to `%LocalAppData%` |
-| `tests\Make-TestLibrary.ps1` | Builds a throwaway game library in `%TEMP%\IconPicker\test-library` (or `-Path`) covering each case the app handles, for trying it by hand |
+
+| Script                                | What it does                                                                                                                                                                                           |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `Scripts\Build.cmd`                   | Builds the solution in Debug                                                                                                                                                                           |
+| `Scripts\Check.cmd`                   | Builds from scratch with warnings as errors, runs the tests and checks formatting. Run it before every commit.                                                                                         |
+| `Scripts\Run.cmd [folder]`            | Builds and starts the app, optionally on a folder                                                                                                                                                      |
+| `Scripts\Install.cmd`                 | Publishes Release, self-contained, to `%LocalAppData%\Programs\Icon Picker` and adds a Start menu shortcut                                                                                             |
+| `Scripts\Publish.cmd <folder>`        | Publishes the release layout to a folder: the launcher `IconPicker.exe` and the licences at the top, the app in `lib\`; used by Package and Install                                                    |
+| `Scripts\Package.cmd`                 | Makes the release zip, `IconPicker-<version>-win-x64.zip` holding an `Icon Picker` folder, and its `.sha256`, in the build root's `release` folder; needs PowerShell 7                                 |
+| `Scripts\Uninstall.cmd`               | Removes the right-click entry, the shortcut and the install folder, first moving a portable `Data` folder back to `%LocalAppData%`                                                                     |
+| `tests\Make-TestLibrary.ps1`          | Builds a throwaway game library in `%TEMP%\IconPicker\test-library` (or `-Path`) covering each case the app handles, for trying it by hand                                                             |
 | `Scripts\Build-FluentIconLibrary.ps1` | Rebuilds the built-in icons asset (`src\IconPicker.App\Assets\FluentIcons.zip` and its license) from Microsoft's Fluent UI System Icons; downloads the npm package and the repository's metadata files |
+
 
 - Build output goes to `artifacts\` unless `IconPickerBuildRoot` is set. On this PC the git-ignored `Directory.Build.user.props` sets it to `D:\Dev\icon-picker`, since the project sits in Google Drive, which would sync the output and lock files mid-build.
 - Package versions are central in `Directory.Packages.props`.
@@ -47,7 +51,7 @@ title: AGENTS
 - SVGs are drawn with Svg.Skia and SkiaSharp, referenced by Core. `Directory.Build.targets` keeps the native packages' `.pdb` files (about 120 MB) out of every build and publish, and the tests project sets the win-x64 `RuntimeIdentifier` so only those natives are copied. SkiaSharp 4 marks the paint-only `DrawImage`/`DrawBitmap` overloads obsolete, which fails the build: use the `SKSamplingOptions` ones.
 - In the app, a collection expression with items passed as `IReadOnlyList<T>`, `IReadOnlyCollection<T>` or `IEnumerable<T>` fails the build (`CsWinRT1032`: the compiler picks a hidden type for it, which WinRT can't handle once trimmed). Cast it to an array: `(string[])[folderPath]`. Empty ones (`[]`) are fine.
 - There is no changelog: a release's notes are `.github/release-notes.md` followed by the notes GitHub generates from the commits.
-- The project is its own git repository, public at https://github.com/Fuzen777/IconPicker; the Coding monorepo it sits in ignores this folder. Commits use the GitHub noreply address set in this repository's git config, so no personal email is published. `README.md` and the other files GitHub shows stay standard GFM, without Obsidian admonitions.
+- The project is its own git repository, public at [https://github.com/Fuzen777/IconPicker](https://github.com/Fuzen777/IconPicker); the Coding monorepo it sits in ignores this folder. Commits use the GitHub noreply address set in this repository's git config, so no personal email is published. `README.md` and the other files GitHub shows stay standard GFM, without Obsidian admonitions.
 
 ## Technical Notes
 
@@ -64,3 +68,12 @@ title: AGENTS
 - A `DirectoryInfo` from a folder listing caches its attributes: call `Refresh()` before reading them after a change (`FolderIconState.Read` does).
 - Win32 interop goes through CsWin32, with a `NativeMethods.txt` per project.
 - Trimming is off.
+
+<!-- koma:start -->
+## Issue Tracking (Koma)
+
+- Prefer the `koma` MCP server when connected (`koma_prime` and `koma_ready_tasks`), and fall back to the CLI (`koma prime` or `koma ready --json`) otherwise.
+- Log implementation notes as agent comments (`koma_update_task` with `comment`, or `koma_add_comment` with `author_type: "agent"`) instead of overwriting descriptions.
+- Move verified work into `review` unless `AGENTS.md` asks to move directly to `done`.
+- Change tasks, comments and checks only through Koma (MCP or CLI); never edit `.tasks/` files by hand, as that causes sync divergences.
+<!-- koma:end -->
