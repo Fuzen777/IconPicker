@@ -1,0 +1,8 @@
+{
+  "name": "Icon Picker",
+  "versionFiles": [
+    { "path": "Directory.Build.props", "kind": "msbuild-props" }
+  ],
+  "build": { "command": "Scripts\\Icon Picker - Build-Portable.cmd", "shell": "cmd" },
+  "publish": { "kind": "github-workflow", "workflow": "release.yml" }
+}
