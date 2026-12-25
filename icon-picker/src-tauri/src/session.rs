@@ -395,6 +395,17 @@ impl Session {
         }
     }
 
+    /// The icon a picker has picked or predicted.
+    pub fn chosen_icon(&self, picker: u64) -> Option<PickerIcon> {
+        match self.lock().as_ref()?.shown.as_ref()? {
+            Shown::Single(single) if single.picker.id() == picker => {
+                single.picker.choice().cloned()
+            }
+            Shown::Single(_) => None,
+            Shown::Batch(batch) => batch.chosen_icon(picker).cloned(),
+        }
+    }
+
     /// The recent icons as listed last.
     pub fn recent_icons(&self) -> Vec<PickerIcon> {
         match self.lock().as_ref().and_then(|open| open.shown.as_ref()) {

@@ -168,7 +168,7 @@ pub struct RowToSearch {
 }
 
 /// A change to make for one row, or for Single's folder.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct PlannedChange {
     /// The picker it was planned from.
     pub picker: u64,
@@ -421,6 +421,12 @@ impl Batch {
     }
 
     /// The icon with an ID, among those the rows have and offer.
+    /// The icon a row's picker has picked or predicted.
+    pub fn chosen_icon(&self, picker: u64) -> Option<&PickerIcon> {
+        let row = self.rows.iter().find(|row| row.picker.id() == picker)?;
+        row.choice()
+    }
+
     pub fn icon(&self, id: u64) -> Option<&PickerIcon> {
         self.rows.iter().find_map(|row| row.picker.icon(id))
     }
@@ -611,9 +617,10 @@ impl Row {
             has_working_icon: self.has_working_icon(),
             new_icon: self.choice().map(|icon| RowIcon {
                 id: icon.id,
-                origin: match &icon.recent {
-                    Some(recent) => recent.name.clone(),
-                    None => icon.candidate.relative_path.to_string_lossy().into_owned(),
+                origin: if icon.recent.is_some() || icon.built.is_some() {
+                    icon.name()
+                } else {
+                    icon.candidate.relative_path.to_string_lossy().into_owned()
                 },
             }),
             search: self.search,

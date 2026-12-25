@@ -1,4 +1,4 @@
-import { TILE_GAP, TILE_WIDTH } from "./tileGrid"
+import { iconTile, savedIconTile } from "./tileGrid"
 
 /** A column that a divider resizes by whole tiles, beside one that fills the rest of the view. */
 export type ResizableColumn = {
@@ -26,8 +26,18 @@ export const singleColumn: ResizableColumn = {
 /** The card beside Batch's rows, by whole icons of its picker. The offset is its padding, border and scrollbar. */
 export const pickerPanel: ResizableColumn = {
   side: "right",
-  step: TILE_WIDTH + TILE_GAP,
+  step: iconTile.width + iconTile.gap,
   offset: 32,
+  minimumTiles: 1,
+  defaultTiles: 3,
+  roomBeside: 300,
+}
+
+/** The saved icons beside My Icons' builder. The offset is their scrollbar and the room for their rings. */
+export const myIconsList: ResizableColumn = {
+  side: "left",
+  step: savedIconTile.width + savedIconTile.gap,
+  offset: 12,
   minimumTiles: 1,
   defaultTiles: 3,
   roomBeside: 300,

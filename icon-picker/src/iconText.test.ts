@@ -23,6 +23,12 @@ test("a tile's tooltip says where the icon comes from and its size", () => {
   )
 })
 
+test("a built icon says whether My Icons has it", () => {
+  const size = { type: "icon", size: 256, number: null } as const
+  expect(tooltipOf(icon(size, { type: "built", isSaved: true }))).toBe("Game, from My Icons\n256 px")
+  expect(tooltipOf(icon(size, { type: "built", isSaved: false }))).toBe("Game, built for this folder\n256 px")
+})
+
 test("paths inside the folder start from it", () => {
   expect(pathFrom("D:\\Game", "d:\\game\\bin\\a.exe")).toBe("bin\\a.exe")
   expect(pathFrom("D:\\Game", "D:\\Game 2\\a.exe")).toBe("D:\\Game 2\\a.exe")

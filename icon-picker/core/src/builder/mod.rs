@@ -4,6 +4,7 @@ mod built_in;
 mod cache;
 mod composer;
 mod glyph;
+mod icon_builder;
 mod my_icons;
 mod recipe;
 mod style;
@@ -15,9 +16,14 @@ pub use composer::{
     shape_side_share,
 };
 pub use glyph::{Glyph, GlyphSource, RasterGlyph, VectorGlyph};
+pub use icon_builder::{
+    BuilderChange, BuilderDrawing, BuilderProblem, BuilderSnapshot, BuilderView, BuiltOrigin,
+    GlyphFile, IconBuilder, ModuleView, PREVIEW_SIZES, canvas_pixels, read_glyph, read_glyph_file,
+    used_colors,
+};
 pub use my_icons::{MyIconsStore, SavedIcon, shows_own_folder_icon};
 pub use recipe::IconRecipe;
 pub use style::{
     IconShape, IconStyle, MAXIMUM_FILL_ZOOM, MAXIMUM_OUTLINE_THICKNESS, MAXIMUM_SCALE,
-    MINIMUM_FILL_ZOOM, MINIMUM_SCALE,
+    MINIMUM_FILL_ZOOM, MINIMUM_SCALE, StartingLook,
 };

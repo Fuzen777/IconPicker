@@ -1,34 +1,49 @@
-export const TILE_WIDTH = 128
-export const TILE_HEIGHT = 132
-export const TILE_GAP = 8
+/** A tile's size and the gap after it. */
+export type TileSize = { width: number; height: number; gap: number }
+
+/** An icon a folder can take: its picture, its name and its size. */
+export const iconTile: TileSize = { width: 128, height: 132, gap: 8 }
+/** One of My Icons: its picture and its name. */
+export const savedIconTile: TileSize = { width: 108, height: 108, gap: 8 }
+/** A built-in icon: its picture alone, since there are thousands. */
+export const builtInIconTile: TileSize = { width: 56, height: 56, gap: 4 }
+
 /** Room around the tiles for their rings. */
 const PADDING = 4
 /** Rows drawn above and below the view, so a scroll finds them ready. */
 const EXTRA_ROWS = 3
 
-const COLUMN = TILE_WIDTH + TILE_GAP
-const ROW = TILE_HEIGHT + TILE_GAP
+const columnStep = ({ width, gap }: TileSize) => width + gap
+const rowStep = ({ height, gap }: TileSize) => height + gap
 
-export const columnsIn = (width: number) => Math.max(1, Math.floor((width - 2 * PADDING + TILE_GAP) / COLUMN))
+export const columnsIn = (tile: TileSize, width: number) =>
+  Math.max(1, Math.floor((width - 2 * PADDING + tile.gap) / columnStep(tile)))
 
-export const rowAt = (scrollTop: number) => Math.max(0, Math.floor((scrollTop - PADDING) / ROW))
+export const rowAt = (tile: TileSize, scrollTop: number) =>
+  Math.max(0, Math.floor((scrollTop - PADDING) / rowStep(tile)))
 
-export const heightOf = (count: number, columns: number) =>
-  Math.max(0, Math.ceil(count / columns) * ROW - TILE_GAP) + 2 * PADDING
+export const heightOf = (tile: TileSize, count: number, columns: number) =>
+  Math.max(0, Math.ceil(count / columns) * rowStep(tile) - tile.gap) + 2 * PADDING
 
-export const placeOf = (index: number, columns: number) => ({
-  left: PADDING + (index % columns) * COLUMN,
-  top: PADDING + Math.floor(index / columns) * ROW,
+export const placeOf = (tile: TileSize, index: number, columns: number) => ({
+  left: PADDING + (index % columns) * columnStep(tile),
+  top: PADDING + Math.floor(index / columns) * rowStep(tile),
 })
 
 type View = { count: number; columns: number; firstRow: number; height: number }
 
 /** The tiles to draw: those in view and a few rows around, and the one that takes the keyboard, wherever it is. */
-export function drawnTiles({ count, columns, firstRow, height }: View, keyboardTile: number): number[] {
+export function drawnTiles(
+  tile: TileSize,
+  { count, columns, firstRow, height }: View,
+  keyboardTile: number,
+): number[] {
   const start = Math.max(0, firstRow - EXTRA_ROWS) * columns
-  const end = Math.min(count, (firstRow + Math.ceil(height / ROW) + 1 + EXTRA_ROWS) * columns)
+  const end = Math.min(count, (firstRow + Math.ceil(height / rowStep(tile)) + 1 + EXTRA_ROWS) * columns)
   const tiles = Array.from({ length: Math.max(0, end - start) }, (_, offset) => start + offset)
-  if (keyboardTile < count && (keyboardTile < start || keyboardTile >= end)) tiles.push(keyboardTile)
+  if (keyboardTile >= 0 && keyboardTile < count && (keyboardTile < start || keyboardTile >= end)) {
+    tiles.push(keyboardTile)
+  }
   return tiles
 }
 

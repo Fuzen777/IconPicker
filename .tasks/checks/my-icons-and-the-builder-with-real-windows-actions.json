@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "my-icons-and-the-builder-with-real-windows-actions",
+  "title": "My Icons and the Builder With Real Windows Actions",
+  "steps": "Use the built `IconPickerPrototype.exe` (Cargo's `target\\release`), with test folders.\n\n1. On My Icons, drag an SVG or a picture from Explorer onto the list, then another onto the builder.\n2. In the builder, press Browse and choose a picture.\n3. Turn on Fill Shape, then drag the picture in the preview and zoom it with the wheel.\n4. Save the icon, press Copy Icon, then paste into a picture editor and into an Explorer folder.\n5. Open a test folder, press Icons, use the saved icon and apply it.",
+  "expected": "1. The list says \"Start a New Icon\", the builder \"Use as Icon\", and each does it.\n2. The picture is in the preview at once.\n3. The preview follows the mouse without stutter.\n4. The editor gets the picture, the folder gets the .ico file.\n5. The folder shows the icon, after F5 at most.",
+  "tasks": [
+    "ICON-013"
+  ],
+  "runs": [
+    {
+      "id": "bf64eda5-db91-444e-9b4a-5f4853510f4d",
+      "result": "partial",
+      "evidence": "smoke/my_icons.py on the release build passes, with simulated drops, drags and wheel notches; the copied icon's picture and file were read back from the clipboard, and Windows' shell API gives the saved and applied icons. Not run: a drag with the real mouse, choosing a file in Browse's window, pasting into another program, and how Explorer's window shows it.",
+      "author": "Claude",
+      "author_type": "agent",
+      "ran_at": "2026-12-25T20:05:44Z"
+    }
+  ],
+  "created_at": "2026-12-25T20:05:44Z",
+  "updated_at": "2026-12-25T20:05:44Z"
+}

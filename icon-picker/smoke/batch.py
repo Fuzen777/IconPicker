@@ -9,7 +9,6 @@ put back, and with anything else there pasting isn't tried. `--elevate` also pre
 prompt unless this PC lets administrators through without one.
 """
 
-import ctypes
 import json
 import os
 import subprocess
@@ -20,7 +19,7 @@ from pathlib import Path
 
 from playwright.sync_api import Locator, Page, sync_playwright
 
-from app import App, drag, invoke, make_library, open_folder, title, wait_until
+from app import App, drag, invoke, make_library, make_narrow, open_folder, title, wait_until
 from clipboard import paste_files, read_clipboard_text
 
 TIME_LIMIT = 300
@@ -276,6 +275,9 @@ class Checks:
             page.click("text=Retry as Admin")
             wait_until(lambda: not (self.library / "Locked" / "folder-icon.ico").exists(), "the elevated copy", 60)
             self.wait_until_idle()
+        else:
+            # Refused before, it is still ticked by hand, which leaving would ask about.
+            self.row("Locked").get_by_role("checkbox").click()
         page.wait_for_selector("text=12 folders · 0 already have an icon")
         print("removing: asks first, and every ticked folder gets the standard icon back")
 
@@ -423,18 +425,9 @@ class Checks:
         self.row("GameB").click()
         page.wait_for_selector("aside [role=option]")
         self.shoot("light")
-        # The least size the window lets itself be dragged to.
-        user32 = ctypes.WinDLL("user32")
-        user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))
-        user32.FindWindowW.restype = ctypes.c_void_p
-        user32.SetWindowPos.argtypes = [ctypes.c_void_p, ctypes.c_void_p, *[ctypes.c_int] * 4, ctypes.c_uint]
-        window = user32.FindWindowW(None, "Icon Picker (Development)")
-        scale = page.evaluate("devicePixelRatio")
-        user32.SetWindowPos(window, None, 140, 120, round(760 * scale), round(540 * scale), 0x14)
-        wait_until(lambda: page.evaluate("innerWidth") < 920, "the narrow window")
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        make_narrow(page)
         # The icons scroll inside their panel instead of running over the buttons under it.
-        panel, grid = (page.locator(part).bounding_box() for part in ("aside", "aside [role=listbox]"))
+        panel, grid = (page.locator(part).bounding_box() for part in ("aside", "aside [data-scroller]"))
         assert grid["y"] + grid["height"] <= panel["y"] + panel["height"], (panel, grid)
         self.shoot("narrow-light")
         page.emulate_media(color_scheme="dark")

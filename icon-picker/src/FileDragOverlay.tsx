@@ -10,7 +10,7 @@ export function FileDragOverlay({ action }: { action: FileAction }) {
   if (action === "openFolder") {
     return <DropTarget className="top-0 bg-page/70" icon={FolderOpen} label={strings.files.openFolder} />
   }
-  return action === "none" ? null : <Notice text={strings.files[action]} />
+  return action === "none" || action === "startIcon" ? null : <Notice text={strings.files[action]} />
 }
 
 function DropTarget({ className, icon: Icon, label }: { className: string; icon: LucideIcon; label: string }) {
@@ -32,13 +32,13 @@ function DropLabel({ icon: Icon, label }: { icon: LucideIcon; label: string }) {
   )
 }
 
-/** Over the part of Batch that takes the dragged files. `className` places the label and rounds the ring as the part is. */
-export function PartDropTarget({ className }: { className: string }) {
+/** Over the part of a page that takes the dragged files. `className` places the label and rounds the ring as the part is. */
+export function PartDropTarget({ className, label = strings.files.useAsIcon }: { className: string; label?: string }) {
   return (
     <div
       className={`pointer-events-none absolute inset-0 z-10 flex items-center border-2 border-accent bg-control-hover ${className}`}
     >
-      <DropLabel icon={Download} label={strings.files.useAsIcon} />
+      <DropLabel icon={Download} label={label} />
     </div>
   )
 }

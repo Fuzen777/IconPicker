@@ -84,6 +84,9 @@ title: AGENTS
 - `IconPicker` (`core/src/picker.rs`) and `IconPickerPanel.tsx` know nothing of the mode they are in: `Batch` (`core/src/batch.rs`) gives each row a picker of its own, and a row goes by its picker's ID. The page names icons and pickers by ID, never by path. An ID is never used twice, not even after a restart, since the web view keeps the pictures it drew by their ID.
 - Batch's ticks, filters and what Apply or Remove act on are decided in `batch.rs`, never in the page. The page gets only the rows shown. Remove acts on the rows ticked when its question was asked, not on those a search ticked meanwhile.
 - `RowList.tsx` draws only the rows near the view, so a row that isn't on screen isn't in the document. `api.ts` sends select, tick and filter commands one after the other: quick key presses could otherwise arrive in the wrong order.
+- Each `IconBuilder` (`core/src/builder/icon_builder.rs`) lives in the app, not in the page: `builder.rs` holds one for My Icons and one for the open folder. The page sends one change at a time (`builderQueue.ts`, which joins a drag's waiting ones) and gets the whole builder back.
+- The builder's previews are raw pixels put on canvases. While the pointer drags or zooms, only the large one is drawn (`draw_quick_preview`); all are drawn again once it rests.
+- `TileList.tsx` draws every grid of icons, and only the rows near the view. The element that scrolls it must have `data-scroller`.
 - The UI isn't formatted with Prettier's defaults: two spaces, no semicolons, and lines up to 120 characters.
 - A page or setting that isn't built says so in plain words. A button that leads to one is an `UnavailableButton`: dimmed, with "Not Available Yet" as its tooltip.
 

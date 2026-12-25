@@ -1,12 +1,19 @@
-//! Serves the pictures of icons to the page, at `http://thumbnail.localhost/<id>/<size>`.
+//! Serves the pictures of icons to the page, at `http://thumbnail.localhost/<id>/<size>`, and at
+//! `http://thumbnail.localhost/built-in/<id>/<style>/<color>/<size>` for the built-in icons.
 
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::thread;
 
-use icon_picker_core::icons::{render_folder_icon, render_thumbnail};
+use icon_picker_core::builder::BuiltInIconStyle;
+use icon_picker_core::icons::{
+    IconSource, IconSourceKind, SvgFile, SvgRendering, render_folder_icon, render_svg,
+    render_thumbnail,
+};
 use tauri::http::{Response, StatusCode, Uri, header};
 use tauri::{AppHandle, Manager, UriSchemeResponder};
 
+use crate::builder::Builders;
+use crate::data::AppData;
 use crate::session::{Picture, Session};
 
 const MAXIMUM_SIZE: u32 = 512;
@@ -14,8 +21,19 @@ const MAXIMUM_SIZE: u32 = 512;
 /// Few enough to leave the window its share of the processor.
 const MAXIMUM_WORKERS: usize = 6;
 
+#[derive(Debug, Clone, PartialEq)]
+enum Subject {
+    Icon(u64),
+    BuiltIn {
+        id: String,
+        style: BuiltInIconStyle,
+        /// Six hexadecimal digits.
+        color: String,
+    },
+}
+
 struct Request {
-    id: u64,
+    subject: Subject,
     size: u32,
     responder: UriSchemeResponder,
 }
@@ -38,13 +56,7 @@ impl ThumbnailQueue {
             thread::spawn(move || {
                 loop {
                     let request = pending.next();
-                    let picture = app
-                        .state::<Session>()
-                        .picture(request.id)
-                        .and_then(|picture| match picture {
-                            Picture::Icon(source) => render_thumbnail(&source, request.size).ok(),
-                            Picture::Folder(state) => render_folder_icon(&state, request.size).ok(),
-                        });
+                    let picture = draw(&app, &request.subject, request.size);
                     request.responder.respond(to_response(picture));
                 }
             });
@@ -53,12 +65,12 @@ impl ThumbnailQueue {
     }
 
     pub fn request(&self, uri: &Uri, responder: UriSchemeResponder) {
-        let Some((id, size)) = parse_path(uri.path()) else {
+        let Some((subject, size)) = parse_path(uri.path()) else {
             responder.respond(to_response(None));
             return;
         };
         let request = Request {
-            id,
+            subject,
             size,
             responder,
         };
@@ -87,12 +99,59 @@ impl Pending {
     }
 }
 
-fn parse_path(path: &str) -> Option<(u64, u32)> {
-    let mut parts = path.trim_start_matches('/').split('/');
-    let id = parts.next()?.parse().ok()?;
-    let size = parts.next()?.parse().ok()?;
-    let is_valid = parts.next().is_none() && (1..=MAXIMUM_SIZE).contains(&size);
-    is_valid.then_some((id, size))
+fn draw(app: &AppHandle, subject: &Subject, size: u32) -> Option<Vec<u8>> {
+    match subject {
+        Subject::Icon(id) => match find_picture(app, *id)? {
+            Picture::Icon(source) => render_thumbnail(&source, size).ok(),
+            Picture::Folder(state) => render_folder_icon(&state, size).ok(),
+        },
+        Subject::BuiltIn { id, style, color } => {
+            let svg = app.state::<AppData>().built_in_icons.read_svg(id, *style)?;
+            let svg = SvgFile::parse(&svg)?.recolor(&format!("#{color}"));
+            match render_svg(&svg, size) {
+                SvgRendering::Drawn(picture) => picture.encode_png().ok(),
+                SvgRendering::Empty | SvgRendering::Unreadable => None,
+            }
+        }
+    }
+}
+
+/// Looks for an icon in the open folder, the builders and My Icons.
+fn find_picture(app: &AppHandle, id: u64) -> Option<Picture> {
+    if let Some(picture) = app.state::<Session>().picture(id) {
+        return Some(picture);
+    }
+    if let Some(icon) = app.state::<Builders>().module_icon(id) {
+        return Some(Picture::Icon(icon.source().clone()));
+    }
+    let saved = app.state::<AppData>().my_icons.with_picture(id)?;
+    let preview = IconSource::new(saved.preview_path(), IconSourceKind::Image);
+    Some(Picture::Icon(preview))
+}
+
+fn parse_path(path: &str) -> Option<(Subject, u32)> {
+    let parts: Vec<&str> = path.trim_start_matches('/').split('/').collect();
+    let (subject, size) = match parts.as_slice() {
+        [id, size] => (Subject::Icon(id.parse().ok()?), size),
+        ["built-in", id, style, color, size] => {
+            let is_color = color.len() == 6 && color.bytes().all(|byte| byte.is_ascii_hexdigit());
+            let subject = Subject::BuiltIn {
+                id: (*id).to_owned(),
+                style: match *style {
+                    "Regular" => BuiltInIconStyle::Regular,
+                    "Filled" => BuiltInIconStyle::Filled,
+                    _ => return None,
+                },
+                color: is_color.then(|| (*color).to_owned())?,
+            };
+            (subject, size)
+        }
+        _ => return None,
+    };
+    let size = size.parse().ok()?;
+    (1..=MAXIMUM_SIZE)
+        .contains(&size)
+        .then_some((subject, size))
 }
 
 fn to_response(picture: Option<Vec<u8>>) -> Response<Vec<u8>> {
@@ -111,13 +170,29 @@ fn to_response(picture: Option<Vec<u8>>) -> Response<Vec<u8>> {
 
 #[cfg(test)]
 mod tests {
-    use super::parse_path;
+    use super::{Subject, parse_path};
+    use icon_picker_core::builder::BuiltInIconStyle;
 
     #[test]
     fn only_an_id_and_a_reasonable_size_are_accepted() {
-        assert_eq!(parse_path("/12/96"), Some((12, 96)));
+        assert_eq!(parse_path("/12/96"), Some((Subject::Icon(12), 96)));
+        let built_in = Subject::BuiltIn {
+            id: "folder_open".into(),
+            style: BuiltInIconStyle::Filled,
+            color: "f2f2f2".into(),
+        };
+        let path = "/built-in/folder_open/Filled/f2f2f2/48";
+        assert_eq!(parse_path(path), Some((built_in, 48)));
         for path in [
-            "/", "/12", "/12/0", "/12/9999", "/12/96/x", "/../96", "/a/96",
+            "/",
+            "/12",
+            "/12/0",
+            "/12/9999",
+            "/12/96/x",
+            "/../96",
+            "/a/96",
+            "/built-in/folder/Bold/f2f2f2/48",
+            "/built-in/folder/Filled/red/48",
         ] {
             assert_eq!(parse_path(path), None, "{path}");
         }

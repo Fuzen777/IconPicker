@@ -20,7 +20,7 @@ import { pickerPanel } from "./columnWidth"
 import type { DialogContent } from "./Dialog"
 import { Divider } from "./Divider"
 import { PartDropTarget } from "./FileDragOverlay"
-import { IconPickerPanel, Searching } from "./IconPickerPanel"
+import { IconPickerPanel, Searching, type BuildStart } from "./IconPickerPanel"
 import { describeReport } from "./report"
 import { RowList } from "./RowList"
 import { rowName } from "./rowText"
@@ -43,6 +43,7 @@ type BatchViewProps = {
   ask: (content: DialogContent) => Promise<boolean>
   /** Takes the folder as each action leaves it. */
   onChange: (folder: Promise<FolderView | null>) => Promise<void>
+  onBuild: (picker: number, start: BuildStart) => Promise<void>
 }
 
 /** A row for each folder with its predicted icon, and the selected one's icons beside them. */
@@ -54,6 +55,7 @@ export function BatchView({
   onPanelWidthChange,
   ask,
   onChange,
+  onBuild,
 }: BatchViewProps) {
   const { rows, selected } = batch
   const { isBusy } = folder
@@ -143,7 +145,7 @@ export function BatchView({
           {selected && selectedRow ? (
             <>
               <TruncatedText text={rowName(selectedRow)} className="shrink-0 text-lg font-semibold" />
-              <IconPickerPanel key={selected.id} picker={selected} onChange={onChange} />
+              <IconPickerPanel key={selected.id} picker={selected} onChange={onChange} onBuild={onBuild} />
             </>
           ) : (
             <p className="m-auto max-w-90 text-center text-fg-secondary">{text.selectRow}</p>

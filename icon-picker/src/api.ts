@@ -2,6 +2,13 @@ import { invoke } from "@tauri-apps/api/core"
 import { listen } from "@tauri-apps/api/event"
 import { getCurrentWebview } from "@tauri-apps/api/webview"
 import type { AppTheme } from "./bindings/AppTheme"
+import type { BrowseResult } from "./bindings/BrowseResult"
+import type { BuilderChange } from "./bindings/BuilderChange"
+import type { BuilderPlace } from "./bindings/BuilderPlace"
+import type { BuilderView } from "./bindings/BuilderView"
+import type { BuiltInIconStyle } from "./bindings/BuiltInIconStyle"
+import type { BuiltInIconView } from "./bindings/BuiltInIconView"
+import type { CopiedPart } from "./bindings/CopiedPart"
 import type { DataMoveReport } from "./bindings/DataMoveReport"
 import type { FolderView } from "./bindings/FolderView"
 import type { IconFileSelection } from "./bindings/IconFileSelection"
@@ -9,6 +16,7 @@ import type { IconTarget } from "./bindings/IconTarget"
 import type { LibraryView } from "./bindings/LibraryView"
 import type { OpenMode } from "./bindings/OpenMode"
 import type { RowFilters } from "./bindings/RowFilters"
+import type { SavedIconView } from "./bindings/SavedIconView"
 import type { SettingsView } from "./bindings/SettingsView"
 
 // The only file that calls Tauri.
@@ -22,6 +30,7 @@ export const logError = (message: string) => invoke<string>("log_error", { messa
 export const loadSettings = () => invoke<SettingsView>("settings")
 export const saveTheme = (theme: AppTheme) => invoke<void>("save_theme", { theme })
 export const saveIconTarget = (iconTarget: IconTarget) => invoke<void>("save_icon_target", { iconTarget })
+export const saveMyIconsListWidth = (width: number) => invoke<void>("save_my_icons_list_width", { width })
 export const savePickerPanelWidth = (width: number) => invoke<void>("save_picker_panel_width", { width })
 export const saveSingleColumnWidth = (width: number) => invoke<void>("save_single_column_width", { width })
 
@@ -86,9 +95,9 @@ export const removeRecentIcon = (icon: number): Folder => invoke("remove_recent_
 /** Adds files' icons to a picker, and picks the first. */
 export const addIconFiles = (picker: number, files: string[]): Folder => invoke("add_icon_files", { picker, files })
 
-/** Asks for a file, and picks its icon or shows those it holds. Null when that is cancelled. */
-export const browseForIcon = (picker: number, kindName: string): Folder =>
-  invoke("browse_for_icon", { picker, kindName })
+/** Asks for a file, and picks its icon or shows those it holds. An SVG goes to the folder's builder. */
+export const browseForIcon = (picker: number, kindName: string) =>
+  invoke<BrowseResult>("browse_for_icon", { picker, kindName })
 
 /** Goes back from a file's icons to the folder's. */
 export const leaveModule = (picker: number): Folder => invoke("leave_module", { picker })
@@ -126,6 +135,55 @@ export const readClipboard = () => invoke<IconFileSelection>("read_clipboard")
 
 /** The picture of an icon, or of the open folder's own, `size` pixels wide. */
 export const pictureAddress = (id: number, size: number) => `http://thumbnail.localhost/${id}/${size}`
+
+/** A built-in icon's picture, in a color of six hexadecimal digits. */
+export const builtInPictureAddress = (id: string, style: BuiltInIconStyle, color: string, size: number) =>
+  `http://thumbnail.localhost/built-in/${id}/${style}/${color}/${size}`
+
+// Each of these gives the builder as it is afterwards.
+
+export const loadBuilder = (place: BuilderPlace) => invoke<BuilderView>("builder", { place })
+export const startIcon = (place: BuilderPlace) => invoke<BuilderView>("start_icon", { place })
+export const changeBuilder = (place: BuilderPlace, change: BuilderChange) =>
+  invoke<BuilderView>("change_builder", { place, change })
+export const openBuilderFile = (place: BuilderPlace, file: string) =>
+  invoke<BuilderView>("open_builder_file", { place, file })
+export const browseForGlyph = (place: BuilderPlace, kindName: string) =>
+  invoke<BuilderView>("browse_for_glyph", { place, kindName })
+export const pickBuiltInIcon = (place: BuilderPlace, id: string, style: BuiltInIconStyle) =>
+  invoke<BuilderView>("pick_built_in_icon", { place, id, style })
+export const pickModuleIcon = (place: BuilderPlace, icon: number) =>
+  invoke<BuilderView>("pick_module_icon", { place, icon })
+export const leaveBuilderModule = (place: BuilderPlace) => invoke<BuilderView>("leave_builder_module", { place })
+export const editSavedIcon = (id: string) => invoke<BuilderView>("edit_saved_icon", { id })
+
+/** Opens a picker's icon in the folder's builder. Null when it can't be read, which the picker then says. */
+export const customizeIcon = (picker: number) => invoke<BuilderView | null>("customize_icon", { picker })
+
+/** Every preview's pixels, the largest first, for the look asked for. Empty when it changed or draws nothing. */
+export const drawPreviews = (place: BuilderPlace, look: number) =>
+  invoke<ArrayBuffer>("draw_previews", { place, look })
+/** The large preview's pixels, as the builder is now. */
+export const drawQuickPreview = (place: BuilderPlace) => invoke<ArrayBuffer>("draw_quick_preview", { place })
+
+/** The built-in icons matching a search, the best first. */
+export const findBuiltInIcons = (query: string, style: BuiltInIconStyle) =>
+  invoke<BuiltInIconView[]>("find_built_in_icons", { query, style })
+
+/** Picks the icon in the folder's builder. Null when it can't be drawn, which the builder then says. */
+export const pickBuiltIcon = (picker: number, saves: boolean): Folder => invoke("use_built_icon", { picker, saves })
+export const pickSavedIcon = (picker: number, id: string): Folder => invoke("use_saved_icon", { picker, id })
+
+/** The saved icons, most recently used first. */
+export const loadMyIcons = () => invoke<SavedIconView[]>("my_icons")
+/** Saves the icon in My Icons' builder. Gives its ID, or null when it can't be drawn. */
+export const saveIcon = () => invoke<string | null>("save_icon")
+/** Gives the copy's ID. */
+export const duplicateSavedIcon = (id: string, name: string) => invoke<string>("duplicate_saved_icon", { id, name })
+export const renameSavedIcon = (id: string, name: string) => invoke<void>("rename_saved_icon", { id, name })
+export const deleteSavedIcon = (id: string) => invoke<void>("delete_saved_icon", { id })
+export const openSavedIconFolder = (id: string) => invoke<void>("open_saved_icon_folder", { id })
+export const copySavedIcon = (id: string, part: CopiedPart) => invoke<void>("copy_saved_icon", { id, part })
 
 /** Follows the folders launches ask for, this one's included. Gives a function that stops it. */
 export function onFolderRequested(open: (path: string) => void): () => void {

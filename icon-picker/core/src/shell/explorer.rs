@@ -1,11 +1,17 @@
-//! Restarts Explorer, so it redraws icons it has cached.
+//! Restarts Explorer, so it redraws icons it has cached, and opens folders in it.
 
 use std::io;
+use std::path::Path;
 use std::process::Command;
+use std::ptr;
 use std::thread;
 use std::time::{Duration, Instant};
 
+use windows_sys::Win32::UI::Shell::ShellExecuteW;
+use windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+
 use crate::processes;
+use crate::win32::wide_path;
 
 const EXE_NAME: &str = "explorer.exe";
 const EXIT_TIMEOUT: Duration = Duration::from_secs(10);
@@ -27,6 +33,26 @@ pub fn restart_explorer() -> io::Result<()> {
             break;
         }
         thread::sleep(Duration::from_millis(250));
+    }
+    Ok(())
+}
+
+/// Opens a folder in Explorer, or in the file manager that replaces it.
+pub fn open_folder(folder: &Path) -> io::Result<()> {
+    // SAFETY: the texts are NUL-terminated and outlive the call.
+    let result = unsafe {
+        ShellExecuteW(
+            ptr::null_mut(),
+            ptr::null(),
+            wide_path(folder).as_ptr(),
+            ptr::null(),
+            ptr::null(),
+            SW_SHOWNORMAL,
+        )
+    };
+    // Anything up to 32 is an error.
+    if result as isize <= 32 {
+        return Err(io::Error::last_os_error());
     }
     Ok(())
 }

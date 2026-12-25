@@ -8,9 +8,10 @@ import {
   pickIcon,
   showAllIcons,
 } from "./api"
+import type { BuilderView } from "./bindings/BuilderView"
 import type { FolderView } from "./bindings/FolderView"
 import type { PickerView } from "./bindings/PickerView"
-import { Button, UnavailableButton } from "./Button"
+import { Button } from "./Button"
 import { Checkbox } from "./Checkbox"
 import { IconGrid } from "./IconGrid"
 import { StatusMessage } from "./StatusMessage"
@@ -18,21 +19,27 @@ import { strings } from "./strings"
 
 const text = strings.picker
 
+/** What opens the builder: the icons to start from, the icon picked, or an SVG already in it. */
+export type BuildStart = "icons" | "customize" | BuilderView
+
 type IconPickerPanelProps = {
   picker: PickerView
   /** Takes the folder as each action leaves it. */
   onChange: (folder: Promise<FolderView | null>) => Promise<void>
+  onBuild: (picker: number, start: BuildStart) => Promise<void>
 }
 
 /** The icons one folder can take, with the ways to add others. */
-export function IconPickerPanel({ picker, onChange }: IconPickerPanelProps) {
+export function IconPickerPanel({ picker, onChange, onBuild }: IconPickerPanelProps) {
   const [isBrowsing, setIsBrowsing] = useState(false)
   const { id, icons, count, module, filesWithoutIcon } = picker
 
   const browse = async () => {
     setIsBrowsing(true)
     try {
-      await onChange(browseForIcon(id, text.fileKind))
+      const result = await browseForIcon(id, text.fileKind)
+      if (result.type === "picked") await onChange(Promise.resolve(result.view))
+      if (result.type === "building") await onBuild(id, result.view)
     } finally {
       setIsBrowsing(false)
     }
@@ -65,8 +72,23 @@ export function IconPickerPanel({ picker, onChange }: IconPickerPanelProps) {
         <Button variant="secondary" icon={FolderSearch} isLoading={isBrowsing} onClick={() => void browse()}>
           {text.browse}
         </Button>
-        <UnavailableButton icon={Palette} label={text.icons} />
-        <UnavailableButton icon={SlidersHorizontal} label={text.customize} />
+        <Button
+          variant="secondary"
+          icon={Palette}
+          data-tooltip={text.iconsHint}
+          onClick={() => void onBuild(id, "icons")}
+        >
+          {text.icons}
+        </Button>
+        <Button
+          variant="secondary"
+          icon={SlidersHorizontal}
+          disabled={picker.choice === null}
+          data-tooltip={text.customizeHint}
+          onClick={() => void onBuild(id, "customize")}
+        >
+          {text.customize}
+        </Button>
       </div>
       {filesWithoutIcon.length > 0 && (
         <StatusMessage

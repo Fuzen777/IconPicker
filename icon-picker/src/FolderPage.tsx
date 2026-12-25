@@ -7,7 +7,8 @@ import { Button, ToggleButton } from "./Button"
 import { Checkbox } from "./Checkbox"
 import type { DialogContent } from "./Dialog"
 import { titleOf, tooltipOfFolders } from "./files"
-import { Searching } from "./IconPickerPanel"
+import { Searching, type BuildStart } from "./IconPickerPanel"
+import { SegmentedControl } from "./SegmentedControl"
 import { SingleView } from "./SingleView"
 import { strings } from "./strings"
 
@@ -27,6 +28,8 @@ type FolderPageProps = {
   ask: (content: DialogContent) => Promise<boolean>
   /** Takes the folder as each action leaves it. */
   onChange: (folder: Promise<FolderView | null>) => Promise<void>
+  /** Opens the saved and built-in icons, or the builder, for one of its pickers. */
+  onBuild: (picker: number, start: BuildStart) => Promise<void>
 }
 
 export function FolderPage(props: FolderPageProps) {
@@ -84,6 +87,7 @@ export function FolderPage(props: FolderPageProps) {
           columnWidth={props.columnWidth}
           onColumnWidthChange={props.onColumnWidthChange}
           onChange={onChange}
+          onBuild={props.onBuild}
         />
       ) : folder.batch ? (
         <BatchView
@@ -95,6 +99,7 @@ export function FolderPage(props: FolderPageProps) {
           onPanelWidthChange={props.onPanelWidthChange}
           ask={props.ask}
           onChange={onChange}
+          onBuild={props.onBuild}
         />
       ) : (
         <Searching text={text.detecting} />
@@ -103,26 +108,17 @@ export function FolderPage(props: FolderPageProps) {
   )
 }
 
-const modes: { mode: OpenMode; label: string }[] = [
-  { mode: "single", label: text.single },
-  { mode: "batch", label: text.batch },
-]
-
 function ModeSwitch({ folder, onSwitch }: { folder: FolderView; onSwitch: (mode: OpenMode) => void }) {
+  const isUnknown = folder.mode === null
   return (
-    <div role="group" aria-label={text.mode} className="flex h-8 w-fit gap-0.5 rounded-lg border border-line bg-control p-0.5">
-      {modes.map(({ mode, label }) => (
-        <button
-          key={mode}
-          type="button"
-          aria-pressed={folder.mode === mode}
-          disabled={folder.mode === null || (mode === "single" && !folder.canBeSingle)}
-          onClick={() => folder.mode !== mode && onSwitch(mode)}
-          className="min-w-20 rounded-md border border-transparent px-3 text-fg-secondary outline-offset-1 hover:text-fg focus-visible:outline-2 focus-visible:outline-signature-text disabled:pointer-events-none disabled:opacity-50 aria-pressed:border-accent aria-pressed:bg-active aria-pressed:font-medium aria-pressed:text-fg"
-        >
-          {label}
-        </button>
-      ))}
-    </div>
+    <SegmentedControl
+      label={text.mode}
+      value={folder.mode}
+      options={[
+        { value: "single", label: text.single, isDisabled: isUnknown || !folder.canBeSingle },
+        { value: "batch", label: text.batch, isDisabled: isUnknown },
+      ]}
+      onChange={onSwitch}
+    />
   )
 }

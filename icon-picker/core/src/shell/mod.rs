@@ -7,9 +7,11 @@ mod message_box;
 mod notify;
 mod shortcut;
 
-pub use clipboard::{ClipboardPaths, parse_path_text, read_clipboard_paths};
+pub use clipboard::{
+    ClipboardPaths, copy_picture_and_file, copy_text, parse_path_text, read_clipboard_paths,
+};
 pub use elevation::{ElevationError, is_elevated, run_elevated};
-pub use explorer::restart_explorer;
+pub use explorer::{open_folder, restart_explorer};
 pub use message_box::show_error_box;
 pub use notify::{notify_icons_changed, notify_item_changed, refresh_exe_icon};
 pub use shortcut::{

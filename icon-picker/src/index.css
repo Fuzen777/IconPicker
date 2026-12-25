@@ -23,6 +23,9 @@
   --color-tooltip: light-dark(#2b2b2b, #404040);
   --color-on-tooltip: #ffffff;
   --color-scrim: rgb(0 0 0 / 0.6);
+  /* The same in both themes: they show how an icon reads on each. */
+  --color-backdrop-light: #f3f3f3;
+  --color-backdrop-dark: #202020;
 
   --color-signature: light-dark(#875400, #8f5c00);
   --color-signature-hover: light-dark(#6e4400, #9e6700);
@@ -100,6 +103,21 @@ body {
   background: var(--color-page);
   user-select: none;
   cursor: default;
+}
+
+/* The web view's color box, without its own frame. */
+.color-input {
+  padding: 3px;
+  background: var(--color-control);
+}
+
+.color-input::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+.color-input::-webkit-color-swatch {
+  border: none;
+  border-radius: 4px;
 }
 
 /* A select's list is painted from its options' colors, which its own see-through fill would leave white. */

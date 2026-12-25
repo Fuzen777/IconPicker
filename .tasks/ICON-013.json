@@ -5,7 +5,7 @@
   "title": "Build the My Icons Page and the Icon Builder",
   "description": "## Goal\n\nBuild, save and edit icons, on their own page and from a folder.\n\n## Covers in FEATURES.md\n\n- My Icons: all of it.\n- Icon Picker: Icons, Customize, The Builder From a Folder, and Browse opening an SVG in the builder.\n\n## To Port, From `src/IconPicker.App`\n\n- `Views/MyIconsPage.*`, `Views/IconBuilderDialog.*`, `Controls/IconBuilderControl.*`, `Controls/IconListControl.*`, `Controls/ColorPickerButton.*`.\n- `ViewModels`: `IconBuilderViewModel.cs`, `MyIconsViewModel.cs`, `IconListViewModel.cs`, `BuiltIconCandidates.cs`, `ColorSwatchViewModel.cs`, `ColorText.cs`.\n- `Services/IconBuilderService.cs`.\n\n## Tests to Port\n\nNone exist for the interface; drawing, zooming, saving and searching built-in icons are tested in @ICON-009.\n\n## Already in the Prototype\n\nNothing specific. SVG drawing and recoloring are in its core, and the composer comes from @ICON-009.\n\n## Notes From the Code\n\n- **Why it waits for @ICON-011**: Icons and Customize are part of the icon picker, which calls the builder directly (`IconPickerViewModel.cs`). The My Icons page alone would only need @ICON-009 and @ICON-010.\n- While dragging or using the wheel over the preview, only the large preview is redrawn, one redraw at a time. The small ones catch up once it rests.\n- The preview's drag, the dividers and the sliders use pointer events, since Tauri's file drop turns off HTML5 drag and drop.\n- Windows' color picker isn't available in a web view: use the web view's own, keeping the preset swatches, the last 8 colors and typing a hex value.\n- Copy Icon puts both the image and the `.ico` file on the clipboard, which needs native code.\n- A built icon used without saving goes to `Built` and is deleted after a day.\n- @ICON-002 adds default styles later: keep how a new icon gets its starting style in one place.\n- If this app's `DESIGN.md` doesn't answer a question of look or behaviour, ask instead of guessing.\n\n## Done When\n\n- Every line of the sections above works in a built copy, on a copy of a data folder with saved icons from the current app.\n- Dragging and zooming a filled 12-megapixel picture stays smooth, with timings in a comment.\n- Editing, duplicating, renaming and deleting a saved icon leave its folder correct in Explorer.\n- Leaving with unsaved changes asks first.\n\n**Effort (`xl`)**: the builder is the current app's largest view model (835 lines), plus a page, a dialog and custom controls.\n",
   "type": "feature",
-  "status": "pending",
+  "status": "review",
   "priority": 5,
   "labels": [
     "agent-ready"
@@ -17,10 +17,30 @@
     "ICON-010",
     "ICON-011"
   ],
-  "comments": [],
+  "comments": [
+    {
+      "id": "5b8ccbda-62c9-4121-ad55-f304830963b9",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "Started while ICON-009 and ICON-012 are still in Review. Fuzen, on 2026-12-25: \"Work on the next step, I'll test it all at once.\"",
+      "created_at": "2026-12-25T19:04:59Z",
+      "updated_at": "2026-12-25T19:04:59Z"
+    },
+    {
+      "id": "9885f0dd-511f-48b4-ad6a-73420c0d39c7",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "Built in the Rust version (0.0.5): My Icons, the builder, and Icons, Customize and SVG Browse from a folder.\n\n**Smoothness, filled picture of 12 megapixels, release build**\n- Opened, put on a square and filling it: 0.8 s.\n- Dragging: 40 drawings per second, 28 ms apart, longest 49 ms. Every preview is drawn 158 ms after the end.\n- Zooming: one drawing per wheel notch, longest 64 ms apart. Every preview is drawn 267 ms after the end.\n\n**Compared with the current app**\n- 90 made-up icons at 7 sizes: the same ones can be drawn. Mean difference 0.12 of 255 at 256 px, 1.5 at 16 px, where the worst icon has 7% of its pixels clearly different.\n- The comparison found a filled picture up to half a pixel off center when drawn at its exact size. Fixed, with a test.\n- On a copy of a real data folder: every saved icon opened and saved again in this version, and three new ones, read the same in the current app, and the other way around.\n\n**Differences from the current app**\n- On/off switches are checkboxes, as settled in `DESIGN.md`. Sliders show their value.\n- Renaming a saved icon that is open in the builder also changes its name there, unless it was edited.\n- Saving an icon that was deleted meanwhile saves it as a new one.\n- Customize is dimmed while no icon is picked.\n- Saving an icon rewrites its SVG with different spacing. The drawing is the same.\n\n**Older window tests**: `shell.py`, `batch.py` and `window.py` needed new selectors for the changed page, and `batch.py` left a folder ticked by hand before Deep Search, which rightly asks first. All four window tests pass.\n\n**Not tested**: choosing a file in Browse's window, and a drag with the real mouse. They are in the linked check.",
+      "created_at": "2026-12-25T20:05:44Z",
+      "updated_at": "2026-12-25T20:05:44Z"
+    }
+  ],
   "effort": "xl",
   "template": "feature",
+  "review_since": "2026-12-25T20:05:44Z",
+  "changelog_entry": "**My Icons** - Build, save and edit your own icons in the new version, on their own page or straight from a folder.",
+  "include_in_changelog": false,
   "created_at": "2026-12-25T03:01:00Z",
-  "updated_at": "2026-12-25T03:01:00Z",
+  "updated_at": "2026-12-25T20:05:44Z",
   "closed_at": null
 }

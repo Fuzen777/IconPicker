@@ -94,11 +94,11 @@ def open_single(page: Page, folder: Path) -> None:
 
 
 def names(page: Page) -> list[str]:
-    return page.eval_on_selector_all("[role=option]", "tiles => tiles.map(tile => tile.children[1].textContent)")
+    return page.eval_on_selector_all("[role=option]", "tiles => tiles.map(tile => tile.querySelector('span span').textContent)")
 
 
 def picked(page: Page) -> str:
-    return page.inner_text("[role=option][aria-selected=true] >> span >> nth=0")
+    return page.inner_text("[role=option][aria-selected=true] >> span span >> nth=0")
 
 
 def wait_for_pictures(page: Page) -> None:
@@ -107,7 +107,7 @@ def wait_for_pictures(page: Page) -> None:
 
 
 SCROLL = """async (pixelsPerSecond) => {
-  const list = document.querySelector('[role=listbox]');
+  const list = document.querySelector('[data-scroller]');
   const missing = () => {
     const box = list.getBoundingClientRect();
     const pictures = [...list.querySelectorAll('img')].filter((picture) => {
@@ -274,8 +274,10 @@ class Checks:
         assert picked(page) == "imageres.dll" and names(page)[:2] == ["imageres.dll", "updater.exe"], names(page)
         page.click("text=Browse")
         answer_file_window(self.app, self.library / "Vectors" / "logo.svg")
-        page.wait_for_selector("[role=option][aria-selected=true] >> text=logo.svg")
-        print("browse: cancelled, a file with several icons, and one with a single icon")
+        page.wait_for_selector("[role=dialog] >> text=Build an Icon")
+        page.click("[role=dialog] >> text=Cancel")
+        page.wait_for_selector("[role=dialog]", state="detached")
+        print("browse: cancelled, a file with several icons, and an SVG, which goes to the builder")
 
     def dropping(self) -> None:
         page = self.page

@@ -1,5 +1,6 @@
 """Starts copies of the built app for the smoke tests, each with its own data folder, and drives their window."""
 
+import ctypes
 import shutil
 import subprocess
 import tempfile
@@ -117,3 +118,16 @@ def make_library(app: App) -> Path:
     command = ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(script), "-Path", str(library)]
     subprocess.run(command, check=True, capture_output=True, timeout=60)
     return library
+
+
+def make_narrow(page: Page) -> None:
+    """Gives the window the least size it lets itself be dragged to."""
+    user32 = ctypes.WinDLL("user32")
+    user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))
+    user32.FindWindowW.restype = ctypes.c_void_p
+    user32.SetWindowPos.argtypes = [ctypes.c_void_p, ctypes.c_void_p, *[ctypes.c_int] * 4, ctypes.c_uint]
+    window = user32.FindWindowW(None, "Icon Picker (Development)")
+    scale = page.evaluate("devicePixelRatio")
+    user32.SetWindowPos(window, None, 140, 120, round(760 * scale), round(540 * scale), 0x14)
+    wait_until(lambda: page.evaluate("innerWidth") < 920, "the narrow window")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")

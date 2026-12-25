@@ -8,9 +8,10 @@ import { Button, UnavailableButton } from "./Button"
 import { singleColumn } from "./columnWidth"
 import { ContextMenu, type OpenMenu } from "./ContextMenu"
 import { Divider } from "./Divider"
-import { IconPickerPanel } from "./IconPickerPanel"
+import { IconPickerPanel, type BuildStart } from "./IconPickerPanel"
 import { IconPicture } from "./IconPicture"
 import { describeNewIcon, describeState, tooltipOf } from "./iconText"
+import { menuPlace } from "./placement"
 import { describeReport } from "./report"
 import { StatusMessage } from "./StatusMessage"
 import { strings } from "./strings"
@@ -25,10 +26,11 @@ type SingleViewProps = {
   onColumnWidthChange: (width: number) => void
   /** Takes the folder as each action leaves it. */
   onChange: (folder: Promise<FolderView | null>) => Promise<void>
+  onBuild: (picker: number, start: BuildStart) => Promise<void>
 }
 
 /** One folder's icon: the current and new ones, and the icons it can take. */
-export function SingleView({ folder, single, columnWidth, onColumnWidthChange, onChange }: SingleViewProps) {
+export function SingleView({ folder, single, columnWidth, onColumnWidthChange, onChange, onBuild }: SingleViewProps) {
   const { icon, newIcon, picker, recentIcons } = single
   const { isBusy } = folder
   const [action, setAction] = useState<"apply" | "remove" | "retry">("apply")
@@ -93,7 +95,7 @@ export function SingleView({ folder, single, columnWidth, onColumnWidthChange, o
           )}
         </div>
         <Divider label={text.resize} {...divider} />
-        <IconPickerPanel picker={picker} onChange={onChange} />
+        <IconPickerPanel picker={picker} onChange={onChange} onBuild={onBuild} />
       </div>
     </div>
   )
@@ -120,12 +122,8 @@ function RecentIcons({ icons, onPick, onRemove }: RecentIconsProps) {
   const closeMenu = useCallback(() => setMenu(null), [])
 
   const openMenu = (event: React.MouseEvent, icon: number) => {
-    // The menu key has no pointer, so its menu opens on the icon.
-    const box = event.currentTarget.getBoundingClientRect()
-    const isFromKeyboard = event.button !== 2
     setMenu({
-      x: isFromKeyboard ? box.left + box.width / 2 : event.clientX,
-      y: isFromKeyboard ? box.top + box.height / 2 : event.clientY,
+      ...menuPlace(event),
       items: [{ icon: X, label: text.removeRecent, onPick: () => onRemove(icon) }],
     })
   }

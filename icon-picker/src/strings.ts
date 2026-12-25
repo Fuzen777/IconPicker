@@ -1,5 +1,7 @@
 import type { AppTheme } from "./bindings/AppTheme"
+import type { BuiltInIconStyle } from "./bindings/BuiltInIconStyle"
 import type { IconBadge } from "./bindings/IconBadge"
+import type { IconShape } from "./bindings/IconShape"
 import type { IconSourceProblem } from "./bindings/IconSourceProblem"
 import type { IconTarget } from "./bindings/IconTarget"
 import type { RowFilters } from "./bindings/RowFilters"
@@ -146,7 +148,9 @@ export const strings = {
     browse: "Browse",
     fileKind: "Icons and Pictures",
     icons: "Icons",
+    iconsHint: "Pick one of your saved icons, or build one from Microsoft's Fluent icons",
     customize: "Customize",
+    customizeHint: "Put the picked icon on a background in the builder, and recolor an SVG drawn in one color",
     searching: "Searching…",
     stopped: "The search of this folder stopped when you picked an icon yourself.",
     noIcon: (files: string) => `No icon could be read from ${files}.`,
@@ -160,6 +164,8 @@ export const strings = {
     iconNumber: (number: number) => `icon ${number}`,
     scalable: "Scalable",
     fromShortcut: (shortcut: string, file: string) => `${shortcut} → ${file}`,
+    fromMyIcons: (name: string) => `${name}, from My Icons`,
+    builtHere: (name: string) => `${name}, built for this folder`,
     usedRecently: (source: string) => `${source}, used recently`,
     badges: {
       exe: "EXE",
@@ -171,6 +177,99 @@ export const strings = {
       url: "URL",
       mine: "MINE",
     } satisfies Record<IconBadge, string>,
+  },
+
+  myIcons: {
+    title: "My Icons",
+    saved: "Saved Icons",
+    builder: "Icon Builder",
+    newIcon: "New Icon",
+    edit: "Edit",
+    duplicate: "Duplicate",
+    duplicateName: (name: string) => `${name} (copy)`,
+    rename: "Rename",
+    delete: "Delete",
+    openFolder: "Open Folder",
+    copyIconPath: "Copy Icon Path",
+    copyFolderPath: "Copy Folder Path",
+    copyIcon: "Copy Icon",
+    noneTitle: "No Icons Yet",
+    none: "Build an icon from Microsoft's Fluent icons or any SVG: give it a color, set it on a background, and use it for any folder.",
+    browseBuiltIn: "Browse Built-In Icons",
+    save: "Save to My Icons",
+    resize: "Resize the Icon List",
+    discardDialog: {
+      title: "Discard Your Changes to This Icon?",
+      body: "They haven't been saved to My Icons.",
+      confirm: "Discard",
+    },
+    renameDialog: { title: "Rename Icon", label: "New Name", confirm: "Rename" },
+    deleteDialog: {
+      title: (name: string) => `Delete ${name}?`,
+      body: "Folders already using it keep their icon.",
+      confirm: "Delete",
+    },
+  },
+
+  builder: {
+    preview: "Preview",
+    previewHint: "Drag to Move, Scroll to Zoom\nDouble-click to center",
+    empty: "Choose an icon to start.",
+    icon: "Icon",
+    noSource: "No icon chosen yet.",
+    from: (source: string) => `From ${source}`,
+    builtInIcons: "Built-In Icons",
+    severalColors: "This SVG has several colors, which are kept.",
+    recolor: "Custom Color",
+    iconColor: "Icon Color",
+    background: "Background",
+    shape: "Background Shape",
+    shapes: {
+      None: "No Background",
+      Square: "Square",
+      Rounded: "Rounded Square",
+      Circle: "Circle",
+      Folder: "Windows Folder",
+    } satisfies Record<IconShape, string>,
+    backgroundColor: "Background Color",
+    fillShape: "Fill Shape",
+    fillShapeHint: "The icon covers the whole shape. Drag it on the preview to move it.",
+    outline: "Outline",
+    outlineColor: "Outline Color",
+    iconSize: "Icon Size",
+    zoom: "Zoom",
+    sliderHint: "Scroll to Adjust\nRight-click to reset",
+    percent: (value: number) => `${value}%`,
+    name: "Name",
+    back: "Back",
+    unreadableSource: "This icon's source can no longer be read.",
+    unreadableFile: (file: string) => `${file} can't be read.`,
+    nothingToDraw: "This icon has nothing to draw.",
+  },
+
+  builderDialog: {
+    listTitle: "Icons",
+    title: "Build an Icon",
+    use: "Use for This Folder",
+    save: "Save to My Icons",
+    saveChanges: "Save the Changes to My Icons",
+  },
+
+  colors: {
+    presets: "Colors",
+    recent: "Recent",
+    any: "Any Color",
+    hex: "Hex Value",
+  },
+
+  iconList: {
+    search: "Search Icons",
+    style: "Style",
+    styles: [
+      { value: "Regular", label: "Regular" },
+      { value: "Filled", label: "Filled" },
+    ] satisfies { value: BuiltInIconStyle; label: string }[],
+    noMatch: "No built-in icon matches.",
   },
 
   report: {
@@ -196,8 +295,9 @@ export const strings = {
 
   files: {
     useAsIcon: "Use as Icon",
+    startIcon: "Start a New Icon",
     openFolder: "Open in Icon Picker",
-    nowhere: "Open a folder to use this file as an icon",
+    nowhere: "Open a folder or My Icons to use this file as an icon",
     batch: "Drop this file on a folder to use it as its icon",
     nothingSelected: "Select a folder first, to use this file as its icon",
     titleBar: "Drop this file under the title bar to use it as an icon",
@@ -206,7 +306,6 @@ export const strings = {
   },
 
   notBuilt: {
-    myIcons: "Your saved icons, and the builder that makes them, aren't in this version yet.",
     patchedApps: "The list of patched apps isn't in this version yet.",
   },
 

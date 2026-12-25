@@ -3,4 +3,4 @@
 /**
  * Where an icon comes from. Paths start at the folder for files inside it, and are full otherwise.
  */
-export type IconOrigin = { "type": "file", path: string, } | { "type": "shortcut", path: string, iconFile: string, } | { "type": "recent", path: string, };
+export type IconOrigin = { "type": "file", path: string, } | { "type": "shortcut", path: string, iconFile: string, } | { "type": "built", isSaved: boolean, } | { "type": "recent", path: string, };

@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react"
-import { AppWindow, Palette } from "lucide-react"
+import { AppWindow } from "lucide-react"
 import {
   addIconFiles,
   addLibrary,
   chooseFolder,
+  customizeIcon,
   isFolder,
   loadSettings,
   onFileDrag,
@@ -11,8 +12,11 @@ import {
   onFolderRequested,
   openFolder,
   openLibraries,
+  pickBuiltIcon,
+  pickSavedIcon,
   readClipboard,
   saveIconTarget,
+  saveMyIconsListWidth,
   savePickerPanelWidth,
   saveSingleColumnWidth,
   saveTheme,
@@ -36,11 +40,16 @@ import { FileDragOverlay, Notice } from "./FileDragOverlay"
 import { actionFor, titleOf, type FileAction, type FilePlace } from "./files"
 import { FolderPage } from "./FolderPage"
 import { HomePage } from "./HomePage"
-import { goBack, goTo, goToNewFolder, startAt, type Page } from "./navigation"
+import { IconBuilderDialog } from "./IconBuilderDialog"
+import type { BuildStart } from "./IconPickerPanel"
+import { MyIconsPage } from "./MyIconsPage"
+import { goBack, goTo, goToNewFolder, startAt, type Navigation, type Page } from "./navigation"
 import { PlaceholderPage } from "./PlaceholderPage"
 import { SettingsPage } from "./SettingsPage"
 import { strings } from "./strings"
+import { useBuilder } from "./useBuilder"
 import { useDialogs } from "./useDialogs"
+import { useMyIcons } from "./useMyIcons"
 
 /** Windows' key code for V, the same wherever the layout puts the letter. */
 const V_KEY = 86
@@ -48,7 +57,12 @@ const NOTICE_MILLISECONDS = 4000
 
 /** Where files would go, and the picker that would take them. */
 type FileTarget = { place: FilePlace; picker: number | null }
+/** The inputs that take no text. */
+const TEXTLESS_INPUTS = ["checkbox", "range", "color"]
 const ELSEWHERE: FileTarget = { place: "elsewhere", picker: null }
+
+/** The builder open over a folder, for one of its pickers. */
+type Building = { picker: number; pane: "list" | "builder"; opener: Element | null }
 
 /** What the app knows before it draws anything. */
 export type Start = { settings: SettingsView; folder: FolderView | null; dataMove: DataMoveReport | null }
@@ -69,8 +83,12 @@ export function App({ start }: { start: Start }) {
   const [draggedOver, setDraggedOver] = useState(ELSEWHERE)
   const [notice, setNotice] = useState<string | null>(null)
   const [isOpening, setIsOpening] = useState(false)
-  const { current: dialog, ask, close: closeDialog } = useDialogs(failedMove(start))
+  const { current: dialog, ask, askForText, close: closeDialog } = useDialogs(failedMove(start))
   const { page } = navigation
+  const myIcons = useMyIcons({ ask, askForText })
+  const folderBuilder = useBuilder("folder")
+  const [building, setBuilding] = useState<Building | null>(null)
+  const isCovered = dialog !== undefined || building !== null
 
   useEffect(() => void showWindow(), [])
 
@@ -135,15 +153,30 @@ export function App({ start }: { start: Start }) {
     [ask],
   )
 
+  /** Whether the page can be left: My Icons asks about an icon that isn't saved. */
+  const canLeavePage = async () => page !== "myIcons" || (await myIcons.canDiscard())
+  // As last drawn, for a folder that opens from outside.
+  const latestCanLeavePage = useRef(canLeavePage)
+  useEffect(() => {
+    latestCanLeavePage.current = canLeavePage
+  })
+  const navigate = async (move: (navigation: Navigation) => Navigation) => {
+    if (move(navigation).page !== page && (await canLeavePage())) setNavigation(move)
+  }
+
   /** Shows what `load` opens in place of the open folder, or says that `path` isn't there when that is nothing. */
   const replaceFolder = useCallback(
     async (path: string, load: () => Promise<FolderView | null>) => {
       const isThere = await isFolder(path)
-      if (isThere && !(await canLeave(strings.discardDialog.replacing))) return
+      if (isThere) {
+        const canReplace = (await latestCanLeavePage.current()) && (await canLeave(strings.discardDialog.replacing))
+        if (!canReplace) return
+      }
       const folder = isThere ? await load() : null
       if (folder) {
         receive(folder)
         setNavigation(goToNewFolder)
+        setBuilding(null)
       } else {
         const { title, body } = strings.folderNotFoundDialog
         void ask({ title, body: body(path) })
@@ -170,8 +203,34 @@ export function App({ start }: { start: Start }) {
       if (await canLeave(() => strings.discardDialog.switching)) await receiveFrom(searchDeep(isDeep))
     })
 
+  /** Opens the builder over a folder, for one of its pickers. */
+  const build = async (picker: number, start: BuildStart) => {
+    const opener = document.activeElement
+    if (start === "icons") {
+      await folderBuilder.start()
+    } else {
+      const view = start === "customize" ? await customizeIcon(picker) : start
+      if (view === null) return
+      await folderBuilder.show(async () => view)
+    }
+    setBuilding({ picker, pane: start === "icons" ? "list" : "builder", opener })
+  }
+  const showBuilder = () => setBuilding((building) => building && { ...building, pane: "builder" })
+  const closeBuilder = () => setBuilding(null)
+  const opener = building?.opener
+  useEffect(() => {
+    if (!(opener instanceof HTMLElement)) return
+    return () => opener.focus()
+  }, [opener])
+
   /** Where files dropped at a point of the window go. A folder whose mode isn't known yet takes none. */
   const targetAt = ({ x, y }: Point): FileTarget => {
+    if (building) return { place: "builderDialog", picker: null }
+    if (page === "myIcons") {
+      if (y < TITLE_BAR_HEIGHT) return { place: "titleBar", picker: null }
+      const isOverList = document.elementFromPoint(x, y)?.closest("[data-saved-icons]")
+      return { place: isOverList ? "savedIcons" : "builder", picker: null }
+    }
     if (page !== "folder" || (!folder?.single && !folder?.batch)) return ELSEWHERE
     if (y < TITLE_BAR_HEIGHT) return { place: "titleBar", picker: null }
     if (folder.single) return { place: "single", picker: folder.single.picker.id }
@@ -184,6 +243,8 @@ export function App({ start }: { start: Start }) {
 
   /** Where pasted files go: in Batch, to the selected row. */
   const targetOfPaste = (): FileTarget => {
+    if (building) return { place: "builderDialog", picker: null }
+    if (page === "myIcons") return { place: "builder", picker: null }
     if (page !== "folder") return ELSEWHERE
     if (folder?.single) return { place: "single", picker: folder.single.picker.id }
     if (!folder?.batch) return ELSEWHERE
@@ -195,10 +256,18 @@ export function App({ start }: { start: Start }) {
     const action = actionFor(files, place)
     if (action === "openFolder") {
       await open(files.folder!)
+    } else if (action === "startIcon") {
+      await myIcons.startFrom(files.iconFiles[0])
     } else if (action === "useAsIcon") {
       await inTurn(async () => {
         setIsOpening(true)
         try {
+          // The builder has one glyph.
+          if (place === "builder") return await myIcons.builder.openFile(files.iconFiles[0])
+          if (place === "builderDialog") {
+            await folderBuilder.openFile(files.iconFiles[0])
+            return showBuilder()
+          }
           // The row's icons show what was added.
           if (place === "row") await receiveFrom(selectRow(picker!))
           await receiveFrom(addIconFiles(picker!, files.iconFiles))
@@ -248,7 +317,7 @@ export function App({ start }: { start: Start }) {
 
   const onKeyDown = useEffectEvent(async (event: KeyboardEvent) => {
     const isPaste = event.ctrlKey && !event.altKey && !event.shiftKey && event.keyCode === V_KEY
-    const isInTextBox = event.target instanceof HTMLInputElement && event.target.type !== "checkbox"
+    const isInTextBox = event.target instanceof HTMLInputElement && !TEXTLESS_INPUTS.includes(event.target.type)
     if (!isPaste || event.repeat || isInTextBox || dialog) return
     event.preventDefault()
     const target = targetOfPaste()
@@ -272,18 +341,23 @@ export function App({ start }: { start: Start }) {
 
   const changeTheme = (theme: SettingsView["theme"]) => void change({ theme }, saveTheme(theme))
   const dragAction: FileAction = dragged && !dialog ? actionFor(dragged, draggedOver.place) : "none"
-  // A part of Batch shows it takes the files by itself.
-  const isOverPart = dragAction === "useAsIcon" && draggedOver.place !== "single"
-  const dropTarget: BatchDropTarget = !isOverPart
-    ? null
-    : draggedOver.place === "panel"
-      ? "panel"
-      : { row: draggedOver.picker! }
+  // A part of a page shows it takes the files by itself.
+  const isOverPart = (dragAction === "useAsIcon" && draggedOver.place !== "single") || dragAction === "startIcon"
+  const draggedPlace = isOverPart ? draggedOver.place : null
+  const dropTarget: BatchDropTarget =
+    draggedPlace === "panel" ? "panel" : draggedPlace === "row" ? { row: draggedOver.picker! } : null
 
   const pages: Record<Page, () => React.ReactNode> = {
     home: () => <HomePage onChooseFolder={choose} onRescan={(libraries) => void rescan(libraries)} />,
     myIcons: () => (
-      <PlaceholderPage icon={Palette} title={strings.navigation.myIcons} text={strings.notBuilt.myIcons} />
+      <MyIconsPage
+        myIcons={myIcons}
+        dropTarget={draggedPlace === "savedIcons" || draggedPlace === "builder" ? draggedPlace : null}
+        listWidth={settings.myIconsListWidth}
+        onListWidthChange={(myIconsListWidth) =>
+          void change({ myIconsListWidth }, saveMyIconsListWidth(myIconsListWidth))
+        }
+      />
     ),
     patchedApps: () => (
       <PlaceholderPage icon={AppWindow} title={strings.navigation.patchedApps} text={strings.notBuilt.patchedApps} />
@@ -306,6 +380,7 @@ export function App({ start }: { start: Start }) {
           onSearchDeep={(isDeep) => void changeDepth(isDeep)}
           ask={ask}
           onChange={receiveFrom}
+          onBuild={build}
         />
       ),
     settings: () => (
@@ -326,13 +401,13 @@ export function App({ start }: { start: Start }) {
         folders={folder?.folders ?? null}
         canGoBack={navigation.previous.length > 0}
         theme={settings.theme}
-        isInert={dialog !== undefined}
-        onBack={() => setNavigation(goBack)}
-        onNavigate={(next) => setNavigation((navigation) => goTo(navigation, next))}
+        isInert={isCovered}
+        onBack={() => void navigate(goBack)}
+        onNavigate={(next) => void navigate((navigation) => goTo(navigation, next))}
         onThemeChange={changeTheme}
       />
       <main
-        inert={dialog !== undefined}
+        inert={isCovered}
         className="min-h-0 flex-1 overflow-hidden rounded-tl-[10px] border-t border-l border-line bg-layer"
       >
         {pages[page]()}
@@ -344,7 +419,30 @@ export function App({ start }: { start: Start }) {
       ) : (
         notice && <Notice text={notice} />
       )}
-      {dialog && <Dialog content={dialog} onClose={closeDialog} />}
+      {building && (
+        <IconBuilderDialog
+          builder={folderBuilder}
+          pane={building.pane}
+          isInert={dialog !== undefined}
+          isDropTarget={draggedPlace === "builderDialog"}
+          onPickSaved={async (id) => {
+            await receiveFrom(pickSavedIcon(building.picker, id))
+            closeBuilder()
+          }}
+          onPickBuiltIn={async (id, style) => {
+            await folderBuilder.pickBuiltIn(id, style)
+            showBuilder()
+          }}
+          onUse={async (saves) => {
+            const folder = await pickBuiltIcon(building.picker, saves)
+            if (folder === null) return folderBuilder.refresh()
+            receive(folder)
+            closeBuilder()
+          }}
+          onClose={closeBuilder}
+        />
+      )}
+      {dialog && <Dialog key={dialog.content.title} content={dialog.content} input={dialog.input} onClose={closeDialog} />}
     </div>
   )
 }

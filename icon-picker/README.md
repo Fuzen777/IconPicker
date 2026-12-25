@@ -2,7 +2,7 @@
 
 The next version of Icon Picker, moving from WinUI to Rust and Tauri 2 (Koma `ICON-007`). It isn't the app people install yet: that one is in `../src`.
 
-Built so far: the window with its tabs, Home, Settings, Single and Batch with their icon picker, and the libraries. Not built yet: My Icons and the builder, Patched Apps and changing an exe's icon, and the right-click entry. A button that leads to one of them is dimmed and says Not Available Yet.
+Built so far: the window with its tabs, Home, Settings, Single and Batch with their icon picker, the libraries, and My Icons with the icon builder. Not built yet: Patched Apps and changing an exe's icon, and the right-click entry. A button that leads to one of them is dimmed and says Not Available Yet.
 
 ## Layout
 
@@ -10,7 +10,7 @@ Built so far: the window with its tabs, Home, Settings, Single and Batch with th
 | --- | --- |
 | `core` | Finding and ranking icons, SVGs, folder icons, shortcuts, exe icons, the clipboard, applying changes (elevated or not), settings and the data folder, without any UI. |
 | `core/tests` | The current app's tests, ported. They only change copies in temporary folders. |
-| `src-tauri` | The window, its commands, starting and restarting. `session.rs` holds the open folder, whatever page shows, and `folder.rs` its commands and its search. |
+| `src-tauri` | The window, its commands, starting and restarting. `session.rs` holds the open folder, whatever page shows, and `folder.rs` its commands and its search. `builder.rs` holds the two icon builders, My Icons' and the open folder's. |
 | `src` | The UI. `src/bindings` is generated from the Rust types by `cargo test`. |
 | `comparison` | Draws, extracts, searches and keeps data with both apps' code, to compare them. |
 | `smoke` | Drives the real window. |
@@ -40,6 +40,8 @@ Every build keeps its settings in `%LocalAppData%\Icon Picker Development`, apar
 `python smoke/window.py <the built exe> <a folder with many icons>` makes a test library and drives Single through it: Ctrl+V, simulated drops, picks, Browse, shortcuts, applying and removing, recent icons and the divider surviving a restart, a refused folder, and scrolling. The folder with many icons is only searched. `--elevate` also runs the administrator retry, and `--drop` drags a file onto the window with the real mouse once the PC has been idle for 45 seconds. The real drop hasn't run yet: the PC was in use each time. `--screenshots <folder>` saves pictures.
 
 `python smoke/batch.py <the built exe>` drives Batch and the libraries: starting ticks, filters, drops and Ctrl+V on rows, a whole library applied and removed, a search cancelled or applied before its end, a list of 1,000 folders, a drive, and several libraries as one list. Before each change it checks that every folder listed is in its temporary folder. `--elevate` and `--screenshots <folder>` do the same as above, and `--search <folder>`, as often as needed, also searches a real folder without changing it.
+
+`python smoke/my_icons.py <the built exe>` drives My Icons and the builder with made-up icons: built-in icons, shapes, colors, sliders, saving, editing, duplicating, renaming and deleting, the question before unsaved changes are lost, simulated drops, Ctrl+V and copying, then Icons and Customize from a folder. It also times dragging and zooming a filled picture of 12 megapixels. `--screenshots <folder>` saves pictures.
 
 All need Python with Playwright and run one at a time. They run a copy of the exe with its own data, in a temporary folder beside it, and every folder they change is in there. Close the app first: a copy already open would take their launches.
 

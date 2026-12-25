@@ -1,5 +1,6 @@
 //! The Tauri app: the window, and the commands that expose `icon_picker_core` to the UI.
 
+mod builder;
 mod changes;
 mod data;
 mod failure;
@@ -12,6 +13,7 @@ mod window;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::{Mutex, PoisonError};
+use std::thread;
 
 use icon_picker_core::applying::{IconFileSelection, run_job_file};
 use icon_picker_core::launch::{LaunchRequest, folder_of_second_launch};
@@ -20,6 +22,7 @@ use icon_picker_core::storage::DataLocation;
 use rfd::FileDialog;
 use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow};
 
+use builder::Builders;
 use data::{AppData, DataMoveReport};
 use session::Session;
 use thumbnails::ThumbnailQueue;
@@ -149,11 +152,14 @@ fn open_window(request: LaunchRequest) -> Result<ExitCode, Box<dyn std::error::E
         .manage(DataMove(data_move))
         .manage(RequestedFolder(Mutex::new(folder)))
         .manage(Session::default())
+        .manage(Builders::default())
         .manage(WindowState::default())
         .setup(|app| {
             app.manage(ThumbnailQueue::start(app.handle()));
             window::create(app.handle())?;
             failure::started();
+            let handle = app.handle().clone();
+            thread::spawn(move || handle.state::<AppData>().tidy());
             Ok(())
         })
         .on_window_event(window::on_event)
@@ -162,6 +168,28 @@ fn open_window(request: LaunchRequest) -> Result<ExitCode, Box<dyn std::error::E
             queue.request(request.uri(), responder);
         })
         .invoke_handler(tauri::generate_handler![
+            builder::browse_for_glyph,
+            builder::builder,
+            builder::change_builder,
+            builder::copy_saved_icon,
+            builder::customize_icon,
+            builder::delete_saved_icon,
+            builder::draw_previews,
+            builder::draw_quick_preview,
+            builder::duplicate_saved_icon,
+            builder::edit_saved_icon,
+            builder::find_built_in_icons,
+            builder::leave_builder_module,
+            builder::my_icons,
+            builder::open_builder_file,
+            builder::open_saved_icon_folder,
+            builder::pick_built_in_icon,
+            builder::pick_module_icon,
+            builder::rename_saved_icon,
+            builder::save_icon,
+            builder::start_icon,
+            builder::use_built_icon,
+            builder::use_saved_icon,
             choose_folder,
             data_move_report,
             folder::add_icon_files,
@@ -199,6 +227,7 @@ fn open_window(request: LaunchRequest) -> Result<ExitCode, Box<dyn std::error::E
             settings::remove_library,
             settings::restart_explorer,
             settings::save_icon_target,
+            settings::save_my_icons_list_width,
             settings::save_picker_panel_width,
             settings::save_single_column_width,
             settings::save_theme,

@@ -9,8 +9,9 @@ use std::time::Duration;
 
 use icon_picker_core::applying::ChangeOutcome;
 use icon_picker_core::batch::{Batch, RowFilters};
+use icon_picker_core::builder::{BuilderView, GlyphFile, read_glyph_file};
 use icon_picker_core::folders::FolderIconState;
-use icon_picker_core::icons::SUPPORTED_EXTENSIONS;
+use icon_picker_core::icons::{IconSourceKind, SUPPORTED_EXTENSIONS};
 use icon_picker_core::picker::{IconPicker, PickerIcon};
 use icon_picker_core::progress::TaskProgress;
 use icon_picker_core::search::{
@@ -19,11 +20,13 @@ use icon_picker_core::search::{
 };
 use icon_picker_core::shell::read_folder_target;
 use rfd::FileDialog;
+use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
+use ts_rs::TS;
 
 use crate::data::AppData;
 use crate::session::{Change, FolderView, OpenMode, Opened, Search, Session};
-use crate::{changes, in_background};
+use crate::{builder, changes, in_background};
 
 const FOLDER_CHANGED: &str = "folder-changed";
 
@@ -34,9 +37,9 @@ const PARALLEL_SEARCHES: usize = 4;
 const FILL_INTERVAL: Duration = Duration::from_millis(100);
 
 /// None when no folder is open.
-type View = Result<Option<FolderView>, String>;
+pub type View = Result<Option<FolderView>, String>;
 
-fn view(app: &AppHandle) -> Option<FolderView> {
+pub fn view(app: &AppHandle) -> Option<FolderView> {
     let data = app.state::<AppData>();
     let target = data.settings().current().icon_target;
     let mut view = app.state::<Session>().view(target)?;
@@ -373,24 +376,43 @@ pub async fn add_icon_files(app: AppHandle, picker: u64, files: Vec<PathBuf>) ->
     .await
 }
 
-/// Asks for a file with Windows' own window, and picks its icon or shows those it holds. Gives none when it is cancelled.
-/// `kind_name` is what that window calls the files it shows.
+/// What became of Browse.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase", tag = "type", content = "view")]
+#[ts(export)]
+pub enum BrowseResult {
+    Cancelled,
+    Picked(Box<Option<FolderView>>),
+    /// An SVG, which waits in the folder's builder to be given a look.
+    Building(Box<BuilderView>),
+}
+
+/// Asks for a file with Windows' own window, and picks its icon or shows those it holds. An SVG goes to the builder. `kind_name`
+/// is what that window calls the files it shows.
 #[tauri::command]
 pub async fn browse_for_icon(
     app: AppHandle,
     window: WebviewWindow,
     picker: u64,
     kind_name: String,
-) -> View {
+) -> Result<BrowseResult, String> {
     let dialog = FileDialog::new()
         .set_parent(&window)
         .add_filter(kind_name, &SUPPORTED_EXTENSIONS);
     in_background(move || {
-        let file = dialog.pick_file()?;
         let session = app.state::<Session>();
-        let icons = inspect_file(&file, &session.picker_folder(picker)?);
+        let picked = dialog.pick_file().zip(session.picker_folder(picker));
+        let Some((file, folder)) = picked else {
+            return BrowseResult::Cancelled;
+        };
+        if IconSourceKind::of_file(&file) == Some(IconSourceKind::Vector)
+            && let glyph @ GlyphFile::Glyph(_) = read_glyph_file(&file)
+        {
+            return BrowseResult::Building(Box::new(builder::open_from_folder(&app, glyph)));
+        }
+        let icons = inspect_file(&file, &folder);
         session.change_picker(picker, |picker| picker.browse(file, icons));
-        view(&app)
+        BrowseResult::Picked(Box::new(view(&app)))
     })
     .await
 }

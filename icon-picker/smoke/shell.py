@@ -140,9 +140,9 @@ def main() -> None:
             print("theme: follows the web view's mode while the setting is Windows'")
 
             drag(page, "enter", [other / "logo.svg"])
-            page.wait_for_selector("text=Open a folder to use this file as an icon")
+            page.wait_for_selector("text=Open a folder or My Icons to use this file as an icon")
             drag(page, "leave", [])
-            page.wait_for_selector("text=Open a folder to use this file as an icon", state="detached")
+            page.wait_for_selector("text=Open a folder or My Icons to use this file as an icon", state="detached")
             drag(page, "enter", [game])
             page.wait_for_selector("text=Open in Icon Picker")
             shoot(page, "drag-folder-dark")

@@ -24,6 +24,8 @@ pub struct SettingsView {
     pub single_column_width: f64,
     /// The width of the panel beside Batch's rows.
     pub picker_panel_width: f64,
+    /// The width of the saved icons beside My Icons' builder.
+    pub my_icons_list_width: f64,
     pub data_folder: PathBuf,
     /// Where the data goes when `is_portable` changes.
     pub other_data_folder: PathBuf,
@@ -43,6 +45,7 @@ pub async fn settings(app: AppHandle) -> Result<SettingsView, String> {
             icon_target: settings.icon_target,
             single_column_width: settings.single_mode_column_width,
             picker_panel_width: settings.picker_panel_width,
+            my_icons_list_width: settings.my_icons_list_width,
             data_folder: data.location.folder(),
             other_data_folder: data.location.other_folder(),
             is_portable: data.location.is_portable(),
@@ -86,6 +89,14 @@ pub fn save_picker_panel_width(data: State<'_, AppData>, width: f64) -> Result<(
     let result = data
         .settings()
         .update(|settings| settings.picker_panel_width = width);
+    result.map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+pub fn save_my_icons_list_width(data: State<'_, AppData>, width: f64) -> Result<(), String> {
+    let result = data
+        .settings()
+        .update(|settings| settings.my_icons_list_width = width);
     result.map_err(|error| error.to_string())
 }
 

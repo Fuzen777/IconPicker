@@ -237,6 +237,24 @@ fn filled_glyph_covers_the_circle_and_is_clipped_to_it() {
 }
 
 #[test]
+fn small_filled_glyph_is_centered_to_the_half_pixel() {
+    // A picture three by two is drawn 21 pixels wide to cover a side of 14, so it starts three and a half pixels before it.
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("wide.png");
+    let picture = RgbaImage::from_fn(600, 400, |x, _| {
+        let shade = if (200..400).contains(&x) { 255 } else { 0 };
+        Rgba([shade, shade, shade, 255])
+    });
+    picture.save(&path).unwrap();
+    let glyph = raster(path, IconSourceKind::Image);
+    let icon = compose_icon(&glyph, &filled(IconShape::Square), 16, None).unwrap();
+    for x in 0..8 {
+        let (left, right) = (pixel(&icon, x, 8)[0], pixel(&icon, 15 - x, 8)[0]);
+        assert!(left.abs_diff(right) <= 2, "{left} and {right} at {x}");
+    }
+}
+
+#[test]
 fn filled_glyph_zooms_into_its_middle() {
     let glyph = vector(TARGET);
     let covering = compose(&glyph, &filled(IconShape::Square));
@@ -681,7 +699,7 @@ fn small_library(folder: &Path) -> BuiltInLibrary {
         archive.write_all(content.as_bytes()).unwrap();
     }
     archive.finish().unwrap();
-    BuiltInLibrary::new(path)
+    BuiltInLibrary::new(fs::read(path).unwrap())
 }
 
 #[test]
@@ -725,9 +743,8 @@ fn built_in_icons_are_read_from_many_threads() {
 }
 
 #[test]
-fn missing_built_in_set_is_empty() {
-    let folder = tempfile::tempdir().unwrap();
-    let library = BuiltInLibrary::new(folder.path().join("missing.zip"));
+fn damaged_built_in_set_is_empty() {
+    let library = BuiltInLibrary::new(b"not a zip".to_vec());
 
     assert!(library.icons().is_empty());
     assert_eq!(library.read_svg("folder", BuiltInIconStyle::Regular), None);
@@ -736,7 +753,7 @@ fn missing_built_in_set_is_empty() {
 #[test]
 fn shipped_built_in_set_has_every_icon_it_lists() {
     let assets = Path::new(env!("CARGO_MANIFEST_DIR")).join(r"..\..\src\IconPicker.App\Assets");
-    let library = BuiltInLibrary::new(assets.join("FluentIcons.zip"));
+    let library = BuiltInLibrary::new(fs::read(assets.join("FluentIcons.zip")).unwrap());
 
     assert!(library.icons().len() > 2000);
     for icon in library.icons() {

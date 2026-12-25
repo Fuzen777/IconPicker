@@ -1,9 +1,17 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react"
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react"
+import { flushSync } from "react-dom"
 import type { LucideIcon } from "lucide-react"
+import { placeInWindow } from "./placement"
 
-const EDGE = 8
-
-export type MenuItem = { icon: LucideIcon; label: string; onPick: () => void }
+export type MenuItem = {
+  icon: LucideIcon
+  label: string
+  onPick: () => void
+  /** A line sets it and those after it apart. */
+  startsGroup?: boolean
+  /** It loses something. */
+  isDestructive?: boolean
+}
 export type OpenMenu = { x: number; y: number; items: MenuItem[] }
 
 /** A menu at the pointer, kept inside the window. It closes on Escape, on a pick, and on anything done elsewhere. */
@@ -12,11 +20,7 @@ export function ContextMenu({ menu, onClose }: { menu: OpenMenu; onClose: () => 
   const [place, setPlace] = useState({ left: menu.x, top: menu.y })
 
   useLayoutEffect(() => {
-    const { offsetWidth, offsetHeight } = element.current!
-    setPlace({
-      left: Math.max(EDGE, Math.min(menu.x, window.innerWidth - offsetWidth - EDGE)),
-      top: Math.max(EDGE, Math.min(menu.y, window.innerHeight - offsetHeight - EDGE)),
-    })
+    setPlace(placeInWindow(element.current!, menu))
   }, [menu])
 
   useEffect(() => {
@@ -58,20 +62,23 @@ export function ContextMenu({ menu, onClose }: { menu: OpenMenu; onClose: () => 
       className="fixed z-30 flex min-w-48 flex-col rounded-md border border-line-strong bg-page p-1 shadow-float"
       style={place}
     >
-      {menu.items.map(({ icon: Icon, label, onPick }) => (
-        <button
-          key={label}
-          type="button"
-          role="menuitem"
-          onClick={() => {
-            onClose()
-            onPick()
-          }}
-          className="flex h-8 items-center gap-2.5 rounded px-2.5 text-left outline-none hover:bg-control focus-visible:bg-control"
-        >
-          <Icon size={16} aria-hidden className="text-fg-secondary" />
-          {label}
-        </button>
+      {menu.items.map(({ icon: Icon, label, onPick, startsGroup, isDestructive }) => (
+        <Fragment key={label}>
+          {startsGroup && <div role="separator" className="my-1 border-t border-line" />}
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              // Closed first, so what it opens gives the focus back to where it was.
+              flushSync(onClose)
+              onPick()
+            }}
+            className={`flex h-8 items-center gap-2.5 rounded px-2.5 text-left outline-none hover:bg-control focus-visible:bg-control ${isDestructive ? "text-danger" : ""}`}
+          >
+            <Icon size={16} aria-hidden className={isDestructive ? "" : "text-fg-secondary"} />
+            {label}
+          </button>
+        </Fragment>
       ))}
     </div>
   )

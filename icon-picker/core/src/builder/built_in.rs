@@ -1,21 +1,22 @@
 //! The built-in icons: Microsoft's Fluent UI System Icons (MIT), shipped as one zip holding `index.json` and
 //! `icons/<id>_<style>.svg`, made by `Scripts\Build-FluentIconLibrary.ps1`.
 
+use std::borrow::Cow;
 use std::cmp::Reverse;
 use std::collections::HashMap;
-use std::fs::File;
-use std::io::{BufReader, Read};
-use std::path::{Path, PathBuf};
+use std::io::{Cursor, Read};
 use std::sync::{Mutex, OnceLock, PoisonError};
 
 use serde::{Deserialize, Serialize};
+use ts_rs::TS;
 use zip::ZipArchive;
 
 use crate::search::sort_key;
 
 const INDEX_ENTRY_NAME: &str = "index.json";
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
 pub enum BuiltInIconStyle {
     // The index writes them in lowercase, recipes don't.
     #[serde(alias = "regular")]
@@ -43,27 +44,30 @@ pub struct BuiltInIcon {
 
 /// The built-in set, opened when first used. Safe to use from several threads.
 pub struct BuiltInLibrary {
-    zip_path: PathBuf,
+    zip: Cow<'static, [u8]>,
     loaded: OnceLock<Option<LoadedLibrary>>,
 }
 
+type Archive = ZipArchive<Cursor<Cow<'static, [u8]>>>;
+
 struct LoadedLibrary {
     /// Its entries can't be read from several threads at once.
-    archive: Mutex<ZipArchive<BufReader<File>>>,
+    archive: Mutex<Archive>,
     /// Each entry's place in the archive.
     entries: HashMap<String, usize>,
     icons: Vec<BuiltInIcon>,
 }
 
 impl BuiltInLibrary {
-    pub fn new(zip_path: PathBuf) -> Self {
+    /// `zip` is the whole zip, which the app holds in itself.
+    pub fn new(zip: impl Into<Cow<'static, [u8]>>) -> Self {
         Self {
-            zip_path,
+            zip: zip.into(),
             loaded: OnceLock::new(),
         }
     }
 
-    /// Every icon, by name. Empty when the zip is missing or damaged.
+    /// Every icon, by name. Empty when the zip is damaged.
     pub fn icons(&self) -> &[BuiltInIcon] {
         self.loaded().map_or(&[], |library| &library.icons)
     }
@@ -105,7 +109,7 @@ impl BuiltInLibrary {
 
     fn loaded(&self) -> Option<&LoadedLibrary> {
         self.loaded
-            .get_or_init(|| LoadedLibrary::open(&self.zip_path))
+            .get_or_init(|| LoadedLibrary::open(self.zip.clone()))
             .as_ref()
     }
 }
@@ -125,8 +129,8 @@ struct Index {
 }
 
 impl LoadedLibrary {
-    fn open(zip_path: &Path) -> Option<Self> {
-        let mut archive = ZipArchive::new(BufReader::new(File::open(zip_path).ok()?)).ok()?;
+    fn open(zip: Cow<'static, [u8]>) -> Option<Self> {
+        let mut archive = ZipArchive::new(Cursor::new(zip)).ok()?;
         // Some zip writers separate folders with backslashes.
         let entries: HashMap<String, usize> = (0..archive.len())
             .filter_map(|index| {
@@ -162,7 +166,7 @@ fn entry_name(id: &str, style: BuiltInIconStyle) -> String {
     format!("icons/{id}_{style}.svg")
 }
 
-fn read_entry(archive: &mut ZipArchive<BufReader<File>>, index: usize) -> Option<Vec<u8>> {
+fn read_entry(archive: &mut Archive, index: usize) -> Option<Vec<u8>> {
     let mut content = Vec::new();
     archive
         .by_index(index)

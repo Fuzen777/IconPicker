@@ -4,13 +4,14 @@
 //! Whoever holds a picker runs its folder's search, and stops it once an icon is picked by hand.
 
 use std::path::{Path, PathBuf};
-use std::sync::LazyLock;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, LazyLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::Serialize;
 use ts_rs::TS;
 
+use crate::builder::BuiltOrigin;
 use crate::folders::{FolderIconState, path_inside_folder};
 use crate::icons::{
     IconSource, IconSourceError, IconSourceKind, create_icon_file, read_icon_sizes,
@@ -20,6 +21,9 @@ use crate::storage::{RecentIcon, RecentIconStore};
 
 /// How many icons show before Show All.
 pub const FIRST_PAGE_LENGTH: usize = 50;
+
+/// The largest size in a built icon.
+const BUILT_ICON_SIZE: u32 = 256;
 
 /// A number nothing else has, not even in an earlier run of the app: pictures are addressed by it, and the web view keeps
 /// those it drew.
@@ -52,12 +56,14 @@ impl CurrentIcon {
 }
 
 /// An icon that can be picked. The UI names it by its ID, never by path.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone)]
 pub struct PickerIcon {
     pub id: u64,
     pub candidate: IconCandidate,
     /// For one of the recent icons, what the list says about it.
     pub recent: Option<RecentIcon>,
+    /// For an icon built in the app, what it was made from.
+    pub built: Option<Arc<BuiltOrigin>>,
 }
 
 impl PickerIcon {
@@ -66,6 +72,34 @@ impl PickerIcon {
             id: next_id(),
             candidate,
             recent: None,
+            built: None,
+        }
+    }
+
+    /// An icon built in the app, or saved in My Icons, whose finished .ico is among the app's data.
+    pub fn from_built(path: PathBuf, origin: BuiltOrigin) -> Self {
+        let source = IconSource {
+            is_app_data: true,
+            ..IconSource::new(path, IconSourceKind::IconFile)
+        };
+        let candidate = Self::app_data_candidate(source, BUILT_ICON_SIZE);
+        Self {
+            built: Some(Arc::new(origin)),
+            ..Self::new(candidate)
+        }
+    }
+
+    fn app_data_candidate(source: IconSource, size: u32) -> IconCandidate {
+        let path = source.path.clone();
+        IconCandidate {
+            source,
+            file_size: path.metadata().map_or(0, |file| file.len()),
+            relative_path: path,
+            depth: 0,
+            width: size,
+            height: size,
+            product_name: None,
+            shortcut: None,
         }
     }
 
@@ -73,12 +107,24 @@ impl PickerIcon {
         &self.candidate.source
     }
 
-    /// The file's name, or the one a recent icon had when it was applied.
+    /// The file's name, a built icon's own, or the one a recent icon had when it was applied.
     pub fn name(&self) -> String {
-        match &self.recent {
-            Some(recent) => recent.name.clone(),
-            None => file_name(&self.candidate.relative_path),
+        match (&self.built, &self.recent) {
+            (Some(built), _) => built.name.clone(),
+            (None, Some(recent)) => recent.name.clone(),
+            (None, None) => file_name(&self.candidate.relative_path),
         }
+    }
+
+    /// What the builder calls an icon made from it. A recent icon's own file is named after what it holds.
+    pub fn name_without_extension(&self) -> String {
+        let name = self.name();
+        let is_built = matches!(&self.recent, Some(recent) if recent.source_path.is_none());
+        if is_built || self.built.is_some() {
+            return name;
+        }
+        let stem = Path::new(&name).file_stem().unwrap_or_default();
+        stem.to_string_lossy().into_owned()
     }
 
     /// The recent icons, most recent first. One already in `known` keeps its ID, so its picture isn't drawn again.
@@ -88,24 +134,16 @@ impl PickerIcon {
             let path = store.icon_path(&recent.id);
             let source = IconSource {
                 is_app_data: true,
-                ..IconSource::new(path.clone(), IconSourceKind::IconFile)
+                ..IconSource::new(path, IconSourceKind::IconFile)
             };
             let sizes = read_icon_sizes(&source).unwrap_or_default();
             let largest = sizes.iter().map(|size| size.0.max(size.1)).max();
             let known = known.iter().find(|icon| is_known(icon, &recent.id));
             Self {
                 id: known.map_or_else(next_id, |icon| icon.id),
-                candidate: IconCandidate {
-                    source,
-                    file_size: path.metadata().map_or(0, |file| file.len()),
-                    relative_path: path,
-                    depth: 0,
-                    width: largest.unwrap_or(0),
-                    height: largest.unwrap_or(0),
-                    product_name: None,
-                    shortcut: None,
-                },
+                candidate: Self::app_data_candidate(source, largest.unwrap_or(0)),
                 recent: Some(recent),
+                built: None,
             }
         });
         icons.collect()
@@ -114,9 +152,10 @@ impl PickerIcon {
     /// Puts the icon first among the recent ones, as the finished .ico a folder got.
     pub fn remember(&self, store: &RecentIconStore) -> Result<(), IconSourceError> {
         let icon_file = create_icon_file(self.source())?;
-        let source_path = match &self.recent {
-            Some(recent) => recent.source_path.as_deref(),
-            None => Some(self.origin()),
+        let source_path = match (&self.built, &self.recent) {
+            (Some(_), _) => None,
+            (None, Some(recent)) => recent.source_path.as_deref(),
+            (None, None) => Some(self.origin()),
         };
         store.add(&icon_file, &self.name(), source_path)?;
         Ok(())
@@ -131,8 +170,12 @@ impl PickerIcon {
     pub fn view(&self) -> IconView {
         let candidate = &self.candidate;
         let source = &candidate.source;
-        let (badge, origin) = match &self.recent {
-            Some(recent) => {
+        let (badge, origin) = match (&self.built, &self.recent) {
+            (Some(built), _) => {
+                let is_saved = built.saved_icon.is_some();
+                (IconBadge::Mine, IconOrigin::Built { is_saved })
+            }
+            (None, Some(recent)) => {
                 let badge = match &recent.source_path {
                     Some(path) => IconBadge::of(path, IconSourceKind::of_file(path)),
                     None => IconBadge::Mine,
@@ -141,7 +184,7 @@ impl PickerIcon {
                 let path = path.unwrap_or_else(|| PathBuf::from(&recent.name));
                 (badge, IconOrigin::Recent { path })
             }
-            None => {
+            (None, None) => {
                 let path = candidate.relative_path.clone();
                 let origin = match &candidate.shortcut {
                     Some(_) => IconOrigin::Shortcut {
@@ -242,6 +285,10 @@ pub enum IconOrigin {
     Shortcut {
         path: PathBuf,
         icon_file: PathBuf,
+    },
+    /// Built in the app, and in My Icons too when `is_saved`.
+    Built {
+        is_saved: bool,
     },
     /// The file it was applied from, which may be gone since, or its name when it was built in the app.
     Recent {

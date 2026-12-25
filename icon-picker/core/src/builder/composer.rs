@@ -251,7 +251,12 @@ fn draw_cover(
     );
     let mut clip = Mask::new(icon.width(), icon.height())?;
     clip.fill_path(shape, FillRule::Winding, true, Transform::identity());
-    let scale = scale as f32;
+    let mut scale = scale as f32;
+    // A picture that is only moved would go to the nearest whole pixel, up to half a pixel off its place.
+    #[expect(clippy::float_cmp, reason = "Only the exact value is drawn that way.")]
+    if scale == 1.0 && (left.fract() != 0.0 || top.fract() != 0.0) {
+        scale = scale.next_up();
+    }
     icon.draw_pixmap(
         0,
         0,

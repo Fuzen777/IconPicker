@@ -369,7 +369,7 @@ fn change_data(folder: &Path, zip: &str, exe: &Path) -> Result<(), Box<dyn Error
         outline_thickness: 0.05,
         ..IconStyle::default()
     };
-    let library = BuiltInLibrary::new(zip.into());
+    let library = BuiltInLibrary::new(fs::read(zip)?);
     let folder_icon = library.find("folder").ok_or("The set has no folder.")?;
     let filled = BuiltInIconStyle::Filled;
     let svg = library.read_svg(&folder_icon.id, filled).ok_or("No SVG.")?;

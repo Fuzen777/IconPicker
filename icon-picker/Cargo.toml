@@ -4,7 +4,7 @@ resolver = "3"
 
 # A prototype beside the WinUI app (Koma ICON-006), so its version is its own.
 [workspace.package]
-version = "0.0.4"
+version = "0.0.5"
 edition = "2024"
 authors = ["Fuzen777"]
 license = "MIT"

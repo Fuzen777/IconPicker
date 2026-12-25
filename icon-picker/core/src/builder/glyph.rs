@@ -8,7 +8,7 @@ use resvg::tiny_skia::Pixmap;
 use super::built_in::{BuiltInIcon, BuiltInIconStyle};
 use crate::icons::{
     IconSource, IconSourceKind, SvgColors, SvgFile, SvgRendering, analyze_colors,
-    extract_icon_file, render_svg, render_to_fill,
+    extract_icon_file, has_visible_pixels, render_svg, render_to_fill,
 };
 use crate::search::split_file_name;
 
@@ -22,6 +22,15 @@ pub trait Glyph: Send + Sync {
     }
 
     fn can_recolor(&self) -> bool {
+        false
+    }
+
+    fn is_vector(&self) -> bool {
+        false
+    }
+
+    /// Whether it is an SVG with nothing visible in it.
+    fn draws_nothing(&self) -> bool {
         false
     }
 }
@@ -59,6 +68,14 @@ impl Glyph for VectorGlyph {
     /// Also when nothing is visible yet, as with templates waiting for a color.
     fn can_recolor(&self) -> bool {
         *self.colors.get_or_init(|| analyze_colors(&self.svg)) == SvgColors::Single
+    }
+
+    fn is_vector(&self) -> bool {
+        true
+    }
+
+    fn draws_nothing(&self) -> bool {
+        !has_visible_pixels(&self.svg)
     }
 }
 

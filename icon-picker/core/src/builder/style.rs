@@ -1,6 +1,7 @@
 //! How a built icon looks.
 
 use serde::{Deserialize, Serialize};
+use ts_rs::TS;
 
 pub const MINIMUM_SCALE: f64 = 0.4;
 pub const MAXIMUM_SCALE: f64 = 1.0;
@@ -9,7 +10,8 @@ pub const MAXIMUM_FILL_ZOOM: f64 = 3.0;
 pub const MAXIMUM_OUTLINE_THICKNESS: f64 = 0.1;
 
 /// What a built icon's glyph sits on.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[ts(export)]
 pub enum IconShape {
     #[default]
     None,
@@ -77,7 +79,35 @@ impl Default for IconStyle {
     }
 }
 
+/// What a new icon is made from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StartingLook {
+    /// One of the built-in icons: white on a colored rounded square.
+    BuiltIn,
+    /// Any file: as it is, on no background.
+    File,
+    /// An icon picked for a folder: its own colors, on a colored rounded square.
+    Customized,
+}
+
 impl IconStyle {
+    /// How a new icon looks before anything is changed.
+    pub fn starting(look: StartingLook) -> Self {
+        let on_rounded_square = Self {
+            shape: IconShape::Rounded,
+            icon_scale: IconShape::Rounded.default_scale(),
+            ..Self::default()
+        };
+        match look {
+            StartingLook::BuiltIn => Self {
+                icon_color: Some("#FFFFFF".to_owned()),
+                ..on_rounded_square
+            },
+            StartingLook::File => Self::default(),
+            StartingLook::Customized => on_rounded_square,
+        }
+    }
+
     pub fn clamped_scale(&self) -> f64 {
         finite_or(self.icon_scale, 1.0).clamp(MINIMUM_SCALE, MAXIMUM_SCALE)
     }

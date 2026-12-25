@@ -1,6 +1,7 @@
 import { expect, test } from "vitest"
 import {
   defaultWidth,
+  myIconsList,
   nearestWidth,
   pickerPanel,
   singleColumn,
@@ -22,6 +23,13 @@ test("Batch's panel starts with three icons to a row, and goes down to one", () 
   expect(defaultWidth(pickerPanel)).toBe(440)
   expect(nearestWidth(pickerPanel, 440)).toBe(440)
   expect(nearestWidth(pickerPanel, 10)).toBe(168)
+})
+
+test("My Icons starts with three icons to a row, and leaves the builder its room", () => {
+  // The width the settings start with, in both apps.
+  expect(defaultWidth(myIconsList)).toBe(360)
+  expect(nearestWidth(myIconsList, 10)).toBe(128)
+  expect(widestIn(myIconsList, 712)).toBe(360)
 })
 
 test("the other column keeps its room", () => {
