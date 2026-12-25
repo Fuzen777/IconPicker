@@ -1,0 +1,19 @@
+//! The app's data folder: `%LocalAppData%\Icon Picker`, or a `Data` folder next to the app when it is portable. Its files keep
+//! the WinUI app's formats exactly, so either app can open the folder.
+
+mod built_icons;
+mod files;
+mod location;
+mod mover;
+mod recent_icons;
+mod settings;
+mod timestamp;
+
+pub use built_icons::BuiltIconCache;
+pub(crate) use files::{file_time, new_id, read_json, read_json_list, write_json, write_replacing};
+pub use location::{DataLocation, DataMoveError};
+pub(crate) use mover::delete_folder;
+pub use mover::{ERROR_LOG_FILE_NAME, JOBS_FOLDER_NAME, move_data};
+pub use recent_icons::{RECENT_ICON_CAPACITY, RecentIcon, RecentIconStore};
+pub use settings::{AppSettings, AppTheme, SettingsStore, WindowPlacement};
+pub use timestamp::Timestamp;

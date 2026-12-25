@@ -24,5 +24,6 @@ pub use source::{
 };
 pub use svg_file::{SvgBox, SvgFile};
 pub use svg_renderer::{SvgColors, SvgRendering, analyze_colors, has_visible_pixels, render_svg};
-pub use thumbnail::render_thumbnail;
+pub use thumbnail::{render_folder_icon, render_thumbnail};
+pub(crate) use thumbnail::{render_standard_folder, render_to_fill};
 pub use vector_icon::svg_to_icon_file;

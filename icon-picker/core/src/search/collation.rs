@@ -15,7 +15,7 @@ const LOCALE_NAME_LENGTH: usize = 85;
 static COLLATOR: LazyLock<Option<Collator>> = LazyLock::new(Collator::open);
 
 /// Bytes that sort as the text does. Texts that differ only in case get the same ones.
-pub(super) fn sort_key(text: &str) -> Vec<u8> {
+pub(crate) fn sort_key(text: &str) -> Vec<u8> {
     COLLATOR
         .as_ref()
         .and_then(|collator| collator.sort_key(text))

@@ -1,0 +1,23 @@
+//! Built icons: a glyph on a background shape, drawn at every size of an .ico, and the ones saved to My Icons.
+
+mod built_in;
+mod cache;
+mod composer;
+mod glyph;
+mod my_icons;
+mod recipe;
+mod style;
+
+pub use built_in::{BuiltInIcon, BuiltInIconStyle, BuiltInLibrary};
+pub use cache::{GLYPH_CACHE_CAPACITY, GlyphRenderCache};
+pub use composer::{
+    BuiltIcon, build_icon, compose_icon, compose_quick_preview, measure_content_aspect,
+    shape_side_share,
+};
+pub use glyph::{Glyph, GlyphSource, RasterGlyph, VectorGlyph};
+pub use my_icons::{MyIconsStore, SavedIcon, shows_own_folder_icon};
+pub use recipe::IconRecipe;
+pub use style::{
+    IconShape, IconStyle, MAXIMUM_FILL_ZOOM, MAXIMUM_OUTLINE_THICKNESS, MAXIMUM_SCALE,
+    MINIMUM_FILL_ZOOM, MINIMUM_SCALE,
+};

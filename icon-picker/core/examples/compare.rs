@@ -1,4 +1,4 @@
-//! Draws, extracts and searches with this crate, for the comparison in `README.md`. The current app's side is
+//! Draws, extracts, searches and keeps data with this crate, for the comparison in `README.md`. The current app's side is
 //! `comparison/current-app`; both take the same arguments and write the same files.
 
 use std::error::Error;
@@ -7,14 +7,22 @@ use std::io::{BufWriter, Write};
 use std::path::Path;
 use std::time::Instant;
 
+use icon_picker_core::builder::{
+    BuiltIcon, BuiltInIconStyle, BuiltInLibrary, GlyphSource, IconShape, IconStyle, MyIconsStore,
+    build_icon, compose_icon, shows_own_folder_icon,
+};
 use icon_picker_core::icons::{
-    IconSource, IconSourceKind, SvgColors, SvgFile, SvgRendering, analyze_colors, count_icons,
-    create_icon_file, extract_icon_file, render_svg,
+    ICON_SIZES, IconSource, IconSourceKind, SvgColors, SvgFile, SvgRendering, analyze_colors,
+    count_icons, create_icon_file, extract_icon_file, render_svg,
+};
+use icon_picker_core::patching::{
+    ExeIconOperation, ExeIconOutcome, PatchedAppStore, run_operation,
 };
 use icon_picker_core::progress::TaskProgress;
 use icon_picker_core::search::{
     BatchRow, FolderMode, IconCandidate, deep_rows, detect_mode, direct_rows, find_candidates,
 };
+use icon_picker_core::storage::{AppTheme, RecentIconStore, SettingsStore, move_data};
 use sha2::{Digest, Sha256};
 
 fn main() -> Result<(), Box<dyn Error>> {
@@ -25,7 +33,11 @@ fn main() -> Result<(), Box<dyn Error>> {
         ["modules", list, output] => hash_icons(list, output),
         ["folders", list, output] => search_folders(list, output),
         ["icons", list, output] => create_icons(list, output),
-        _ => Err("Usage: svg <list> <size> <output> | modules <list> <output> | folders <list> <output> | icons <list> <output>".into()),
+        ["recipes", list, output] => draw_recipes(list, output),
+        ["data", folder, output] => describe_data(Path::new(folder), output),
+        ["move", from, to] => Ok(move_data(Path::new(from), Path::new(to))?),
+        ["change", folder, zip, exe] => change_data(Path::new(folder), zip, Path::new(exe)),
+        _ => Err("Usage: svg <list> <size> <output> | modules <list> <output> | folders <list> <output> | icons <list> <output> | recipes <list> <output> | data <folder> <output> | change <folder> <zip> <exe> | move <folder> <new folder>".into()),
     }
 }
 
@@ -163,5 +175,139 @@ fn create_icons(list: &str, output: &str) -> Result<(), Box<dyn Error>> {
             fs::write(Path::new(output).join(format!("{index}.ico")), icon)?;
         }
     }
+    Ok(())
+}
+
+/// Draws each line's style (as in `recipe.json`) on its file, at every icon size, one after the other in `<output>.rgba`.
+/// `<output>.tsv` holds how long each line took, or that its glyph can't be drawn.
+fn draw_recipes(list: &str, output: &str) -> Result<(), Box<dyn Error>> {
+    let mut pixel_file = BufWriter::new(File::create(format!("{output}.rgba"))?);
+    let mut result_file = BufWriter::new(File::create(format!("{output}.tsv"))?);
+    for line in fs::read_to_string(list)?.lines() {
+        let (path, style) = line.split_once('\t').ok_or("A line has no style.")?;
+        let path = Path::new(path);
+        let kind = IconSourceKind::of_file(path).ok_or("A file has no icon.")?;
+        let style: IconStyle = serde_json::from_str(style)?;
+        let source = GlyphSource::from_file(&IconSource::new(path.to_path_buf(), kind))
+            .ok_or("A file can't be read.")?;
+        let start = Instant::now();
+        let icons = ICON_SIZES.map(|size| compose_icon(&source.glyph, &style, size, None));
+        let elapsed = start.elapsed().as_secs_f64() * 1000.0;
+        let mut status = "Drawn";
+        for (icon, size) in icons.iter().zip(ICON_SIZES) {
+            match icon {
+                Some(icon) => pixel_file.write_all(icon.data())?,
+                None => {
+                    status = "None";
+                    pixel_file.write_all(&vec![0; (size * size * 4) as usize])?;
+                }
+            }
+        }
+        writeln!(result_file, "{status}\t{elapsed:.3}")?;
+    }
+    Ok(())
+}
+
+/// Writes everything a data folder holds, as JSON lines.
+fn describe_data(folder: &Path, output: &str) -> Result<(), Box<dyn Error>> {
+    let mut file = BufWriter::new(File::create(output)?);
+    let hash = |path: &Path| fs::read(path).map(|bytes| format!("{:x}", Sha256::digest(bytes)));
+    let settings = SettingsStore::load(folder)?;
+    writeln!(file, "{}", serde_json::to_string(settings.current())?)?;
+    let (icons, skipped) = MyIconsStore::new(folder).list();
+    writeln!(file, "{}", skipped.len())?;
+    for icon in icons {
+        let source = icon
+            .load_glyph_source()
+            .ok_or("A saved icon has no source.")?;
+        let facts = (
+            icon.id.as_str(),
+            &icon.recipe,
+            hash(&icon.icon_path())?,
+            hash(&icon.preview_path())?,
+            hash(&icon.source_path())?,
+            source.glyph.can_recolor(),
+            shows_own_folder_icon(&icon.folder),
+        );
+        writeln!(file, "{}", serde_json::to_string(&facts)?)?;
+    }
+    let recent_icons = RecentIconStore::new(folder);
+    for icon in recent_icons.list() {
+        let facts = (&icon, hash(&recent_icons.icon_path(&icon.id))?);
+        writeln!(file, "{}", serde_json::to_string(&facts)?)?;
+    }
+    let patched_apps = PatchedAppStore::new(folder);
+    for app in patched_apps.list() {
+        let facts = (
+            &app,
+            format!("{:?}", app.state()),
+            hash(&patched_apps.backup_path(&app))?,
+            hash(&patched_apps.original_icon_path(&app))?,
+            hash(&patched_apps.icon_path(&app))?,
+            hash(&patched_apps.full_copy_path(&app)).unwrap_or_default(),
+        );
+        writeln!(file, "{}", serde_json::to_string(&facts)?)?;
+    }
+    Ok(())
+}
+
+/// Changes a data folder in every way the app does: settings, saved, recent and patched icons.
+fn change_data(folder: &Path, zip: &str, exe: &Path) -> Result<(), Box<dyn Error>> {
+    let mut settings = SettingsStore::load(folder)?;
+    settings.update(|settings| {
+        settings.theme = AppTheme::Dark;
+        settings.my_icons_list_width += 60.5;
+        settings.recent_colors.insert(0, "#12AB34".to_owned());
+    })?;
+    settings.add_library(&folder.join(r"Büch er\"))?;
+
+    let style = IconStyle {
+        icon_color: Some("#12AB34".to_owned()),
+        shape: IconShape::Circle,
+        fill_shape: true,
+        fill_zoom: 1.5,
+        fill_offset_x: 0.125,
+        outline_thickness: 0.05,
+        ..IconStyle::default()
+    };
+    let library = BuiltInLibrary::new(zip.into());
+    let folder_icon = library.find("folder").ok_or("The set has no folder.")?;
+    let filled = BuiltInIconStyle::Filled;
+    let svg = library.read_svg(&folder_icon.id, filled).ok_or("No SVG.")?;
+    let source = GlyphSource::from_built_in(folder_icon, filled, &svg).ok_or("No glyph.")?;
+    let build = |source: &GlyphSource| -> Result<BuiltIcon, Box<dyn Error>> {
+        let icon = build_icon(&source.glyph, &style, None, &TaskProgress::default())?;
+        Ok(icon.ok_or("The glyph can't be drawn.")?)
+    };
+    let mut icons = MyIconsStore::new(folder);
+    if let Some(first) = icons.list().0.into_iter().next() {
+        let own_source = first.load_glyph_source().ok_or("No source.")?;
+        icons.update(
+            &first,
+            &own_source,
+            &style,
+            "Mis à jour",
+            &build(&own_source)?,
+        )?;
+    }
+    let built = build(&source)?;
+    let saved = icons.save(&source, &style, "Saved", &built)?;
+    let copy = icons.duplicate(&saved, "Copy")?;
+    icons.rename(&copy, "Renamed")?;
+    icons.mark_used(&saved)?;
+
+    let source_path = saved.icon_path();
+    RecentIconStore::new(folder).add(&built.icon_file, "Récent", Some(&source_path))?;
+
+    let patched_apps = PatchedAppStore::new(folder);
+    let draft = patched_apps.prepare(exe, &built.icon_file, true)?;
+    let outcome = run_operation(&ExeIconOperation::Patch {
+        exe: exe.to_path_buf(),
+        icon_file: draft.icon_path.clone(),
+    });
+    if outcome != ExeIconOutcome::Applied {
+        return Err(format!("{outcome:?}").into());
+    }
+    patched_apps.commit(draft)?;
     Ok(())
 }

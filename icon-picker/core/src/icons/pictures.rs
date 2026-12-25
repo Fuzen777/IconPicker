@@ -80,14 +80,8 @@ pub(super) fn scale_picture(picture: &RgbaImage, scale: f64) -> RgbaImage {
     if (width, height) == picture.dimensions() {
         return picture.clone();
     }
-    // Averages every source pixel, as fast as it gets for shrinking.
-    let is_shrinking = width <= picture.width() && height <= picture.height();
-    if picture.pixels().all(|pixel| pixel.0[3] == u8::MAX) {
-        return if is_shrinking {
-            imageops::thumbnail(picture, width, height)
-        } else {
-            imageops::resize(picture, width, height, FilterType::CatmullRom)
-        };
+    if width <= picture.width() && height <= picture.height() {
+        return shrink_picture(picture, width, height);
     }
     // Colors are weighted by their opacity: otherwise the color hidden in transparent pixels, usually black, darkens the
     // edges.
@@ -97,13 +91,7 @@ pub(super) fn scale_picture(picture: &RgbaImage, scale: f64) -> RgbaImage {
         // match.
         Rgba([red, green, blue, 255].map(|value| value * alpha / 2))
     });
-    let weighted = DynamicImage::ImageRgba16(weighted);
-    let weighted = if is_shrinking {
-        weighted.thumbnail_exact(width, height)
-    } else {
-        weighted.resize_exact(width, height, FilterType::CatmullRom)
-    };
-    let weighted = weighted.into_rgba16();
+    let weighted = imageops::resize(&weighted, width, height, FilterType::CatmullRom);
     RgbaImage::from_fn(width, height, |x, y| {
         let [red, green, blue, alpha] = weighted.get_pixel(x, y).0.map(u32::from);
         let opacity = divide_rounded(alpha * 2, 255);
@@ -113,6 +101,82 @@ pub(super) fn scale_picture(picture: &RgbaImage, scale: f64) -> RgbaImage {
         let color = |weighted: u32| divide_rounded(weighted * 255, alpha);
         Rgba([color(red), color(green), color(blue), opacity])
     })
+}
+
+/// Gives each pixel the average of the exact area it covers, parts of source pixels included, so an icon shrunk only slightly
+/// stays even.
+fn shrink_picture(picture: &RgbaImage, width: u32, height: u32) -> RgbaImage {
+    let columns = covered_spans(picture.width(), width);
+    let rows = covered_spans(picture.height(), height);
+    let mut shrunk = RgbaImage::new(width, height);
+    let source_row_length = picture.width() as usize * 4;
+    let mut source_rows = picture.chunks_exact(source_row_length);
+    // Neighboring rows share at most one source row, the last one read.
+    let mut last_row = (usize::MAX, vec![[0.0; 4]; width as usize]);
+    for (row, pixels) in rows.iter().zip(shrunk.chunks_exact_mut(width as usize * 4)) {
+        let mut sums = vec![[0.0_f32; 4]; width as usize];
+        for (y, weight) in (row.first..).zip(&row.weights) {
+            if last_row.0 != y
+                && let Some(source_row) = source_rows.next()
+            {
+                last_row = (y, shrink_row(source_row, &columns));
+            }
+            for (sum, value) in sums.iter_mut().zip(&last_row.1) {
+                *sum = std::array::from_fn(|channel| sum[channel] + value[channel] * weight);
+            }
+        }
+        for ([red, green, blue, alpha], pixel) in sums.iter().zip(pixels.as_chunks_mut().0) {
+            if *alpha > 0.0 {
+                *pixel = [red / alpha, green / alpha, blue / alpha, *alpha]
+                    .map(|value| value.round() as u8);
+            }
+        }
+    }
+    shrunk
+}
+
+/// The averages along one row: each color weighted by its opacity, then the opacity.
+fn shrink_row(source_row: &[u8], columns: &[CoveredSpan]) -> Vec<[f32; 4]> {
+    let source = source_row.as_chunks::<4>().0;
+    let average = |span: &CoveredSpan| {
+        let mut sum = [0.0; 4];
+        for (pixel, weight) in source[span.first..].iter().zip(&span.weights) {
+            let [red, green, blue, alpha] = pixel.map(f32::from);
+            let weight = alpha * weight;
+            sum[0] += red * weight;
+            sum[1] += green * weight;
+            sum[2] += blue * weight;
+            sum[3] += weight;
+        }
+        sum
+    };
+    columns.iter().map(average).collect()
+}
+
+/// The source pixels one shrunk pixel covers along one axis, and the share of it each fills.
+struct CoveredSpan {
+    first: usize,
+    weights: Vec<f32>,
+}
+
+fn covered_spans(source_length: u32, length: u32) -> Vec<CoveredSpan> {
+    // In steps of 1 / `length` of a source pixel, everything is whole.
+    let (source_length, length) = (u64::from(source_length), u64::from(length));
+    (0..length)
+        .map(|index| {
+            let (start, end) = (index * source_length, (index + 1) * source_length);
+            let covered = start / length..end.div_ceil(length);
+            CoveredSpan {
+                first: covered.start as usize,
+                weights: covered
+                    .map(|pixel| {
+                        let share = end.min((pixel + 1) * length) - start.max(pixel * length);
+                        share as f32 / source_length as f32
+                    })
+                    .collect(),
+            }
+        })
+        .collect()
 }
 
 fn divide_rounded(value: u32, divisor: u32) -> u8 {
@@ -130,6 +194,21 @@ pub(super) fn encode_png(picture: &RgbaImage) -> Result<Vec<u8>, IconSourceError
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn shrunk_pixels_average_the_exact_area_they_cover() {
+        // Three columns into two: each covers one and a half.
+        let columns = [[90, 0, 0, 255], [0, 90, 0, 255], [0, 0, 90, 255]];
+        let picture = RgbaImage::from_fn(3, 3, |x, _| Rgba(columns[x as usize]));
+
+        let shrunk = scale_picture(&picture, 2.0 / 3.0);
+
+        let expected = [Rgba([60, 30, 0, 255]), Rgba([0, 30, 60, 255])];
+        assert_eq!(shrunk.dimensions(), (2, 2));
+        for (x, _, pixel) in shrunk.enumerate_pixels() {
+            assert_eq!(*pixel, expected[x as usize]);
+        }
+    }
 
     #[test]
     fn transparent_pixels_dont_darken_the_edges() {

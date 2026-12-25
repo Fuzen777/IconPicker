@@ -19,8 +19,11 @@ resvg = "0.51.0"
 roxmltree = "0.21.3"
 serde.workspace = true
 serde_json.workspace = true
+sha2 = "0.10"
 thiserror = "2"
+time = { version = "0.3", features = ["formatting", "local-offset", "macros", "parsing", "serde-well-known"] }
 ts-rs = "12.0.1"
+zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
 [target.'cfg(windows)'.dependencies]
 # Only for shortcuts: windows-sys has no COM interfaces.
@@ -48,6 +51,4 @@ windows-sys = { version = "0.61", features = [
 ] }
 
 [dev-dependencies]
-
 tempfile = "3"
-sha2 = "0.10"

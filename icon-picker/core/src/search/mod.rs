@@ -17,6 +17,7 @@ pub use candidate::IconCandidate;
 pub use candidates::{
     MAXIMUM_SEARCHED_SVG_SIZE, OPENED_VECTOR_LIMIT, VECTOR_SIZE, find_candidates, inspect_file,
 };
+pub(crate) use collation::sort_key;
 pub(crate) use names::split_file_name;
 pub use rows::{BatchRow, FolderMode, deep_rows, detect_mode, direct_rows};
 pub(crate) use rules::is_version_folder_name;

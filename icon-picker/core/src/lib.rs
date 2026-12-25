@@ -6,11 +6,14 @@
 //! the UI's `src/bindings`.
 
 pub mod applying;
+pub mod builder;
 pub mod folders;
 pub mod icons;
 pub mod launch;
 pub mod patching;
+mod processes;
 pub mod progress;
 pub mod search;
 pub mod shell;
+pub mod storage;
 mod win32;

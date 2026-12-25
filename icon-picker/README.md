@@ -10,7 +10,7 @@ A trial of moving Icon Picker from WinUI to Rust and Tauri 2 (Koma `ICON-006`). 
 | `core/tests` | The current app's tests, ported. They only change copies in temporary folders. |
 | `src-tauri` | The window and its commands. Its folder listing (`session.rs`) only fills the grid: the core's search isn't connected to the UI yet. |
 | `src` | The UI. `src/bindings` is generated from the Rust types by `cargo test`. |
-| `comparison` | Draws, extracts and searches with both apps' code, to compare them. |
+| `comparison` | Draws, extracts, searches and keeps data with both apps' code, to compare them. |
 | `smoke` | Drives the real window. |
 
 ## Commands
@@ -47,6 +47,11 @@ Both programs also take:
 - `modules <list> <output>`, which writes a hash of every icon in the listed `.exe` and `.dll` files.
 - `folders <list> <output>`, which writes each listed folder's mode, rows and ranked candidates to `<output>.txt`, and the time each took to `<output>.tsv`. A folder written as `deep:<path>` gets the deep search. Nothing in the folders changes.
 - `icons <list> <output>`, which writes the `.ico` each listed file gives a folder to the `<output>` folder.
+- `recipes <list> <output>`, which draws built icons at every size to `<output>.rgba`. Each line of the list is a file, a tab, then a style as `recipe.json` holds it.
+- `data <folder> <output>`, which writes everything a data folder holds.
+- `change <folder> <zip> <exe>`, which changes a data folder in every way the app does. `<zip>` is the app's `FluentIcons.zip`, and `<exe>` gets another icon.
+
+Only give `change` a copy of a data folder and of an exe. To check that both apps read each other's files, change the copy with one program, then run `data` with both and compare. The current app also writes values it works out from a style, such as `ClampedScale`, which can be ignored. The Rust program's `move <folder> <new folder>` moves a copy as going portable does.
 
 The text outputs of `modules` and `folders` can be compared as they are. Run each program twice before reading the times: the first one to open a folder waits for the disk.
 

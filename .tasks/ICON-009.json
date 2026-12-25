@@ -5,7 +5,7 @@
   "title": "Port Settings, Saved Icons and the Icon Composer to the Rust Core",
   "description": "## Goal\n\nLet the Rust core read and write the current app's data folder as it is, and draw built icons.\n\n## Covers in FEATURES.md\n\n- Single: Recent Icons (storage).\n- Exe Icons: Backups, Anti-Cheat and Changed Since Patching (storage and detection).\n- My Icons: Saved Icon Folders, Built-In Icons, Saving, and how the Builder's settings draw.\n- Settings: storage of every setting, and Keep Data with the App (moving the data).\n\n## To Port\n\n- `src/IconPicker.App/Services`: the storage in `SettingsStore.cs`, `BuiltIconCache.cs`, and the folder choice and move in `DataLocation.cs`.\n- `src/IconPicker.Core`: `Builder/*`, `Recent/RecentIconStore.cs`, `Library/FluentIconLibrary.cs`, `Patching/PatchedAppStore.cs`, `Patching/AntiCheatDetector.cs`, `Storage/DataFolderMover.cs`, `Icons/IconPreviewRenderer.cs`.\n\n## Tests to Port, From `tests/IconPicker.Core.Tests`\n\n`BuilderTests`, `RecentIconStoreTests`, `PatchedAppStoreTests`, `DataFolderMoverTests`. Settings have no tests today: add some.\n\n## Already in the Prototype\n\nSVG drawing, recoloring and color analysis, `.ico` building, exe icon extraction, thumbnails, and exe patching and restoring, including reading backups the WinUI app wrote. None of the stores, the composer or the built-in icons.\n\n## Notes From the Code\n\n- Keep the file formats exactly, so either app can open the folder until the switch: `settings.json`, `recipe.json`, `recent.json` and `patched.json` use PascalCase names, with enums as text in the first two. The built-in icons' `index.json` uses camelCase.\n- A damaged `settings.json` is kept as `.bak` and the defaults are used. Every file is written beside the real one, then swapped in.\n- Saved window placement is in physical pixels.\n- A `Data` folder beside the app makes it portable. The `jobs` folder is never moved.\n- Read the built-in icons from `src/IconPicker.App/Assets/FluentIcons.zip` where it is; the last child of @ICON-007 moves it.\n- The recent icons store should take the finished `.ico` and its name, not a search result, so this task doesn't wait for the search (@ICON-008).\n- Zooming and dragging a filled glyph stay fast only because `GlyphRenderCache` keeps earlier renders: port it too.\n\n## Done When\n\n- The listed tests pass in Rust.\n- A copy of a data folder written by the current app opens with everything in it. Written back by Rust, the current app's code still reads it all.\n- The same recipes drawn by both cores match closely at every size, for each shape, with an outline and with Fill Shape. Record the comparison in a comment.\n- Moving data to a portable folder and back loses nothing, including when it fails partway.\n\n**Effort (`l`)**: about 1,900 lines of C# and the largest test file; the composer has to be redrawn without Skia.\n",
   "type": "feature",
-  "status": "pending",
+  "status": "review",
   "priority": 5,
   "labels": [
     "agent-ready"
@@ -13,10 +13,20 @@
   "order": 5000.0,
   "parent": "ICON-007",
   "blocked_by": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "28d922d9-7cd3-4a84-bba3-b274a8f9485a",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "## Done\n\n- `core/src/storage`: settings, data location (AppData or portable), moving the data, built icon cache, recent icons.\n- `core/src/builder`: styles and recipes, glyphs, render cache, composer, built-in icons (read from the current app's `FluentIcons.zip`), My Icons.\n- `core/src/patching`: list of patched apps with their saved originals, anti-cheat detection.\n- `core/src/icons`: drawing to fill a square, and the standard or custom icon of a folder (the two tests left from ICON-008).\n- The listed tests are ported, with new ones for settings, the built icon cache, the data location, failed moves and discarded second patches.\n\n## Changed From ICON-008\n\nShrinking a picture now averages the exact area each pixel covers. The previous method was uneven when shrinking only a little, which showed on small built icons made from an .exe or .ico. This also applies to converted pictures and thumbnails.\n\n## Compared With the Current App's Core\n\n**Data**, on a copy of a real data folder plus icons, recents and patched exes added by both programs:\n\n- Both read the same content at each step: as it was, after the current core changed it, after Rust changed it, and after the current core changed it again. That covers settings, recipes, dates, file hashes, folder icons and patched exe states.\n- Moving the copy to another folder and back with the Rust code lost nothing.\n- The real folder's file names, sizes, dates and hashes were the same before and after.\n\n**Drawings**, 13 sources x 19 styles x 7 sizes (every shape, two outlines, Fill Shape with and without zoom and offset). A pixel counts as clearly different past 40 of 255:\n\n| Size | Mean difference (of 255) | Clearly different pixels, average | Worst icon |\n| --- | --- | --- | --- |\n| 256 | 0.32 | 0.07% | 1.8% |\n| 128 | 0.71 | 0.27% | 3.0% |\n| 64 | 1.19 | 0.28% | 5.4% |\n| 48 | 1.67 | 0.51% | 9.1% |\n| 32 | 2.43 | 0.80% | 10.6% |\n| 24 | 2.58 | 0.63% | 13.5% |\n| 16 | 3.56 | 1.19% | 21.1% |\n\n- Most differences are edge smoothing. The worst ones are Fill Shape at small sizes: the glyph's visible part is measured in whole pixels, so one faint edge pixel makes it slightly larger or smaller.\n- Median time to draw all seven sizes: 2.9 ms in Rust, 15.3 ms in the current core.\n\n## Checks\n\nFormat, clippy, all Rust tests and `npm run check` pass.\n\n## Not Covered\n\n- The restart that moves the data, with two real copies of the app: only its parts are tested, since the new window doesn't call it yet.\n- Opening the copy in the WinUI window itself: its core and its settings code read it, not the interface.\n- A move that fails because the disk is full or the power goes: failures were tested with a locked file.",
+      "created_at": "2026-12-25T04:25:07Z",
+      "updated_at": "2026-12-25T04:25:07Z"
+    }
+  ],
   "effort": "l",
   "template": "feature",
+  "review_since": "2026-12-25T04:25:07Z",
   "created_at": "2026-12-25T03:00:59Z",
-  "updated_at": "2026-12-25T03:00:59Z",
+  "updated_at": "2026-12-25T04:25:07Z",
   "closed_at": null
 }
