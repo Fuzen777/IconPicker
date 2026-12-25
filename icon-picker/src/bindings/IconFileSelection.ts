@@ -2,10 +2,10 @@
 
 export type IconFileSelection = { 
 /**
- * The first folder; it opens when nothing takes the icon files.
+ * The first folder, or shortcut to one; it opens when nothing takes the icon files.
  */
 folder: string | null, 
 /**
- * Files an icon can come from, in order.
+ * Files an icon can come from, and shortcuts that aren't to a folder (their icon is used), in order.
  */
 iconFiles: Array<string>, };

@@ -1,6 +1,9 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Security.Cryptography;
+using IconPicker.Core.Applying;
+using IconPicker.Core.Candidates;
+using IconPicker.Core.Detection;
 using IconPicker.Core.Icons;
 
 // See ..\..\README.md. The Rust side is core\examples\compare.rs; both take the same arguments and write the same files.
@@ -42,5 +45,59 @@ if (args is ["modules", var modulesPath, var hashesPath])
     }
     return 0;
 }
-Console.Error.WriteLine("Usage: svg <list> <size> <output> | modules <list> <output>");
+if (args is ["folders", var foldersPath, var searchPath])
+{
+    using var foundFile = new StreamWriter(searchPath + ".txt");
+    using var timeFile = new StreamWriter(searchPath + ".tsv");
+    foreach (var line in File.ReadLines(foldersPath))
+    {
+        var isDeepAsked = line.StartsWith("deep:", StringComparison.Ordinal);
+        var folder = new DirectoryInfo(isDeepAsked ? line[5..] : line);
+        var stopwatch = Stopwatch.StartNew();
+        var detection = ModeDetector.Detect(folder);
+        var modeTime = stopwatch.Elapsed.TotalMilliseconds;
+        stopwatch.Restart();
+        var rows = isDeepAsked || detection.IsDeep ? BatchRowSource.GetDeepRows(folder, CancellationToken.None)
+            : detection.Mode == FolderMode.Single ? [new BatchRowTarget(folder, [folder.Name])]
+            : BatchRowSource.GetDirectRows(folder);
+        var rowTime = stopwatch.Elapsed.TotalMilliseconds;
+        foundFile.WriteLine($"# {line}\t{detection.Mode}{(detection.IsDeep ? " deep" : "")}");
+        stopwatch.Restart();
+        var found = new List<List<IconCandidate>>();
+        foreach (var row in rows)
+        {
+            found.Add(await CandidateFinder.FindAsync(row.Folder, row.SearchNames, CancellationToken.None));
+        }
+        var searchTime = stopwatch.Elapsed.TotalMilliseconds;
+        foreach (var (row, candidates) in rows.Zip(found))
+        {
+            foundFile.WriteLine($"## {row.Name}\t{row.Folder.FullName}\t{string.Join('|', row.SearchNames)}\t{row.Shortcut?.FullName}");
+            foreach (var candidate in candidates)
+            {
+                var source = candidate.Source;
+                foundFile.WriteLine($"{source.Kind}\t{source.FilePath}#{source.IconIndex}\t{candidate.RelativePath}\t{candidate.Depth}\t{candidate.FileSize}\t{candidate.Width}x{candidate.Height}\t{candidate.ProductName}\t{candidate.ShortcutPath}");
+            }
+        }
+        timeFile.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{line}\t{rows.Count}\t{modeTime:F1}\t{rowTime:F1}\t{searchTime:F1}"));
+    }
+    return 0;
+}
+if (args is ["icons", var sourcesPath, var iconsPath])
+{
+    Directory.CreateDirectory(iconsPath);
+    foreach (var (index, path) in File.ReadLines(sourcesPath).Index())
+    {
+        try
+        {
+            var source = new IconSource(path, IconSource.GetKind(path) ?? throw new ArgumentException("The list holds a file that has no icon."));
+            File.WriteAllBytes(Path.Combine(iconsPath, $"{index}.ico"), await IconTargetResolver.CreateIconFileAsync(source, CancellationToken.None));
+        }
+        catch (IconSourceException)
+        {
+            // A missing output file tells it was refused.
+        }
+    }
+    return 0;
+}
+Console.Error.WriteLine("Usage: svg <list> <size> <output> | modules <list> <output> | folders <list> <output> | icons <list> <output>");
 return 1;

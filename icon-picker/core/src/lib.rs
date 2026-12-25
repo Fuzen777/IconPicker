@@ -8,6 +8,9 @@
 pub mod applying;
 pub mod folders;
 pub mod icons;
+pub mod launch;
 pub mod patching;
+pub mod progress;
+pub mod search;
 pub mod shell;
 mod win32;

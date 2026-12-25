@@ -8,4 +8,9 @@ export type IconSource = { path: string, kind: IconSourceKind,
 /**
  * For an .exe or .dll, which of its icons; 0 otherwise.
  */
-iconIndex: number, };
+iconIndex: number, 
+/**
+ * Kept among the app's data: made in the builder, or one of the recent icons. It is always copied, even into a folder
+ * that holds the app's data, so editing or deleting it never changes a folder.
+ */
+isAppData: boolean, };

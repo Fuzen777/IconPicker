@@ -13,7 +13,7 @@ publish = false
 base64 = "0.22"
 encoding_rs = "0.8.44"
 ico = "0.6.0"
-image = { version = "0.25.10", default-features = false, features = ["bmp", "gif", "jpeg", "png", "webp"] }
+image = { version = "0.25.10", default-features = false, features = ["bmp", "gif", "jpeg", "png", "tiff", "webp"] }
 regex = "1.13.2"
 resvg = "0.51.0"
 roxmltree = "0.21.3"
@@ -23,13 +23,21 @@ thiserror = "2"
 ts-rs = "12.0.1"
 
 [target.'cfg(windows)'.dependencies]
+# Only for shortcuts: windows-sys has no COM interfaces.
+windows = { version = "0.62", features = [
+    "Win32_Storage_FileSystem",
+    "Win32_System_Com",
+    "Win32_UI_Shell",
+] }
 windows-sys = { version = "0.61", features = [
     "Win32_Foundation",
     "Win32_Globalization",
     "Win32_Security",
+    "Win32_Security_Authorization",
     "Win32_Storage_FileSystem",
     "Win32_System_DataExchange",
     "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_Environment",
     "Win32_System_LibraryLoader",
     "Win32_System_Memory",
     "Win32_System_Ole",

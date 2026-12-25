@@ -150,6 +150,29 @@ impl SvgFile {
         Self::parse(&fs::read(path).ok()?)
     }
 
+    /// The size an SVG file's content is drawn in, reading only its first element. None when it can't be read, isn't an SVG
+    /// or doesn't say.
+    pub fn read_box(path: &Path) -> Option<SvgBox> {
+        let bytes = fs::read(path).ok()?;
+        let text = decode_xml(&bytes)?;
+        let options = ParsingOptions {
+            allow_dtd: true,
+            entity_resolver: None,
+            ..ParsingOptions::default()
+        };
+        let document = close_first_element(&text)?;
+        let document = Document::parse_with_options(&document, options).ok()?;
+        let root = document.root_element();
+        if root.tag_name().name() != "svg" {
+            return None;
+        }
+        read_box(
+            root.attribute("viewBox"),
+            root.attribute("width"),
+            root.attribute("height"),
+        )
+    }
+
     /// The size the content is drawn in, or none when the SVG doesn't say.
     pub fn view_box(&self) -> Option<SvgBox> {
         read_box(
@@ -299,6 +322,47 @@ fn decode_xml(bytes: &[u8]) -> Option<Cow<'_, str>> {
         .unwrap_or((encoding_rs::UTF_8, 0));
     let text = &bytes[mark_length..];
     encoding.decode_without_bom_handling_and_without_replacement(text)
+}
+
+/// The document up to its first element's opening tag, closed there. None when it has no complete one.
+fn close_first_element(xml: &str) -> Option<String> {
+    let mut start = 0;
+    loop {
+        start += xml[start..].find('<')?;
+        let rest = &xml[start..];
+        let length = if rest.starts_with("<?") {
+            rest.find("?>")? + 2
+        } else if rest.starts_with("<!--") {
+            rest.find("-->")? + 3
+        } else {
+            tag_length(rest)?
+        };
+        if rest[1..].starts_with(['!', '?']) {
+            start += length;
+            continue;
+        }
+        let end = start + length - 1;
+        let tag = xml[..end].trim_end_matches('/');
+        return Some(format!("{tag}/>"));
+    }
+}
+
+/// The length of the tag or DOCTYPE the text starts with. A `>` in quotes or in the DOCTYPE's brackets doesn't end it.
+fn tag_length(xml: &str) -> Option<usize> {
+    let mut quote = None;
+    let mut is_in_brackets = false;
+    for (index, byte) in xml.bytes().enumerate() {
+        match (quote, byte) {
+            (Some(open), _) if byte == open => quote = None,
+            (Some(_), _) => {}
+            (None, b'"' | b'\'') => quote = Some(byte),
+            (None, b'[') => is_in_brackets = true,
+            (None, b']') => is_in_brackets = false,
+            (None, b'>') if !is_in_brackets => return Some(index + 1),
+            _ => {}
+        }
+    }
+    None
 }
 
 /// Whether an element is in the SVG namespace, or in none, as in files whose root has no `xmlns`.

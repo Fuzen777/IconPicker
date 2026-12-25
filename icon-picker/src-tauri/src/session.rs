@@ -127,11 +127,7 @@ impl Session {
 fn to_source(path: PathBuf) -> Option<IconSource> {
     let kind = IconSourceKind::of_file(&path)?;
     let has_icon = kind != IconSourceKind::Module || count_icons(&path) > 0;
-    has_icon.then_some(IconSource {
-        path,
-        kind,
-        icon_index: 0,
-    })
+    has_icon.then(|| IconSource::new(path, kind))
 }
 
 fn list_candidates(folder: &Path, depth: usize, candidates: &mut Vec<IconSource>) {

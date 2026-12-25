@@ -5,9 +5,15 @@
 use std::fs;
 use std::os::windows::fs::MetadataExt;
 use std::path::{Path, PathBuf};
+use std::process::Command;
 
 use icon_picker_core::icons::{IcoImage, build_ico};
-use image::{ImageFormat, Rgba, RgbaImage};
+use image::{DynamicImage, ImageFormat, Rgba, RgbaImage};
+use windows::Win32::System::Com::{
+    CLSCTX_INPROC_SERVER, CoCreateInstance, CoIncrementMTAUsage, IPersistFile,
+};
+use windows::Win32::UI::Shell::{IShellLinkW, ShellLink};
+use windows::core::{HSTRING, Interface};
 
 pub const READ_ONLY: u32 = 0x1;
 pub const HIDDEN_SYSTEM: u32 = 0x2 | 0x4;
@@ -49,4 +55,61 @@ pub fn png(size: u32, color: [u8; 3]) -> Vec<u8> {
 pub fn icon_file(color: [u8; 3]) -> Vec<u8> {
     let images = [16, 32, 48, 256].map(|size| IcoImage::from_png(size, png(size, color)));
     build_ico(&images)
+}
+
+/// A picture of any size filled with one opaque color, in the format its name says.
+pub fn write_picture(folder: &Path, relative_path: &str, width: u32, height: u32) -> PathBuf {
+    let path = folder.join(relative_path);
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    let picture = RgbaImage::from_pixel(width, height, Rgba([255, 0, 0, 255]));
+    let picture = DynamicImage::ImageRgba8(picture);
+    // JPEG has no transparency.
+    if path.extension().is_some_and(|extension| extension == "jpg") {
+        picture.into_rgb8().save(&path).unwrap();
+    } else {
+        picture.save(&path).unwrap();
+    }
+    path
+}
+
+pub fn write_file(folder: &Path, relative_path: &str, content: impl AsRef<[u8]>) -> PathBuf {
+    let path = folder.join(relative_path);
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    fs::write(&path, content).unwrap();
+    path
+}
+
+pub fn create_folder(folder: &Path, relative_path: &str) -> PathBuf {
+    let path = folder.join(relative_path);
+    fs::create_dir_all(&path).unwrap();
+    path
+}
+
+pub fn hide(path: &Path) {
+    let status = Command::new("attrib").arg("+H").arg(path).status();
+    assert!(status.unwrap().success());
+}
+
+/// A .lnk shortcut to `target`, given an icon of its own when `icon` is set, written by Windows as Explorer would.
+pub fn create_shortcut(
+    folder: &Path,
+    relative_path: &str,
+    target: &Path,
+    icon: Option<(&Path, i32)>,
+) -> PathBuf {
+    let path = folder.join(relative_path);
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    let text = |path: &Path| HSTRING::from(path.as_os_str());
+    // SAFETY: every string is NUL-terminated and outlives its call; COM stays set up for the whole test run.
+    unsafe {
+        CoIncrementMTAUsage().unwrap();
+        let link: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER).unwrap();
+        link.SetPath(&text(target)).unwrap();
+        if let Some((icon_path, icon_index)) = icon {
+            link.SetIconLocation(&text(icon_path), icon_index).unwrap();
+        }
+        let file = link.cast::<IPersistFile>().unwrap();
+        file.Save(&text(&path), true).unwrap();
+    }
+    path
 }

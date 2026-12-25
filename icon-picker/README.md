@@ -6,11 +6,11 @@ A trial of moving Icon Picker from WinUI to Rust and Tauri 2 (Koma `ICON-006`). 
 
 | Folder | What it holds |
 | --- | --- |
-| `core` | Icons, SVGs, folder icons, exe icons, the clipboard and the elevated job, without any UI. Written to be kept. |
+| `core` | Finding and ranking icons, SVGs, folder icons, shortcuts, exe icons, the clipboard and applying changes (elevated or not), without any UI. Written to be kept. |
 | `core/tests` | The current app's tests, ported. They only change copies in temporary folders. |
-| `src-tauri` | The window and its commands. Its folder listing (`session.rs`) only fills the grid: the real search isn't ported. |
+| `src-tauri` | The window and its commands. Its folder listing (`session.rs`) only fills the grid: the core's search isn't connected to the UI yet. |
 | `src` | The UI. `src/bindings` is generated from the Rust types by `cargo test`. |
-| `comparison` | Draws and extracts with both apps' code, to compare them. |
+| `comparison` | Draws, extracts and searches with both apps' code, to compare them. |
 | `smoke` | Drives the real window. |
 
 ## Commands
@@ -42,6 +42,12 @@ The SVGs come from the PC the comparison runs on and aren't kept here. It needs 
 3. `python comparison/draw_with_edge.py <folder>/all.txt 256 <folder>/edge256`
 4. `python comparison/compare.py <folder> 256`
 
-Both programs also take `modules <list> <output>`, which writes a hash of every icon in the listed `.exe` and `.dll` files, so the two outputs can be compared as text.
+Both programs also take:
+
+- `modules <list> <output>`, which writes a hash of every icon in the listed `.exe` and `.dll` files.
+- `folders <list> <output>`, which writes each listed folder's mode, rows and ranked candidates to `<output>.txt`, and the time each took to `<output>.tsv`. A folder written as `deep:<path>` gets the deep search. Nothing in the folders changes.
+- `icons <list> <output>`, which writes the `.ico` each listed file gives a folder to the `<output>` folder.
+
+The text outputs of `modules` and `folders` can be compared as they are. Run each program twice before reading the times: the first one to open a folder waits for the disk.
 
 A drawing counts as different from Edge's when more than 2% of its pixels match neither Edge's pixel nor anything between that pixel's neighbors.

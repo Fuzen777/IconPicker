@@ -8,9 +8,9 @@ use ts_rs::TS;
 use windows_sys::Win32::Storage::FileSystem::{FILE_ATTRIBUTE_READONLY, FILE_ATTRIBUTE_SYSTEM};
 
 use super::desktop_ini::{DesktopIni, IconSetting};
-use super::files::{expand_environment_variables, full_path_from, is_inside_folder};
+use super::files::{expand_environment_variables, full_path_from, path_inside_folder};
 use super::icon_writer::COPIED_ICON_SETTING;
-use crate::win32;
+use crate::{shell, win32};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -39,6 +39,9 @@ pub struct FolderIconState {
     /// The icon file's full path.
     pub icon_path: Option<PathBuf>,
     pub icon_index: i32,
+    /// Read through a shortcut to the folder: the folder has a working icon, but the shortcut doesn't point at it, so it may
+    /// still show the plain folder.
+    pub is_missing_from_shortcut: bool,
 }
 
 impl FolderIconState {
@@ -48,11 +51,27 @@ impl FolderIconState {
         icon_setting: None,
         icon_path: None,
         icon_index: 0,
+        is_missing_from_shortcut: false,
     };
 
     /// The folder has no working icon.
     pub fn needs_icon(&self) -> bool {
-        self.kind == FolderIconKind::None || self.is_broken
+        self.kind == FolderIconKind::None || self.is_broken || self.is_missing_from_shortcut
+    }
+
+    /// The folder's icon as a shortcut to it shows it.
+    pub fn read_through_shortcut(folder: &Path, shortcut: &Path) -> io::Result<Self> {
+        let mut state = Self::read(folder)?;
+        if let Some(icon_path) = &state.icon_path
+            && !state.is_broken
+        {
+            let is_shown = shell::read_own_icon(shortcut).is_some_and(|icon| {
+                let (shown, own) = (icon.path.to_string_lossy(), icon_path.to_string_lossy());
+                shown.to_lowercase() == own.to_lowercase() && icon.icon_index == state.icon_index
+            });
+            state.is_missing_from_shortcut = !is_shown;
+        }
+        Ok(state)
     }
 
     pub fn read(folder: &Path) -> io::Result<Self> {
@@ -66,7 +85,7 @@ impl FolderIconState {
             FolderIconKind::Copied
         } else if icon_path
             .as_deref()
-            .is_some_and(|path| is_inside_folder(path, folder))
+            .is_some_and(|path| path_inside_folder(path, folder).is_some())
         {
             FolderIconKind::Linked
         } else {
@@ -82,6 +101,7 @@ impl FolderIconState {
             icon_setting: Some(setting.value),
             icon_path,
             icon_index,
+            is_missing_from_shortcut: false,
         })
     }
 }

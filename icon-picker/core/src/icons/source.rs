@@ -4,21 +4,20 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use image::imageops::{self, FilterType};
-use image::{DynamicImage, ImageDecoder, ImageFormat, ImageReader, RgbaImage};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 use ts_rs::TS;
 
+use super::enlarger::enlarge_icon;
 use super::exe_icons::extract_icon_file;
-use super::ico_file::{IcoImage, build_ico, read_ico_image_sizes};
+use super::ico_file::{read_ico_file_sizes, read_ico_image_sizes};
+use super::pictures::{load_picture, picture_to_icon_file};
 use super::svg_file::SvgFile;
 use super::vector_icon::svg_to_icon_file;
+use crate::search::split_file_name;
 
 /// The sizes every converted icon holds, largest first.
 pub const ICON_SIZES: [u32; 7] = [256, 128, 64, 48, 32, 24, 16];
-
-const MAXIMUM_PIXEL_COUNT: u64 = 64_000_000;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -37,14 +36,19 @@ pub enum IconSourceKind {
 impl IconSourceKind {
     /// The kind of icon source a file is, from its extension, or none when it can't be one.
     pub fn of_file(path: &Path) -> Option<Self> {
-        let extension = path.extension()?.to_str()?.to_ascii_lowercase();
+        let extension = split_file_name(path).1.to_ascii_lowercase();
         match extension.as_str() {
             "exe" | "dll" => Some(Self::Module),
             "ico" => Some(Self::IconFile),
             "svg" => Some(Self::Vector),
-            "png" | "jpg" | "jpeg" | "bmp" | "gif" | "webp" => Some(Self::Image),
+            "png" | "jpg" | "jpeg" | "bmp" | "gif" | "tif" | "tiff" | "webp" => Some(Self::Image),
             _ => None,
         }
+    }
+
+    /// A picture or an SVG, which has to be converted to an .ico, so it is always copied and never linked.
+    pub fn is_converted(self) -> bool {
+        matches!(self, Self::Image | Self::Vector)
     }
 }
 
@@ -57,6 +61,33 @@ pub struct IconSource {
     pub kind: IconSourceKind,
     /// For an .exe or .dll, which of its icons; 0 otherwise.
     pub icon_index: i32,
+    /// Kept among the app's data: made in the builder, or one of the recent icons. It is always copied, even into a folder
+    /// that holds the app's data, so editing or deleting it never changes a folder.
+    #[serde(default)]
+    pub is_app_data: bool,
+}
+
+impl IconSource {
+    /// The file's first icon.
+    pub fn new(path: PathBuf, kind: IconSourceKind) -> Self {
+        Self {
+            path,
+            kind,
+            icon_index: 0,
+            is_app_data: false,
+        }
+    }
+}
+
+/// Why a file can't give an icon.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum IconSourceProblem {
+    NoIcon,
+    InvalidIconFile,
+    UnreadableImage,
+    UnreadableVector,
 }
 
 #[derive(Debug, Error)]
@@ -73,76 +104,48 @@ pub enum IconSourceError {
     Io(#[from] io::Error),
 }
 
-/// The .ico file a copy of the icon gets.
+impl IconSourceError {
+    /// None when the file couldn't be opened, which says nothing about what it holds.
+    pub fn problem(&self) -> Option<IconSourceProblem> {
+        match self {
+            Self::NoIcon => Some(IconSourceProblem::NoIcon),
+            Self::InvalidIconFile => Some(IconSourceProblem::InvalidIconFile),
+            Self::UnreadableImage => Some(IconSourceProblem::UnreadableImage),
+            Self::UnreadableVector => Some(IconSourceProblem::UnreadableVector),
+            Self::Io(_) => None,
+        }
+    }
+}
+
+/// The sizes inside an .exe, .dll or .ico source, or none when it has no such icon.
+pub(crate) fn read_icon_sizes(source: &IconSource) -> Option<Vec<(u32, u32)>> {
+    match source.kind {
+        IconSourceKind::Module => {
+            read_ico_image_sizes(&extract_icon_file(&source.path, source.icon_index)?)
+        }
+        IconSourceKind::IconFile => read_ico_file_sizes(&source.path),
+        IconSourceKind::Image | IconSourceKind::Vector => None,
+    }
+}
+
+/// The .ico file a copy of the icon gets: taken from an executable, converted from a picture or an SVG, and with larger
+/// images added when its largest is under 256 px.
 pub fn create_icon_file(source: &IconSource) -> Result<Vec<u8>, IconSourceError> {
     match source.kind {
         IconSourceKind::Module => {
-            extract_icon_file(&source.path, source.icon_index).ok_or(IconSourceError::NoIcon)
+            let icon = extract_icon_file(&source.path, source.icon_index);
+            icon.map(enlarge_icon).ok_or(IconSourceError::NoIcon)
         }
         IconSourceKind::IconFile => {
             let file = fs::read(&source.path)?;
             read_ico_image_sizes(&file)
-                .map(|_| file)
+                .map(|_| enlarge_icon(file))
                 .ok_or(IconSourceError::InvalidIconFile)
         }
         IconSourceKind::Vector => {
             let svg = SvgFile::load(&source.path).ok_or(IconSourceError::UnreadableVector)?;
             svg_to_icon_file(&svg)
         }
-        IconSourceKind::Image => image_to_icon_file(&source.path),
+        IconSourceKind::Image => picture_to_icon_file(&load_picture(&source.path)?),
     }
-}
-
-/// The picture fitted into a square with transparent padding, never cropped, at every size of `ICON_SIZES`.
-fn image_to_icon_file(path: &Path) -> Result<Vec<u8>, IconSourceError> {
-    let picture = load_picture(path)?;
-    let images = ICON_SIZES
-        .into_iter()
-        .map(|size| {
-            let scale = f64::from(size) / f64::from(picture.width().max(picture.height()));
-            let scaled = scale_picture(&picture, scale);
-            let mut square = RgbaImage::new(size, size);
-            let left = i64::from((size - scaled.width()) / 2);
-            let top = i64::from((size - scaled.height()) / 2);
-            imageops::replace(&mut square, &scaled, left, top);
-            Ok(IcoImage::from_png(size, encode_png(&square)?))
-        })
-        .collect::<Result<Vec<_>, IconSourceError>>()?;
-    Ok(build_ico(&images))
-}
-
-/// A picture turned as its EXIF orientation says.
-pub(super) fn load_picture(path: &Path) -> Result<RgbaImage, IconSourceError> {
-    let unreadable = |_| IconSourceError::UnreadableImage;
-    let mut decoder = ImageReader::open(path)?
-        .with_guessed_format()?
-        .into_decoder()
-        .map_err(unreadable)?;
-    let (width, height) = decoder.dimensions();
-    if u64::from(width) * u64::from(height) > MAXIMUM_PIXEL_COUNT || width == 0 || height == 0 {
-        return Err(IconSourceError::UnreadableImage);
-    }
-    let orientation = decoder.orientation().map_err(unreadable)?;
-    let mut picture = DynamicImage::from_decoder(decoder).map_err(unreadable)?;
-    picture.apply_orientation(orientation);
-    Ok(picture.into_rgba8())
-}
-
-pub(super) fn scale_picture(picture: &RgbaImage, scale: f64) -> RgbaImage {
-    let scaled = |length: u32| ((f64::from(length) * scale).round() as u32).max(1);
-    let (width, height) = (scaled(picture.width()), scaled(picture.height()));
-    if scale < 1.0 {
-        // Averages every source pixel, as fast as it gets for shrinking.
-        imageops::thumbnail(picture, width, height)
-    } else {
-        imageops::resize(picture, width, height, FilterType::CatmullRom)
-    }
-}
-
-pub(super) fn encode_png(picture: &RgbaImage) -> Result<Vec<u8>, IconSourceError> {
-    let mut png = io::Cursor::new(Vec::new());
-    picture
-        .write_to(&mut png, ImageFormat::Png)
-        .map_err(|_| IconSourceError::UnreadableImage)?;
-    Ok(png.into_inner())
 }

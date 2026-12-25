@@ -188,6 +188,11 @@ impl DesktopIni {
     }
 }
 
+/// The text of a settings file: in the system's ANSI code page unless a byte order mark says otherwise.
+pub(crate) fn decode_text(bytes: &[u8]) -> String {
+    decode(bytes).0
+}
+
 fn decode(bytes: &[u8]) -> (String, TextEncoding) {
     let units = |bytes: &[u8], read: fn([u8; 2]) -> u16| -> Vec<u16> {
         bytes.as_chunks().0.iter().map(|pair| read(*pair)).collect()

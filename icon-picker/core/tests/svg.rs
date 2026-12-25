@@ -417,11 +417,7 @@ fn conversion_gives_every_size_and_refuses_empty_svgs() {
     let source = |name: &str, content: &str| {
         let path = folder.path().join(name);
         fs::write(&path, small_svg(content)).unwrap();
-        IconSource {
-            path,
-            kind: IconSourceKind::Vector,
-            icon_index: 0,
-        }
+        IconSource::new(path, IconSourceKind::Vector)
     };
 
     let icon = create_icon_file(&source("logo.svg", r#"<rect width="10" height="10"/>"#)).unwrap();

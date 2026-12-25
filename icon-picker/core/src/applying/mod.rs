@@ -2,9 +2,11 @@
 
 mod job;
 mod selection;
+mod target;
 
 pub use job::{
-    ChangeOutcome, ElevatedRunError, IconChange, JOB_SWITCH, apply_change, run_change_elevated,
+    ApplyJob, ChangeOutcome, ElevatedRunError, IconChange, apply_changes, apply_changes_elevated,
     run_job_file,
 };
 pub use selection::IconFileSelection;
+pub use target::{IconTarget, links_into_version_folder, plan_icon, will_link};

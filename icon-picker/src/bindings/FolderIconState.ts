@@ -14,4 +14,9 @@ iconSetting: string | null,
 /**
  * The icon file's full path.
  */
-iconPath: string | null, iconIndex: number, };
+iconPath: string | null, iconIndex: number, 
+/**
+ * Read through a shortcut to the folder: the folder has a working icon, but the shortcut doesn't point at it, so it may
+ * still show the plain folder.
+ */
+isMissingFromShortcut: boolean, };

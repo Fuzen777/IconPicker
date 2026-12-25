@@ -1,11 +1,13 @@
 //! The few Windows calls several modules need, wrapped once.
 
+use std::ffi::OsString;
 use std::io;
-use std::os::windows::ffi::OsStrExt;
-use std::path::Path;
+use std::os::windows::ffi::{OsStrExt, OsStringExt};
+use std::path::{Path, PathBuf};
 
 use windows_sys::Win32::Storage::FileSystem::{
-    FILE_ATTRIBUTE_NORMAL, GetFileAttributesW, INVALID_FILE_ATTRIBUTES, SetFileAttributesW,
+    FILE_ATTRIBUTE_NORMAL, GetFileAttributesW, GetLongPathNameW, INVALID_FILE_ATTRIBUTES,
+    SetFileAttributesW,
 };
 
 /// Paths from this length on need the `\\?\` prefix; directories hit the limit a little before files do.
@@ -33,6 +35,26 @@ pub fn wide_text(text: &str) -> Vec<u16> {
 
 fn wide_units(text: &str) -> Vec<u16> {
     text.encode_utf16().collect()
+}
+
+/// An existing path with every short name (`PROGRA~1`) written out. None for a missing or very long one.
+pub fn long_path(path: &Path) -> Option<PathBuf> {
+    if path.as_os_str().len() >= LONG_PATH_LENGTH {
+        return None;
+    }
+    let mut buffer = [0u16; 1024];
+    // SAFETY: the path is NUL-terminated, and the buffer's length goes along with it.
+    let length = unsafe {
+        GetLongPathNameW(
+            wide_path(path).as_ptr(),
+            buffer.as_mut_ptr(),
+            buffer.len() as u32,
+        )
+    };
+    let long_path = buffer
+        .get(..length as usize)
+        .filter(|path| !path.is_empty())?;
+    Some(OsString::from_wide(long_path).into())
 }
 
 pub fn attributes(path: &Path) -> io::Result<u32> {

@@ -5,7 +5,7 @@
   "title": "Port Folder Search, Shortcuts and Picture Formats to the Rust Core",
   "description": "## Goal\n\nGive the Rust core everything needed to open a folder, find and rank its icons, and apply one, with the same answers as the C# core.\n\n## Covers in FEATURES.md\n\n- Opening a Folder: Command Line (parsing), Mode Detection, Shortcuts to Folders.\n- Batch: which rows exist, Deep Search (the search, not the page).\n- Icon Picker: Ranked Candidates, Left Out, Shortcuts, SVGs, and the limits behind Show All.\n- Writing Icons: all of it.\n\n## To Port, From `src/IconPicker.Core`\n\n- `Launch/LaunchArguments.cs`, `Rules/FolderSearchRules.cs`, `Detection/*`, `Candidates/*`.\n- `Shell/ShortcutReader.cs`, `Shell/ShortcutIconWriter.cs`.\n- `Applying/IconApplyService.cs`, `Applying/IconTargetResolver.cs`, `Applying/ElevatedApplyJob.cs`: linking to a file, version folder detection, shortcuts, the Unchanged result and typed failure reasons.\n- `Icons/ImageInspector.cs`, `Icons/SmallIconEnlarger.cs`.\n\n## Tests to Port, From `tests/IconPicker.Core.Tests`\n\n`LaunchArgumentsTests`, `FolderSearchRulesTests`, `DetectionTests`, `CandidateTests`, `SvgCandidateTests`, `FolderShortcutTests`, `ShortcutTests`, `IconFileSelectionTests`, `IconImageTests`, `SmallIconEnlargerTests`, `ApplyingTests`.\n\n## Already in the Prototype\n\n- Reading and writing `desktop.ini` and `folder-icon.ico`, the folder's icon state, exe icon extraction, SVG cleaning and drawing, picture conversion, sorting dropped paths (`IconFileSelection`) and one-change elevated jobs, with tests.\n- **Not there**: any real search or ranking (`src-tauri/src/session.rs` only lists files to fill the grid), shortcuts, linking, enlarging, TIFF.\n\n## Notes From the Code\n\n- The prototype's elevated job holds a single change. The current one holds a list and the Icon Target, so many refused folders need one Windows prompt: extend `core/src/applying/job.rs` the same way.\n- The command line must be read raw: the standard splitting breaks `\"D:\\\"`. The prototype uses `std::env::args_os`.\n- TIFF needs the `image` crate's `tiff` feature and `IconSourceKind` to accept its extensions. The current app reads pictures with Windows' own decoder, so check that formats and orientation agree.\n- Cloud files that aren't on this PC must never be opened by a search.\n- A search must report progress as it goes and be cancellable.\n- @ICON-007's other core task can run at the same time. Leave settings, saved icons and the builder to it.\n\n## Done When\n\n- The listed tests pass in Rust, along with the prototype's own.\n- On the library made by `tests/Make-TestLibrary.ps1` and on several real folders, read only, both cores give the same mode, the same rows and the same candidates in the same order. Explain any difference in a comment.\n- Searching is no slower than the C# core on those folders, with the timings in a comment.\n\n**Effort (`l`)**: about 2,000 lines of C# and eleven test files, with ranking and shortcuts the delicate parts.\n",
   "type": "feature",
-  "status": "current",
+  "status": "review",
   "priority": 5,
   "labels": [
     "agent-ready"
@@ -13,10 +13,20 @@
   "order": 4000.0,
   "parent": "ICON-007",
   "blocked_by": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "64b96702-65b3-4124-97b0-b5086a341a5c",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "**Done**: the Rust core now parses the command line, picks the mode, lists rows (direct, deep, shortcuts to folders), finds and ranks candidates, reads and writes shortcuts, links or copies icons, enlarges small ones, reads TIFF, and applies a list of changes here or in one elevated job. Searches count their steps and can be cancelled. All eleven listed test files are ported, except the one test of the standard folder icon's drawing, which belongs to `IconPreviewRenderer` (@ICON-009).\n\n**Checks**: format, clippy, all Rust tests and `npm run check` pass.\n\n**Same results as the C# core**: the test library (plain and deep) and several real folders, read only. All output lines (mode, rows, every candidate with its size, product name and order) are identical. The first run had one difference, a shortcut storing a short path (`PROGRA~1`); it is fixed and has a test.\n\n**Search time** (second of two alternating runs): Rust took between about a tenth and a third of the C# core's time on app and game folders, and about the same on shortcuts, where most of the time is Windows reading them. The very first runs, before the disk had cached anything, went Rust first, so they can't be compared: a cold start wasn't measured fairly.\n\n**Converted icons**: 375 of 421 sampled files give an icon in both cores, and the same 46 are refused by both. 32 are byte-identical; the others differ by a median of about 1 level out of 255. Pictures of 16 or 32 px that get enlarged differ more: Windows' resizing shifts them by about half a source pixel, while Rust's matches a third resizer (Pillow, average difference 0.4).\n\n**Not covered**\n- Color profiles inside pictures aren't applied.\n- Cloud files are skipped by their attributes; no real cloud-only file was tried.\n- The elevated job was tested without the Windows prompt, and the prototype's window wasn't driven again after its commands moved to the new code.\n- The search isn't connected to the UI: that is a later task.",
+      "created_at": "2026-12-25T04:00:44Z",
+      "updated_at": "2026-12-25T04:00:44Z"
+    }
+  ],
   "effort": "l",
   "template": "feature",
+  "review_since": "2026-12-25T04:00:44Z",
   "created_at": "2026-12-25T03:00:59Z",
-  "updated_at": "2026-12-25T03:26:35Z",
+  "updated_at": "2026-12-25T04:00:44Z",
   "closed_at": null
 }

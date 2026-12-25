@@ -57,7 +57,7 @@ export function App() {
     setIsBusy(true)
     try {
       const outcome = await changeIcon(candidate, elevated)
-      if (outcome.result === "applied") {
+      if (outcome.result === "applied" || outcome.result === "unchanged") {
         setView(await currentView())
         setMessage({ text: strings.applied })
       } else if (outcome.result === "refused") {

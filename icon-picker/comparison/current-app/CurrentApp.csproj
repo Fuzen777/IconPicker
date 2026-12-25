@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Draws and extracts with the current app's code, for the comparison in ..\..\README.md. Not part of the solution or the app. -->
+  <!-- Draws, extracts and searches with the current app's code, for the comparison in ..\..\README.md. Not part of the solution or the app. -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <RootNamespace>IconPicker.Comparison</RootNamespace>

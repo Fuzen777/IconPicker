@@ -7,12 +7,12 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use icon_picker_core::applying::{
-    ChangeOutcome, ElevatedRunError, IconChange, IconFileSelection, JOB_SWITCH, apply_change,
-    run_change_elevated, run_job_file,
+    ApplyJob, ChangeOutcome, ElevatedRunError, IconChange, IconFileSelection, IconTarget,
+    apply_changes, apply_changes_elevated, run_job_file,
 };
-use icon_picker_core::shell::{
-    ClipboardPaths, ElevationError, is_elevated, notify_item_changed, read_clipboard_paths,
-};
+use icon_picker_core::launch::LaunchRequest;
+use icon_picker_core::progress::TaskProgress;
+use icon_picker_core::shell::{ClipboardPaths, ElevationError, is_elevated, read_clipboard_paths};
 use tauri::{AppHandle, Manager, State};
 
 use session::{Session, SessionView};
@@ -75,32 +75,38 @@ async fn change_icon(
     in_background(move || {
         let change = match source {
             Some(source) => IconChange::SetFolderIcon {
-                folder: folder.clone(),
+                folder,
                 source,
+                shortcut: None,
             },
             None => IconChange::RemoveFolderIcon {
-                folder: folder.clone(),
+                folder,
+                shortcut: None,
             },
         };
-        let outcome = if elevated {
-            elevate(&jobs_folder, &change)?
-        } else {
-            apply_change(&change)
+        let job = ApplyJob {
+            target: IconTarget::Copy,
+            changes: vec![change],
         };
-        if outcome == ChangeOutcome::Applied {
-            notify_item_changed(&folder);
-        }
-        Ok(outcome)
+        let outcomes = if elevated {
+            elevate(&jobs_folder, &job)?
+        } else {
+            apply_changes(&job, &TaskProgress::default())
+        };
+        let outcome = outcomes.into_iter().next();
+        outcome.ok_or_else(|| "The change left no outcome.".to_owned())
     })
     .await?
 }
 
-fn elevate(jobs_folder: &Path, change: &IconChange) -> Result<ChangeOutcome, String> {
+fn elevate(jobs_folder: &Path, job: &ApplyJob) -> Result<Vec<ChangeOutcome>, String> {
     let program = std::env::current_exe().map_err(|error| error.to_string())?;
-    match run_change_elevated(&program, jobs_folder, change) {
-        Ok(outcome) => Ok(outcome),
-        // Declining Windows' prompt is a choice, and leaves the change as refused as it was.
-        Err(ElevatedRunError::Elevation(ElevationError::Declined)) => Ok(ChangeOutcome::Refused),
+    match apply_changes_elevated(&program, jobs_folder, job) {
+        Ok(outcomes) => Ok(outcomes),
+        // Declining Windows' prompt is a choice, and leaves the changes as refused as they were.
+        Err(ElevatedRunError::Elevation(ElevationError::Declined)) => {
+            Ok(vec![ChangeOutcome::Refused; job.changes.len()])
+        }
         Err(error) => Err(error.to_string()),
     }
 }
@@ -119,12 +125,10 @@ fn current_view(session: State<'_, Session>) -> SessionView {
 
 /// Opens the window, or does an elevated copy's one job and exits without any window or web view.
 pub fn run() -> ExitCode {
-    let mut arguments = std::env::args_os().skip(1);
-    if arguments.next().is_some_and(|switch| switch == JOB_SWITCH) {
-        let result = arguments.next().map(|job| run_job_file(Path::new(&job)));
-        return match result {
-            Some(Ok(())) => ExitCode::SUCCESS,
-            _ => ExitCode::FAILURE,
+    if let LaunchRequest::RunElevatedJob(job) = LaunchRequest::of_this_process() {
+        return match run_job_file(&job) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(_) => ExitCode::FAILURE,
         };
     }
     let result = tauri::Builder::default()
