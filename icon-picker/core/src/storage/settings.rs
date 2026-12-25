@@ -5,6 +5,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
+use ts_rs::TS;
 
 use super::files::{read_json, write_json};
 use crate::applying::IconTarget;
@@ -22,7 +23,27 @@ pub struct WindowPlacement {
     pub is_maximized: bool,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+/// How much of a window has to be on a screen, across and down, to be found and dragged back.
+const VISIBLE_PART: i64 = 48;
+
+impl WindowPlacement {
+    /// Whether the window would be on one of the screens, given as x, y, width and height: one unplugged since would leave it
+    /// out of sight.
+    pub fn is_on_screen(&self, screens: &[(i32, i32, u32, u32)]) -> bool {
+        let overlap = |start: i32, length: i64, other_start: i32, other_length: u32| {
+            let end =
+                (i64::from(start) + length).min(i64::from(other_start) + i64::from(other_length));
+            end - i64::from(start.max(other_start))
+        };
+        screens.iter().any(|&(x, y, width, height)| {
+            overlap(self.x, self.width.into(), x, width) >= VISIBLE_PART
+                && overlap(self.y, self.height.into(), y, height) >= VISIBLE_PART
+        })
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[ts(export)]
 pub enum AppTheme {
     /// Follows Windows' own app mode.
     #[default]
@@ -144,4 +165,30 @@ fn is_same_folder(first: &Path, second: &Path) -> bool {
         folder.to_string_lossy().to_lowercase()
     };
     name(first) == name(second)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn window_on_an_unplugged_screen_is_noticed() {
+        let screens = [(0, 0, 3840, 2160), (3840, 200, 1920, 1080)];
+        let at = |x, y| WindowPlacement {
+            x,
+            y,
+            width: 1680,
+            height: 1170,
+            is_maximized: false,
+        };
+        // On either screen, across both, and partly past an edge.
+        for (x, y) in [(1080, 459), (4000, 300), (3000, 300), (-1500, 1900)] {
+            assert!(at(x, y).is_on_screen(&screens), "{x}, {y}");
+        }
+        // Elsewhere, or with only a sliver showing.
+        for (x, y) in [(-4000, 300), (6000, 300), (-1670, 300), (100, 2150)] {
+            assert!(!at(x, y).is_on_screen(&screens), "{x}, {y}");
+        }
+        assert!(!at(0, 0).is_on_screen(&[]));
+    }
 }

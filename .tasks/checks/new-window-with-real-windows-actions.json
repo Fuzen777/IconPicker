@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "id": "new-window-with-real-windows-actions",
+  "title": "New Window With Real Windows Actions",
+  "steps": "Open the built `IconPickerPrototype.exe` (Cargo's `target\\release`), then:\n\n1. With Settings → Theme on Use Windows Setting, switch Windows between light and dark (Windows Settings → Personalization → Colors).\n2. Drag a folder from Explorer onto the window, then a picture onto the open folder's page.\n3. Settings → Restart Explorer → Restart. It closes the open Explorer windows.\n4. Hover Maximize, and drag the window by the empty part of its title bar.",
+  "expected": "1. The whole window changes with Windows, without a restart.\n2. The window says what the drop does, then opens the folder, or adds the picture first in its list.\n3. The taskbar disappears for a moment and comes back, and no stray Explorer window opens.\n4. Snap Layouts show, and the window moves.",
+  "tasks": [
+    "ICON-010"
+  ],
+  "runs": [],
+  "created_at": "2026-12-25T06:32:23Z",
+  "updated_at": "2026-12-25T06:32:23Z"
+}

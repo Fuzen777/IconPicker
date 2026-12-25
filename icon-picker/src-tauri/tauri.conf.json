@@ -14,14 +14,15 @@
     "windows": [
       {
         "label": "main",
-        "title": "Icon Picker Prototype",
-        "width": 1100,
-        "height": 760,
-        "minWidth": 480,
-        "minHeight": 360,
+        "title": "Icon Picker (Development)",
+        "create": false,
+        "visible": false,
+        "width": 1120,
+        "height": 780,
+        "minWidth": 760,
+        "minHeight": 540,
         "center": true,
-        "decorations": false,
-        "backgroundColor": "#111111"
+        "decorations": false
       }
     ],
     "security": {

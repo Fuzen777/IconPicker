@@ -13,11 +13,16 @@ use windows::Win32::System::Com::CoTaskMemFree;
 use windows::Win32::UI::Shell::{FOLDERID_LocalAppData, KF_FLAG_DEFAULT, SHGetKnownFolderPath};
 
 use super::files::new_id;
-use super::mover::move_data;
+use super::mover::{WEB_VIEW_FOLDER_NAME, delete_folder, move_data};
 use crate::launch::DataMoveRequest;
 use crate::processes;
 
-const APP_DATA_FOLDER_NAME: &str = "Icon Picker";
+/// Not the released app's `Icon Picker`, whose data this version must leave alone until it replaces it (Koma ICON-007).
+const APP_DATA_FOLDER_NAME: &str = "Icon Picker Development";
+
+/// Names a folder to use instead, so a test never touches the data of whoever runs it.
+const APP_DATA_VARIABLE: &str = "ICON_PICKER_APP_DATA";
+
 const PORTABLE_FOLDER_NAME: &str = "Data";
 const LAUNCHER_NAME: &str = "IconPicker.exe";
 
@@ -44,10 +49,11 @@ impl DataLocation {
     pub fn of_this_app() -> io::Result<Self> {
         let program = std::env::current_exe()?;
         let program_folder = program.parent().unwrap_or(&program);
-        Ok(Self::new(
-            local_app_data()?.join(APP_DATA_FOLDER_NAME),
-            find_app_root(program_folder),
-        ))
+        let app_data_folder = match std::env::var_os(APP_DATA_VARIABLE) {
+            Some(folder) => folder.into(),
+            None => local_app_data()?.join(APP_DATA_FOLDER_NAME),
+        };
+        Ok(Self::new(app_data_folder, find_app_root(program_folder)))
     }
 
     /// `app_root` is the folder the app was unzipped or installed to. A `Data` folder in it makes the app portable.
@@ -69,6 +75,15 @@ impl DataLocation {
             self.portable_folder()
         } else {
             self.app_data_folder.clone()
+        }
+    }
+
+    /// The folder the data goes to when the portable setting changes.
+    pub fn other_folder(&self) -> PathBuf {
+        if self.is_portable {
+            self.app_data_folder.clone()
+        } else {
+            self.portable_folder()
         }
     }
 
@@ -104,11 +119,13 @@ impl DataLocation {
             return Err(DataMoveError::PreviousCopyStillOpen);
         }
         let portable_folder = self.portable_folder();
-        if request.to_portable {
-            move_data(&self.app_data_folder, &portable_folder)?;
+        let (source, destination) = if request.to_portable {
+            (&self.app_data_folder, &portable_folder)
         } else {
-            move_data(&portable_folder, &self.app_data_folder)?;
-        }
+            (&portable_folder, &self.app_data_folder)
+        };
+        delete_web_view_files(source)?;
+        move_data(source, destination)?;
         Ok(())
     }
 }
@@ -136,6 +153,19 @@ fn local_app_data() -> io::Result<PathBuf> {
     }
 }
 
+/// The web view's own processes keep their files open for a moment after the app has exited, and the folder can't be moved
+/// away until they let go.
+fn delete_web_view_files(data_folder: &Path) -> io::Result<()> {
+    let folder = data_folder.join(WEB_VIEW_FOLDER_NAME);
+    let deadline = Instant::now() + PREVIOUS_COPY_TIMEOUT;
+    loop {
+        match delete_folder(&folder) {
+            Err(_) if Instant::now() < deadline => thread::sleep(Duration::from_millis(100)),
+            result => return result,
+        }
+    }
+}
+
 /// Whether the previous copy has exited within the timeout.
 fn wait_for_exit(process_id: u32) -> bool {
     let own_name = std::env::current_exe()
@@ -159,6 +189,9 @@ fn wait_for_exit(process_id: u32) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use std::fs::OpenOptions;
+    use std::os::windows::fs::OpenOptionsExt;
+
     use super::*;
 
     #[test]
@@ -178,6 +211,29 @@ mod tests {
         let mut process = Command::new("cmd").args(["/c", "exit"]).spawn().unwrap();
         process.wait().unwrap();
         assert!(wait_for_exit(process.id()));
+    }
+
+    #[test]
+    fn web_view_files_still_open_are_waited_for() {
+        let root = tempfile::tempdir().unwrap();
+        let web_view = root.path().join(WEB_VIEW_FOLDER_NAME);
+        fs::create_dir(&web_view).unwrap();
+        let file = OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .share_mode(0)
+            .open(web_view.join("lockfile"))
+            .unwrap();
+        let closing = thread::spawn(move || {
+            thread::sleep(Duration::from_millis(300));
+            drop(file);
+        });
+
+        delete_web_view_files(root.path()).unwrap();
+
+        closing.join().unwrap();
+        assert!(!web_view.exists());
+        delete_web_view_files(root.path()).unwrap();
     }
 
     #[test]

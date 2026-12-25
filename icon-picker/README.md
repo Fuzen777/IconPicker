@@ -1,14 +1,16 @@
-# Icon Picker in Rust, a Prototype
+# Icon Picker in Rust
 
-A trial of moving Icon Picker from WinUI to Rust and Tauri 2 (Koma `ICON-006`). It isn't the app people install: that one is in `../src`. The results are in the Koma task.
+The next version of Icon Picker, moving from WinUI to Rust and Tauri 2 (Koma `ICON-007`). It isn't the app people install yet: that one is in `../src`.
+
+Built so far: the window with its tabs, Home, Settings, and a plain list of a folder's icons that can set or remove the folder's own. Not built yet: Single and Batch as the current app has them, My Icons, Patched Apps, the libraries and the right-click entry.
 
 ## Layout
 
 | Folder | What it holds |
 | --- | --- |
-| `core` | Finding and ranking icons, SVGs, folder icons, shortcuts, exe icons, the clipboard and applying changes (elevated or not), without any UI. Written to be kept. |
+| `core` | Finding and ranking icons, SVGs, folder icons, shortcuts, exe icons, the clipboard, applying changes (elevated or not), settings and the data folder, without any UI. |
 | `core/tests` | The current app's tests, ported. They only change copies in temporary folders. |
-| `src-tauri` | The window and its commands. Its folder listing (`session.rs`) only fills the grid: the core's search isn't connected to the UI yet. |
+| `src-tauri` | The window, its commands, starting and restarting. Its folder listing (`session.rs`) only fills the grid: the core's search isn't connected to the UI yet. |
 | `src` | The UI. `src/bindings` is generated from the Rust types by `cargo test`. |
 | `comparison` | Draws, extracts, searches and keeps data with both apps' code, to compare them. |
 | `smoke` | Drives the real window. |
@@ -23,15 +25,21 @@ Run in this folder.
 | `npm run tauri dev` | Runs the app. |
 | `npm run tauri build` | Builds it into Cargo's `target\release`. |
 | `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test --workspace` | Check the Rust side. |
-| `npm run check` | Checks the UI's types and lint. |
+| `npm run check` | Checks the UI's types and lint, and runs its tests. |
 
 A `.cargo\config.toml` in the repository's root, ignored by git, can set `target-dir` to build elsewhere.
 
-## Real Window Test
+## Data Folder
+
+Every build keeps its settings in `%LocalAppData%\Icon Picker Development`, apart from the installed app's. Set `ICON_PICKER_APP_DATA` to a folder to use that one instead.
+
+## Real Window Tests
+
+`python smoke/shell.py <the built exe>` checks the settings and the window's place surviving a restart, a second launch with and without a folder, the themes, a narrow window, and moving the data next to the app and back. `--screenshots <folder>` also saves pictures of the pages.
 
 `python smoke/window.py <the built exe> <a folder with many icons>` opens the app and tries Ctrl+V of copied files, setting and removing a folder icon, a refused folder and scrolling. `--elevate` also runs the administrator retry, and `--drop` drags a file onto the window with the real mouse once the PC has been idle for 45 seconds. The drop itself hasn't run yet: the PC was in use each time.
 
-It needs Python with Playwright. Every folder it changes is a temporary one beside the exe.
+Both need Python with Playwright. They run a copy of the exe with its own data, in a temporary folder beside it, and every folder they change is in there. Close the app first: a copy already open would take their launches.
 
 ## Comparison With the Current App
 

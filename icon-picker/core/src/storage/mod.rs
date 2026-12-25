@@ -2,6 +2,7 @@
 //! the WinUI app's formats exactly, so either app can open the folder.
 
 mod built_icons;
+mod error_log;
 mod files;
 mod location;
 mod mover;
@@ -10,10 +11,11 @@ mod settings;
 mod timestamp;
 
 pub use built_icons::BuiltIconCache;
+pub use error_log::ErrorLog;
 pub(crate) use files::{file_time, new_id, read_json, read_json_list, write_json, write_replacing};
 pub use location::{DataLocation, DataMoveError};
 pub(crate) use mover::delete_folder;
-pub use mover::{ERROR_LOG_FILE_NAME, JOBS_FOLDER_NAME, move_data};
+pub use mover::{ERROR_LOG_FILE_NAME, JOBS_FOLDER_NAME, WEB_VIEW_FOLDER_NAME, move_data};
 pub use recent_icons::{RECENT_ICON_CAPACITY, RecentIcon, RecentIconStore};
 pub use settings::{AppSettings, AppTheme, SettingsStore, WindowPlacement};
 pub use timestamp::Timestamp;

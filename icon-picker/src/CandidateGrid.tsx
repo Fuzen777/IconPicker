@@ -40,8 +40,8 @@ export function CandidateGrid({ view, selected, onSelect }: CandidateGridProps) 
     <div
       ref={scroller}
       role="listbox"
-      aria-label={strings.candidates}
-      className="min-h-0 flex-1 overflow-y-auto"
+      aria-label={strings.folder.candidates}
+      className="h-full overflow-y-auto"
       onScroll={(event) => setFirstRow(Math.floor(event.currentTarget.scrollTop / TILE_HEIGHT))}
     >
       <div className="relative" style={{ height: rowCount * TILE_HEIGHT + 2 * PADDING }}>

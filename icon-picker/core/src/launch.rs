@@ -1,6 +1,6 @@
 //! What the app was started for, read from its command line.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use windows_sys::Win32::System::Environment::GetCommandLineW;
 
@@ -72,6 +72,16 @@ impl LaunchRequest {
         };
         request.unwrap_or(Self::Home)
     }
+}
+
+/// The folder a second launch asks the running copy to open, made absolute from the folder that launch was started in. Its
+/// arguments, the program first, were already split the standard way, which leaves `"D:\"` as `D:"`.
+pub fn folder_of_second_launch(arguments: &[String], started_in: &Path) -> Option<PathBuf> {
+    let argument = arguments.get(1)?.trim().trim_matches('"');
+    if argument.is_empty() || argument.starts_with("--") {
+        return None;
+    }
+    normalize_folder_path(&started_in.join(argument).to_string_lossy())
 }
 
 /// Makes a folder path absolute, or gives none when it isn't a usable path.
@@ -153,6 +163,23 @@ mod tests {
             let command_line = format!(r#""C:\Apps\IconPicker.exe" {argument}"#);
             assert_eq!(LaunchRequest::parse(&command_line), folder(r"D:\"));
         }
+    }
+
+    #[test]
+    fn second_launch_gives_its_folder() {
+        let folder_of = |argument: &str| {
+            let arguments = ["IconPicker.exe".to_owned(), argument.to_owned()];
+            folder_of_second_launch(&arguments, Path::new(r"D:\Games"))
+        };
+        assert_eq!(folder_of(r"C:\Some Game"), Some(r"C:\Some Game".into()));
+        assert_eq!(folder_of("Some Game"), Some(r"D:\Games\Some Game".into()));
+        assert_eq!(folder_of("."), Some(r"D:\Games".into()));
+        for drive in [r#"E:""#, "E:", r"E:\"] {
+            assert_eq!(folder_of(drive), Some(r"E:\".into()));
+        }
+        assert_eq!(folder_of(""), None);
+        assert_eq!(folder_of("--move-data"), None);
+        assert_eq!(folder_of_second_launch(&[], Path::new(r"D:\")), None);
     }
 
     #[test]

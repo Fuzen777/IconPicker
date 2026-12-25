@@ -27,7 +27,7 @@ title: AGENTS
 | `src/IconPicker.App`          | The WinUI 3 app (assembly `IconPicker.exe`), in `lib\` in a release                                                                      |
 | `src/IconPicker.Launcher`     | The `IconPicker.exe` at the top of a release, starting `lib\IconPicker.exe` (.NET Framework 4.8, built into Windows, so a few kilobytes) |
 | `tests/IconPicker.Core.Tests` | MSTest tests for the Core library                                                                                                        |
-| `icon-picker`                 | A prototype of the app in Rust and Tauri (Koma ICON-006), on its own: see its `README.md`                                                |
+| `icon-picker`                 | The app's next version in Rust and Tauri (Koma ICON-007), being built: see its `README.md`                                                |
 | `Scripts`                     | Build, check, run and install scripts                                                                                                    |
 
 
@@ -71,6 +71,16 @@ title: AGENTS
 - Exe icon patching lives in `Core\Patching`: `ExeIconResources` rewrites only the first icon group (the one Explorer shows) through `BeginUpdateResource`/`UpdateResource`, giving the new images numbers no other icon uses so a restore can give the originals back their own; `ExeIconPatcher` works on a copy beside the exe (`.iconpicker.tmp`, signature cut off first by `PeLayout`, since a changed file's signature is broken anyway) and swaps it in with `File.Replace`. It refuses exes with data after their sections (`PeLayout.HasAppendedData`): `EndUpdateResource` drops it, which breaks single-file .NET apps and games packed into their exe. `PatchedAppStore` keeps `Patched apps\patched.json` and a folder per exe; an exe counts as changed by an update when its size or last write time differs from right after the patch. The elevated helper takes one operation per run with `--patch-elevated <job>`.
 - Win32 interop goes through CsWin32, with a `NativeMethods.txt` per project.
 - Trimming is off.
+
+### Rust Version
+
+- **Its data is its own.** Until it replaces the WinUI app, every build keeps its data in `%LocalAppData%\Icon Picker Development` (`APP_DATA_FOLDER_NAME` in `core/src/storage/location.rs`), never in `Icon Picker`, which holds the released app's. The packaging task switches the name. The `ICON_PICKER_APP_DATA` environment variable names another folder: tests and trials set it, so they never touch the data of whoever runs them. A `Data` folder next to the exe wins over both, as it does in the WinUI app.
+- The web view's own files go in the data folder's `WebView`. They are never moved: the restart that moves the data deletes them first, waiting for the previous window's web view to let go of them.
+- `src-tauri/src/lib.rs` starts in this order: an elevated copy does its one job and exits; the restart that moves data moves it; the single-instance plugin hands a second launch over; then the window is made, hidden, and the page shows it once drawn (`show_window`, or after 4 seconds if the page never does).
+- A second launch leaves its folder in `RequestedFolder` and emits `folder-requested`. The page takes it with `take_requested_folder`, once at start and at each event, so a folder asked for while the page loads isn't lost.
+- `src/api.ts` is the only UI file that calls Tauri, and `src/strings.ts` holds every UI text. The one text outside it is `failure.rs`'s, for when the app can't start.
+- Dialogs go through `useDialogs` in `App.tsx`, one at a time. While one is open, the rest of the window is `inert`, except the window buttons.
+- A page or setting that isn't built says so in plain words instead of showing a control that does nothing.
 
 <!-- koma:start -->
 ## Issue Tracking (Koma)

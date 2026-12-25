@@ -1,0 +1,88 @@
+"""Starts copies of the built app for the smoke tests, each with its own data folder, and drives their window."""
+
+import shutil
+import subprocess
+import tempfile
+import time
+import urllib.request
+from pathlib import Path
+
+from playwright.sync_api import Page, Playwright
+
+PORT = 9377
+
+
+def powershell(command: str) -> str:
+    arguments = ["powershell", "-NoProfile", "-Command", command]
+    return subprocess.run(arguments, check=True, timeout=30, capture_output=True, text=True).stdout.strip()
+
+
+class App:
+    """A copy of the app in a folder of its own, so its processes and its portable data are told apart from any other."""
+
+    def __init__(self, program: Path) -> None:
+        self.work = Path(tempfile.mkdtemp(prefix="smoke-", dir=program.parent))
+        self.program = self.work / "App" / program.name
+        self.program.parent.mkdir()
+        shutil.copy(program, self.program)
+        self.data = self.work / "AppData"
+
+    def start(self, argument: str = "", debugged: bool = True) -> None:
+        """Started by Windows rather than from here: a terminal inside a packaged app hides what it writes to AppData from
+        the elevated copy, which runs outside the package."""
+        command_file = self.work / "start.cmd"
+        debugging = f"@set WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port={PORT}\n" if debugged else ""
+        command_file.write_text(f'{debugging}@set ICON_PICKER_APP_DATA={self.data}\n@"{self.program}" {argument}\n')
+        powershell(
+            "$startup = New-CimInstance -ClassName Win32_ProcessStartup -ClientOnly -Property @{ShowWindow=[uint16]0}; "
+            "Invoke-CimMethod Win32_Process Create -Arguments "
+            f"@{{CommandLine='cmd /c \"{command_file}\"'; ProcessStartupInformation=$startup}} | Out-Null"
+        )
+
+    def process_ids(self) -> list[int]:
+        query = f"Get-CimInstance Win32_Process -Filter \"Name='{self.program.name}'\" | ? ExecutablePath -eq '{self.program}' | % ProcessId"
+        return [int(line) for line in powershell(query).splitlines()]
+
+    def wait_for_exit(self) -> None:
+        wait_until(lambda: not self.process_ids(), "the app to exit")
+
+    def connect(self, playwright: Playwright) -> Page:
+        def is_listening() -> bool:
+            try:
+                return b'"type": "page"' in urllib.request.urlopen(f"http://127.0.0.1:{PORT}/json", timeout=2).read()
+            except OSError:
+                return False
+
+        wait_until(is_listening, "the window")
+        browser = playwright.chromium.connect_over_cdp(f"http://127.0.0.1:{PORT}")
+        page = browser.contexts[0].pages[0]
+        page.set_default_timeout(10_000)
+        page.wait_for_selector("nav")
+        return page
+
+    def stop(self) -> None:
+        for process_id in self.process_ids():
+            subprocess.run(["taskkill", "/F", "/T", "/PID", str(process_id)], capture_output=True, check=False)
+
+    def clean_up(self) -> None:
+        self.stop()
+        # The web view's processes let go of their files a moment after they end.
+        for _ in range(10):
+            time.sleep(0.5)
+            shutil.rmtree(self.work, ignore_errors=True)
+            if not self.work.exists():
+                break
+
+
+def wait_until(is_done, what: str, seconds: float = 20) -> None:
+    deadline = time.monotonic() + seconds
+    while not is_done():
+        if time.monotonic() > deadline:
+            raise TimeoutError(f"waited too long for {what}")
+        time.sleep(0.2)
+
+
+def invoke(page: Page, command: str, **arguments):
+    return page.evaluate(
+        "([command, arguments]) => window.__TAURI_INTERNALS__.invoke(command, arguments)", [command, arguments]
+    )

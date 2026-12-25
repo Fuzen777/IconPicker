@@ -1,0 +1,209 @@
+"""Drives the real window's shell: every setting surviving a restart, its place on the screen, a second launch, the themes, a
+narrow window, and the data moving next to the app and back.
+
+    python smoke/shell.py <the built .exe> [--screenshots <folder>]
+
+Takes about a minute, in a data folder of its own. The window opens several times; the mouse and the clipboard are left alone.
+Explorer isn't restarted, only the question asked before it is checked.
+"""
+
+import ctypes
+import json
+import sys
+import threading
+from ctypes import wintypes
+from pathlib import Path
+
+from playwright.sync_api import Page, sync_playwright
+
+from app import App, invoke, wait_until
+
+TIME_LIMIT = 150
+TITLE = "Icon Picker (Development)"
+MINIMIZE, NO_ACTIVATE = 6, 0x14
+user32 = ctypes.WinDLL("user32")
+user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))
+user32.FindWindowW.restype = wintypes.HWND
+user32.SetWindowPos.argtypes = [wintypes.HWND, wintypes.HWND, *[ctypes.c_int] * 4, wintypes.UINT]
+user32.GetWindowRect.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.RECT)]
+user32.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
+user32.IsIconic.argtypes = user32.IsZoomed.argtypes = user32.IsWindowVisible.argtypes = [wintypes.HWND]
+
+
+def window() -> int:
+    wait_until(lambda: user32.IsWindowVisible(user32.FindWindowW(None, TITLE)), "the window to show")
+    return user32.FindWindowW(None, TITLE)
+
+
+def place() -> tuple[int, int, int, int]:
+    rect = wintypes.RECT()
+    user32.GetWindowRect(window(), ctypes.byref(rect))
+    return rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top
+
+
+def move_window(x: int, y: int, width: int, height: int) -> None:
+    user32.SetWindowPos(window(), None, x, y, width, height, NO_ACTIVATE)
+
+
+def settings(folder: Path) -> dict:
+    return json.loads((folder / "settings.json").read_text("utf-8-sig"))
+
+
+def close(app: App, page: Page) -> None:
+    page.click("[aria-label=Close]", no_wait_after=True)
+    app.wait_for_exit()
+
+
+def background(page: Page) -> str:
+    return page.evaluate("getComputedStyle(document.body).backgroundColor")
+
+
+def drag(page: Page, event: str, paths: list[Path]) -> None:
+    """What Tauri tells the page about a drag, without the mouse."""
+    payload = {"paths": [str(path) for path in paths], "position": {"x": 300, "y": 300}}
+    invoke(page, "plugin:event|emit_to", target={"kind": "Webview", "label": "main"}, event=event, payload=payload)
+
+
+def main() -> None:
+    program = Path(sys.argv[1]).resolve()
+    screenshots = Path(sys.argv[sys.argv.index("--screenshots") + 1]) if "--screenshots" in sys.argv else None
+    app = App(program)
+    game, other = app.work / "Some Game", app.work / "Other Game with a Rather Long Name to Cut Short"
+    picture = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><circle cx="5" cy="5" r="5" fill="#1e90ff"/></svg>'
+    for folder in (game, other):
+        folder.mkdir()
+        (folder / "logo.svg").write_text(picture)
+    app.data.mkdir()
+    libraries = ["C:\\Somewhere"]
+    (app.data / "settings.json").write_text(json.dumps({"Theme": "Dark", "Libraries": libraries}))
+
+    def shoot(page: Page, name: str) -> None:
+        if screenshots:
+            screenshots.mkdir(parents=True, exist_ok=True)
+            page.mouse.move(0, 400)
+            page.screenshot(path=screenshots / f"{name}.png")
+
+    limit = threading.Timer(TIME_LIMIT, app.stop)
+    limit.start()
+    try:
+        with sync_playwright() as playwright:
+            app.start()
+            page = app.connect(playwright)
+            page.wait_for_selector("text=Pick Folder Icons")
+            assert background(page) == "rgb(32, 32, 32)"
+            shoot(page, "home-dark")
+            page.click("[aria-label=Settings]")
+            shoot(page, "settings-dark")
+            page.select_option("select >> nth=0", "Light")
+            page.select_option("select >> nth=1", "link")
+            assert background(page) == "rgb(243, 243, 243)"
+            wait_until(lambda: settings(app.data)["IconTarget"] == "Link", "the settings to be saved")
+            shoot(page, "settings-light")
+            page.click("text=Home")
+            shoot(page, "home-light")
+            move_window(140, 120, 1500, 1000)
+            before = place()
+            close(app, page)
+            saved = settings(app.data)
+            assert (saved["Theme"], saved["Libraries"]) == ("Light", libraries), saved
+            print("settings: saved, with what the window doesn't show yet left as it was")
+
+            app.start(f'"{game}"')
+            page = app.connect(playwright)
+            page.wait_for_selector("[role=option]")
+            assert page.inner_text("nav [aria-current]") == "Some Game"
+            assert background(page) == "rgb(243, 243, 243)" and place() == before, (place(), before)
+            page.click("[aria-label=Settings]")
+            assert page.input_value("select >> nth=1") == "link"
+            print("restart: theme, icon target and the window's place are back; a folder on the command line opens")
+
+            app.start(f'"{other}"', debugged=False)
+            page.wait_for_selector("nav [aria-current] >> text=Other Game")
+            assert len(app.process_ids()) == 1
+            page.click("[aria-label=Back]")
+            page.wait_for_selector("h1 >> text=Settings")
+            page.click("[aria-label=Back]")
+            page.wait_for_selector("text=Pick Folder Icons")
+            assert page.is_disabled("[aria-label=Back]")
+            page.click("[aria-label=Settings]")
+            user32.ShowWindow(window(), MINIMIZE)
+            app.start(debugged=False)
+            wait_until(lambda: not user32.IsIconic(window()), "the window to come back")
+            wait_until(lambda: len(app.process_ids()) == 1, "the second copy to exit")
+            assert page.is_visible("h1 >> text=Settings")
+            app.start('"C:\\No Such Folder"', debugged=False)
+            page.wait_for_selector("[role=alertdialog] >> text=Folder Not Found")
+            shoot(page, "dialog-light")
+            page.keyboard.press("Escape")
+            page.wait_for_selector("[role=alertdialog]", state="detached")
+            print("second launch: opens its folder here, brings the window back without one, and says when it's missing")
+
+            page.select_option("select >> nth=0", "System")
+            for scheme, color in (("dark", "rgb(32, 32, 32)"), ("light", "rgb(243, 243, 243)"), ("dark", "rgb(32, 32, 32)")):
+                page.emulate_media(color_scheme=scheme)
+                assert background(page) == color
+            print("theme: follows the web view's mode while the setting is Windows'")
+
+            drag(page, "tauri://drag-enter", [other / "logo.svg"])
+            page.wait_for_selector("text=Open a folder to use this file as an icon")
+            drag(page, "tauri://drag-leave", [])
+            page.wait_for_selector("text=Open a folder to use this file as an icon", state="detached")
+            drag(page, "tauri://drag-enter", [game])
+            page.wait_for_selector("text=Open in Icon Picker")
+            shoot(page, "drag-folder-dark")
+            drag(page, "tauri://drag-drop", [game])
+            page.wait_for_selector("nav [aria-current] >> text=Some Game")
+            drag(page, "tauri://drag-enter", [other / "logo.svg"])
+            page.wait_for_selector("text=Use as Icon")
+            shoot(page, "drag-file-dark")
+            drag(page, "tauri://drag-drop", [other / "logo.svg"])
+            page.wait_for_selector("[role=option] >> nth=1")
+            print("drag: a folder opens anywhere, a file goes to the open folder, and elsewhere a line says what to do")
+
+            # The least size the window lets itself be dragged to.
+            scale = page.evaluate("devicePixelRatio")
+            move_window(140, 120, round(760 * scale), round(540 * scale))
+            page.wait_for_function("innerWidth < 920")
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            shoot(page, "folder-narrow-dark")
+            page.click("[aria-label=Settings]")
+            shoot(page, "settings-narrow-dark")
+            print("narrow window:", page.evaluate("[innerWidth, innerHeight]"))
+
+            page.click("text=Keep Data with the App")
+            page.wait_for_selector("text=Move the Data and Restart?")
+            shoot(page, "move-dialog-dark")
+            page.keyboard.press("Escape")
+            assert not page.is_checked("[type=checkbox]")
+            portable = app.program.parent / "Data"
+            for destination, source in ((portable, app.data), (app.data, portable)):
+                page.click("text=Keep Data with the App")
+                first = app.process_ids()
+                page.click("text=Move and Restart", no_wait_after=True)
+                wait_until(lambda: app.process_ids() not in ([], first) and len(app.process_ids()) == 1, "the restart")
+                page = app.connect(playwright)
+                page.wait_for_selector("h1 >> text=Settings")
+                assert page.is_checked("[type=checkbox]") == (destination == portable)
+                assert settings(destination)["Libraries"] == libraries and not source.exists()
+                assert not page.is_visible("[role=alertdialog]")
+                print("data:", "moved next to the app" if destination == portable else "moved back")
+
+            page.click("button >> text=Restart")
+            page.wait_for_selector("text=Restart Explorer?")
+            page.click("text=Cancel")
+            page.click("[aria-label=Maximize]")
+            wait_until(lambda: user32.IsZoomed(window()), "the window to maximize")
+            close(app, page)
+            assert settings(app.data)["WindowPlacement"]["IsMaximized"] is True
+            app.start()
+            page = app.connect(playwright)
+            wait_until(lambda: user32.IsZoomed(window()), "the window to open maximized")
+            close(app, page)
+            print("window: opens maximized again")
+            assert not (app.data / "error.log").exists(), (app.data / "error.log").read_text()
+    finally:
+        limit.cancel()
+        app.clean_up()
+
+
+main()

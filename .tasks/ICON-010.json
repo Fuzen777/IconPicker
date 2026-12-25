@@ -5,7 +5,7 @@
   "title": "Build the App Shell, Home and Settings",
   "description": "## Goal\n\nTurn the prototype's window into the real app's frame, with the look settled in `DESIGN.md`, so the pages can be built inside it.\n\n## Covers in FEATURES.md\n\n- Opening a Folder: Home, Command Line, One Window.\n- Settings: Theme, Icon Target, Keep Data with the App, Restart Explorer, About and Window.\n- Libraries belong to @ICON-007's Batch task and the Right-Click Entry to its packaging task: leave room for both.\n\n## To Port\n\n- `src/IconPicker.App`: `Program.cs`, `App.xaml.cs`, `MainWindow.*`, `Views/HomePage.*`, `Views/SettingsPage.*`, `ViewModels/SettingsViewModel.cs`, `Controls/StatusBar.*`.\n- `src/IconPicker.App/Services`: `Navigator.cs`, `SingleInstance.cs`, `ElevatedRetry.cs`, `DialogService.cs`, `ErrorLog.cs`, `PickerService.cs`, `Strings.cs`, and the restart in `DataLocation.cs`.\n- `src/IconPicker.Core/Shell`: `ExplorerRestarter.cs`, and what `core/src/shell/notify.rs` lacks from `ShellNotifier.cs`.\n- `Strings/en-US/Resources.resw` for these pages.\n\n## Tests to Port\n\nNone exist for this part. Add tests for whatever logic lands in the core.\n\n## Already in the Prototype\n\nA window with the shared title bar, a button component, color tokens, `strings.ts`, generated TypeScript types, Ctrl+V by key code, the elevated copy that runs one job without a window, and `smoke/window.py`, which drives the real window. No navigation, settings, theme choice or single instance.\n\n## Notes From the Code\n\n- An elevated copy must do its job before the single-instance check and before any window or web view starts.\n- A second launch hands over its raw command line and brings the window to the front. If picks would be lost, the running window asks first.\n- Moving the data restarts the app: the new copy waits for the old one to exit, moves the data, then reads it. The web view keeps files of its own, so decide where they go for a portable copy (Tsundoku puts them in its data folder).\n- Tauri's file drop turns off HTML5 drag and drop in the page: dividers and drags inside the app need pointer events.\n\n## Look\n\nSettled in this app's `DESIGN.md`: signature color, density, icon set, navigation, both themes, page layouts and drag feedback. What Fuzen picked and what was only shown is in the comment of 2026-12-25.\n\n## Done When\n\n- The window follows `DESIGN.md`, which already covers the pages @ICON-007's later tasks build.\n- Every setting listed above works and survives a restart, on a copy of a data folder.\n- A second launch reaches the running window, with and without a folder.\n- Every page follows the theme, and changing Windows' own mode is followed live.\n- Moving to portable and back works in a built copy.\n\n**Effort (`l`)**: several system integrations and the design for the whole app, but few pages.\n",
   "type": "feature",
-  "status": "pending",
+  "status": "review",
   "priority": 5,
   "labels": [
     "agent-ready"
@@ -23,11 +23,28 @@
       "body": "**The look is settled and written into `DESIGN.md`** (2026-12-25), so this task is agent-ready. It still waits for ICON-009.\n\n**Picked by Fuzen**, on the clickable preview (private to Fuzen): https://claude.ai/artifact/QK4d9Kyvs39wSLrQ7PQXiD\n\n1. Signature color: Folder Amber.\n2. Density: Comfortable.\n3. Icon set: Lucide.\n4. Navigation: tabs in the title bar, each with its icon and label.\n\n**Shown in the preview, not commented on.** They stand unless Fuzen says otherwise:\n\n1. The light theme's grays, the same as Tsundoku's and Terminal Control Center's, and a neutral gray for selections.\n2. Every page keeps its current arrangement of parts.\n3. On/off switches become checkboxes.\n4. During a file drag, the target under the pointer gets a neutral ring and \"Use as Icon\" (\"Start a New Icon\" on My Icons' list). A folder drag covers the window with \"Open in Icon Picker\". Pages that can't take a file say so.\n5. A solid window. The current app has Mica.\n\n**Added while writing it, not in the preview:** in a window too narrow for every label, the first three tabs keep only their icon.\n\nThe description's list of open points was replaced by a pointer to `DESIGN.md`. The prototype's stand-in blue is now the amber, in its dark shades only: the tokens for both themes are still to do here.",
       "created_at": "2026-12-25T03:26:34Z",
       "updated_at": "2026-12-25T03:26:34Z"
+    },
+    {
+      "id": "7fbf95e7-d5a0-4a62-8765-cf53d38b02ec",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "Fuzen confirmed on 2026-12-25 to start this task with a **solid window**: a plain gray background, as in the preview, without Mica.",
+      "created_at": "2026-12-25T06:06:03Z",
+      "updated_at": "2026-12-25T06:06:03Z"
+    },
+    {
+      "id": "a965f776-3e85-48a8-805c-054b493d8f1f",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "**Done**\n\n- Title bar with icon tabs, Back, Settings and the theme button; Home; Settings (Theme, Icon Target, Keep Data with the App, Restart Explorer, About).\n- Theme following Windows, window placement, a second launch handing its folder over, the elevated helper, the error log, the restart that moves the data.\n- The folder page is still the prototype's list, with the saved Icon Target now used.\n- Builds of this version keep their data in `%LocalAppData%\\Icon Picker Development`, or in the folder `ICON_PICKER_APP_DATA` names. The packaging task has to switch the name to `Icon Picker`.\n\n**Plain placeholders:** My Icons, Patched Apps, Home's libraries, and the Libraries and Right-Click Entry settings.\n\n**Tested**\n\n- Rust formatting, lint and tests; the UI's types, lint and tests.\n- On the release exe, `smoke/shell.py`: settings and placement surviving a restart, a second launch with, without and with a missing folder, both themes, the smallest window, moving to portable and back. The drag events were simulated.\n- On the release exe, `smoke/window.py --elevate`: paste, setting and removing an icon, a refused folder and the administrator retry.\n- On a debug build: a data move whose previous window never closes leaves the data in place and says so.\n\n**Not covered:** Windows' own light and dark switch (only the web view's mode was switched), a real mouse drag, really restarting Explorer, the Choose Folder window. `refresh_exe_icon` is ported but nothing uses it until exe icons are built.",
+      "created_at": "2026-12-25T06:32:24Z",
+      "updated_at": "2026-12-25T06:32:24Z"
     }
   ],
   "effort": "l",
   "template": "feature",
+  "review_since": "2026-12-25T06:32:24Z",
   "created_at": "2026-12-25T03:00:59Z",
-  "updated_at": "2026-12-25T03:26:34Z",
+  "updated_at": "2026-12-25T06:32:24Z",
   "closed_at": null
 }

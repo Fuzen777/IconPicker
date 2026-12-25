@@ -1,17 +1,18 @@
 {
   "name": "icon-picker",
   "private": true,
-  "version": "0.0.1",
+  "version": "0.0.2",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "check": "tsc -b && eslint . --max-warnings 0",
+    "check": "tsc -b && eslint . --max-warnings 0 && vitest run",
     "tauri": "tauri"
   },
   "dependencies": {
     "@fuzen/ui": "https://github.com/Fuzen777/Fuzen-UI/releases/download/v0.4.0/fuzen-ui-0.4.0.tgz",
     "@tauri-apps/api": "^2.13.0",
+    "lucide-react": "^1.96.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0"
   },
@@ -30,6 +31,7 @@
     "tailwindcss": "^4.3.4",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.72.1",
-    "vite": "^8.0.16"
+    "vite": "^8.0.16",
+    "vitest": "^5.1.2"
   }
 }

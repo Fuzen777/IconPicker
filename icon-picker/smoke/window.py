@@ -3,7 +3,7 @@
     python smoke/window.py <the built .exe> <a folder with many icons> [--elevate] [--drop]
 
 The window opens for about half a minute, and the clipboard is used for a moment: text on it is put back, and with
-anything else there the paste isn't tried. `--elevate` also presses Retry as Administrator, which shows Windows' prompt
+anything else there the paste isn't tried. `--elevate` also presses Retry as Admin, which shows Windows' prompt
 unless this PC lets administrators through without one. `--drop` drags a file
 onto the window with the real mouse, once nobody has used the PC for 45 seconds (drop.ps1).
 """
@@ -14,7 +14,6 @@ import shutil
 import struct
 import subprocess
 import sys
-import tempfile
 import threading
 import time
 from ctypes import wintypes
@@ -22,7 +21,8 @@ from pathlib import Path
 
 from playwright.sync_api import Page, sync_playwright
 
-PORT = 9377
+from app import App, invoke
+
 TIME_LIMIT = 150
 DROP_TIME_LIMIT = 480
 
@@ -79,8 +79,14 @@ def paste_files(page: Page, paths: list[Path], previous_text: str) -> None:
         write_clipboard(CF_UNICODETEXT, f"{previous_text}\0".encode("utf-16-le") if previous_text else b"")
 
 
+def show_folder(page: Page, folder: Path) -> None:
+    invoke(page, "open_folder", path=str(folder))
+    page.reload()
+    page.click(f'nav >> text="{folder.name}"')
+
+
 def candidate_count(page: Page) -> int:
-    return page.evaluate("window.__TAURI_INTERNALS__.invoke('current_view').then((view) => view.candidates.length)")
+    return len(invoke(page, "current_view")["candidates"])
 
 
 SCROLL = """async (pixelsPerSecond) => {
@@ -119,18 +125,17 @@ SCROLL = """async (pixelsPerSecond) => {
 
 
 def run_checks(page: Page, many_icons: Path, folder: Path, elevate: bool) -> None:
-    page.wait_for_selector("text=No Folder Open", timeout=15_000)
-    assert page.evaluate("window.__TAURI_INTERNALS__.invoke('is_window_elevated')") is False
+    page.wait_for_selector("text=Drop a Folder Here", timeout=15_000)
+    assert invoke(page, "is_window_elevated") is False
     print("window: not elevated")
 
     previous_text = read_clipboard_text()
     if previous_text is None:
         print("paste: NOT TESTED, the clipboard holds something that can't be put back")
-        page.evaluate("path => window.__TAURI_INTERNALS__.invoke('open_paths', { paths: [path] })", str(folder))
-        page.reload()
+        show_folder(page, folder)
     else:
         paste_files(page, [folder], previous_text)
-    page.wait_for_selector(f"text={folder}")
+    page.wait_for_selector(f"h1 >> text={folder}")
     before = candidate_count(page)
     if previous_text is not None:
         paste_files(page, [folder / "extra" / "added.svg", folder / "notes.txt"], previous_text)
@@ -156,13 +161,13 @@ def run_checks(page: Page, many_icons: Path, folder: Path, elevate: bool) -> Non
         assert not (folder / "folder-icon.ico").exists()
         print("protected folder: refused, and the retry is offered")
         if elevate:
-            page.click("text=Retry as Administrator")
+            page.click("text=Retry as Admin")
             page.wait_for_selector("text=Copied Icon", timeout=60_000)
             assert (folder / "folder-icon.ico").is_file()
-            assert page.evaluate("window.__TAURI_INTERNALS__.invoke('is_window_elevated')") is False
+            assert invoke(page, "is_window_elevated") is False
             print("protected folder: icon set through the elevated copy, the window still not elevated")
             page.click("text=Remove Icon")
-            page.click("text=Retry as Administrator")
+            page.click("text=Retry as Admin")
             page.wait_for_selector("text=No Icon", timeout=60_000)
             assert not (folder / "folder-icon.ico").exists()
             print("protected folder: icon removed through the elevated copy")
@@ -170,9 +175,9 @@ def run_checks(page: Page, many_icons: Path, folder: Path, elevate: bool) -> Non
         subprocess.run(["icacls", str(folder), "/reset", "/T"], check=True, capture_output=True)
 
     start = time.monotonic()
-    page.evaluate("path => window.__TAURI_INTERNALS__.invoke('open_paths', { paths: [path] })", str(many_icons))
+    invoke(page, "open_folder", path=str(many_icons))
     print(f"grid: {candidate_count(page)} icons listed in {time.monotonic() - start:.1f} s")
-    page.reload()
+    show_folder(page, many_icons)
     page.wait_for_selector("[role=option] img")
     for speed in (1500, 6000):
         print(f"grid at {speed} px/s:", json.dumps(page.evaluate(SCROLL, speed)))
@@ -182,15 +187,14 @@ def check_drop(page: Page, folder: Path) -> None:
     script = Path(__file__).with_name("drop.ps1")
     added = folder.parent / "dropped.svg"
     shutil.copy(folder / "logo.svg", added)
-    page.evaluate("path => window.__TAURI_INTERNALS__.invoke('open_paths', { paths: [path] })", str(folder))
-    page.reload()
+    show_folder(page, folder)
     page.wait_for_selector("text=logo.svg")
     page.evaluate("""() => {
       window.sawOverlay = false;
-      new MutationObserver(() => { window.sawOverlay ||= document.body.innerText.includes('Drop to Open') })
+      new MutationObserver(() => { window.sawOverlay ||= document.body.innerText.includes('Use as Icon') })
         .observe(document.body, { childList: true, subtree: true });
     }""")
-    command = ["powershell", "-NoProfile", "-STA", "-ExecutionPolicy", "Bypass", "-File", str(script), "Icon Picker Prototype", str(added)]
+    command = ["powershell", "-NoProfile", "-STA", "-ExecutionPolicy", "Bypass", "-File", str(script), "Icon Picker (Development)", str(added)]
     result = subprocess.run(command, capture_output=True, text=True, timeout=DROP_TIME_LIMIT)
     print("drop:", result.stdout.strip() or result.stderr.strip())
     if result.stdout.startswith("dropped"):
@@ -202,55 +206,26 @@ def check_drop(page: Page, folder: Path) -> None:
 def main() -> None:
     drop = "--drop" in sys.argv
     program, many_icons, elevate = Path(sys.argv[1]).resolve(), Path(sys.argv[2]), "--elevate" in sys.argv
-    work = Path(tempfile.mkdtemp(prefix="smoke-", dir=program.parent))
-    folder = work / "Game"
+    app = App(program)
+    folder = app.work / "Game"
     (folder / "extra").mkdir(parents=True)
     picture = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><circle cx="5" cy="5" r="5" fill="#1e90ff"/></svg>'
     (folder / "logo.svg").write_text(picture)
     (folder / "extra" / "added.svg").write_text(picture)
     (folder / "notes.txt").write_text("not an icon")
 
-    # Started by Windows rather than from here: a terminal inside a packaged app hides what it writes to AppData from the
-    # elevated copy, which runs outside the package.
-    command_file = work / "start.cmd"
-    command_file.write_text(
-        f"@set WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port={PORT}\n"
-        f"@set WEBVIEW2_USER_DATA_FOLDER={work / 'WebView2'}\n"
-        f'@"{program}"\n'
-    )
-    create = f"Invoke-CimMethod Win32_Process Create -Arguments @{{CommandLine='cmd /c \"{command_file}\"'}} | % ProcessId"
-    started = subprocess.run(["powershell", "-NoProfile", "-Command", create], check=True, timeout=30, capture_output=True)
-    process_id = str(int(started.stdout))
-
-    def stop() -> None:
-        subprocess.run(["taskkill", "/F", "/T", "/PID", process_id], capture_output=True, check=False)
-
-    limit = threading.Timer(TIME_LIMIT + (DROP_TIME_LIMIT if drop else 0), stop)
+    limit = threading.Timer(TIME_LIMIT + (DROP_TIME_LIMIT if drop else 0), app.stop)
     limit.start()
     try:
         with sync_playwright() as playwright:
-            for attempt in range(40):
-                try:
-                    browser = playwright.chromium.connect_over_cdp(f"http://127.0.0.1:{PORT}")
-                    break
-                except Exception:
-                    if attempt == 39:
-                        raise
-                    time.sleep(0.5)
-            page = browser.contexts[0].pages[0]
-            page.set_default_timeout(10_000)
+            app.start()
+            page = app.connect(playwright)
             run_checks(page, many_icons, folder, elevate)
             if drop:
                 check_drop(page, folder)
     finally:
         limit.cancel()
-        stop()
-        # The web view's processes let go of their files a moment after they end.
-        for _ in range(10):
-            time.sleep(0.5)
-            shutil.rmtree(work, ignore_errors=True)
-            if not work.exists():
-                break
+        app.clean_up()
 
 
 main()

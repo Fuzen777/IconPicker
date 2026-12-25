@@ -243,7 +243,7 @@ fn create_icon_folder(folder: &Path, relative_path: &str) -> PathBuf {
 }
 
 #[test]
-fn everything_but_the_jobs_moves_into_a_missing_folder() {
+fn everything_but_the_jobs_and_web_view_moves_into_a_missing_folder() {
     let root = tempfile::tempdir().unwrap();
     let app_data = create_folder(root.path(), "AppData");
     let app = create_folder(root.path(), "App");
@@ -252,6 +252,7 @@ fn everything_but_the_jobs_moves_into_a_missing_folder() {
     write_file(&source, "settings.json.tmp", "half");
     write_file(&source, r"My icons\abc\recipe.json", "recipe");
     write_file(&source, r"jobs\job.json", "job");
+    write_file(&source, r"WebView\EBWebView\Local State", "cache");
     let read_only_icon = write_file(&source, r"My icons\abc\icon.ico", "icon");
     attrib(&["+R"], &read_only_icon);
 
@@ -261,6 +262,7 @@ fn everything_but_the_jobs_moves_into_a_missing_folder() {
     assert_eq!(read(&destination, r"My icons\abc\recipe.json"), "recipe");
     assert_eq!(read(&destination, r"My icons\abc\icon.ico"), "icon");
     assert!(!destination.join("jobs").exists());
+    assert!(!destination.join("WebView").exists());
     assert!(!destination.join("settings.json.tmp").exists());
     // No leftovers under other names next to either folder.
     assert_eq!(folder_names(&app), ["Data"]);
@@ -387,12 +389,14 @@ fn data_goes_portable_and_back_through_a_restart() {
     let location = locate();
     assert!(!location.is_portable() && location.can_be_portable());
     assert_eq!(location.folder(), app_data);
+    assert_eq!(location.other_folder(), app.join("Data"));
     // Trying it out leaves nothing behind.
     assert!(folder_names(&app).is_empty());
 
     location.move_for_restart(request(true)).unwrap();
     let location = locate();
     assert!(location.is_portable());
+    assert_eq!(location.other_folder(), app_data);
     assert_eq!(read(&location.folder(), "settings.json"), "{}");
     assert!(!app_data.exists());
 

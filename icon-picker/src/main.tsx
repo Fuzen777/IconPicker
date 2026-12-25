@@ -1,14 +1,40 @@
 import { StrictMode } from "react"
 import { createRoot } from "react-dom/client"
 import { attachTooltipHost } from "@fuzen/ui/core"
+import { currentView, loadDataMoveReport, loadSettings, showWindow } from "./api"
 import { App } from "./App"
+import { ErrorBoundary, Failure } from "./ErrorBoundary"
+import { noteError } from "./errors"
 import "./index.css"
 
-// For the shared title bar's buttons, which carry their tooltip in `data-tooltip`.
+/** Windows' key codes, the same wherever the layout puts the letter. */
+const F5_KEY = 116
+const R_KEY = 82
+
+// An app, not a web page: no browser menu, and no reloading once it is built.
+document.addEventListener("contextmenu", (event) => event.preventDefault())
+if (import.meta.env.PROD) {
+  document.addEventListener("keydown", (event) => {
+    if (event.keyCode === F5_KEY || (event.ctrlKey && event.keyCode === R_KEY)) event.preventDefault()
+  })
+}
+
+// Every `data-tooltip` shows as the app's own tooltip.
 attachTooltipHost()
 
-createRoot(document.getElementById("root")!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-)
+const root = createRoot(document.getElementById("root")!)
+try {
+  const [settings, view, dataMove] = await Promise.all([loadSettings(), currentView(), loadDataMoveReport()])
+  // Before the first drawing, so it never shows in the other theme.
+  document.documentElement.dataset.theme = settings.theme
+  root.render(
+    <StrictMode>
+      <ErrorBoundary>
+        <App start={{ settings, view, dataMove }} />
+      </ErrorBoundary>
+    </StrictMode>,
+  )
+} catch (error) {
+  root.render(<Failure message={await noteError(error)} />)
+  void showWindow()
+}

@@ -62,7 +62,7 @@ The signature is close to the amber of warnings. A warning therefore always carr
 
 All of them are the values Tsundoku and Terminal Control Center use, except Active Fill and Accent: those apps mark a selection with their signature, where this one stays neutral as the shared file asks. Their light values are *as previewed*.
 
-The window is solid, without Mica (*as previewed*; the WinUI app has Mica).
+The window is solid, without Mica: confirmed by Fuzen on 2026-12-25. The WinUI app has Mica.
 
 ### Status
 
@@ -92,7 +92,7 @@ The window is solid, without Mica (*as previewed*; the WinUI app has Mica).
 | Settings | `Settings` |
 | Theme | `Sun`, `Moon`, or `SunMoon` when following Windows |
 
-A folder name too long for the room is cut short with an ellipsis. When the window is too narrow for every label, the first three tabs keep only their icon, with the label as its tooltip, so the open folder's name stays. The preview didn't show a narrow window.
+A folder name too long for the room is cut short with an ellipsis. When a folder is open and the window is under 920 px wide, the first three tabs keep only their icon, with the label as its tooltip, so the open folder's name stays. The preview didn't show a narrow window. The window opens at 1120 × 780 px and is at least 760 × 540.
 
 ---
 
@@ -133,4 +133,5 @@ Tauri can't change the text beside the pointer, nor refuse a drop on part of the
 
 - The ring is 2 px of Accent, drawn inside the target's edge, over the Control fill's hovered shade.
 - The label has the tooltip's fill, white semibold text, an 8 px radius, a shadow and an icon (`Download`, or `FolderOpen` for a folder). It never takes the pointer.
+- Until My Icons is built, the line at the bottom only says "Open a folder to use this file as an icon". The same line says when a paste or a drop holds nothing to use.
 - Only the target under the pointer lights up, and everything goes back as soon as the drag leaves or ends.

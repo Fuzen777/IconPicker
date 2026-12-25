@@ -5,9 +5,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
-use icon_picker_core::applying::IconFileSelection;
 use icon_picker_core::folders::FolderIconState;
 use icon_picker_core::icons::{IconSource, IconSourceKind, count_icons};
+use icon_picker_core::shell::read_folder_target;
 use serde::Serialize;
 use ts_rs::TS;
 
@@ -51,26 +51,33 @@ impl Session {
         self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// Opens a folder, or puts dropped icon files first among the open folder's candidates.
-    pub fn open(&self, selection: IconFileSelection) -> Option<SessionView> {
-        let files = selection.icon_files.into_iter().filter_map(to_source);
-        if let Some(folder) = selection.folder {
-            let mut candidates: Vec<_> = files.collect();
-            list_candidates(&folder, 1, &mut candidates);
-            let mut content = self.lock();
-            content.generation += 1;
-            content.folder = Some(folder);
-            content.candidates = candidates;
-        } else {
-            let mut candidates: Vec<_> = files.collect();
-            if candidates.is_empty() {
-                return None;
-            }
-            let mut content = self.lock();
-            content.generation += 1;
-            candidates.append(&mut content.candidates);
-            content.candidates = candidates;
+    /// Opens a folder, or the one a shortcut leads to. Gives none when it isn't there.
+    pub fn open_folder(&self, path: PathBuf) -> Option<SessionView> {
+        let folder = read_folder_target(&path).unwrap_or(path);
+        if !folder.is_dir() {
+            return None;
         }
+        let mut candidates = Vec::new();
+        list_candidates(&folder, 1, &mut candidates);
+        let mut content = self.lock();
+        content.generation += 1;
+        content.folder = Some(folder);
+        content.candidates = candidates;
+        drop(content);
+        Some(self.view())
+    }
+
+    /// Puts icon files first among the open folder's candidates. Gives none when no file holds an icon.
+    pub fn add_files(&self, files: Vec<PathBuf>) -> Option<SessionView> {
+        let mut candidates: Vec<_> = files.into_iter().filter_map(to_source).collect();
+        if candidates.is_empty() {
+            return None;
+        }
+        let mut content = self.lock();
+        content.generation += 1;
+        candidates.append(&mut content.candidates);
+        content.candidates = candidates;
+        drop(content);
         Some(self.view())
     }
 

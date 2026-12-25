@@ -13,6 +13,8 @@ use crate::win32;
 
 /// The elevated helper's job files: only needed while it runs, so they are never moved.
 pub const JOBS_FOLDER_NAME: &str = "jobs";
+/// What the window's web view keeps for itself: only caches, so they are never moved either.
+pub const WEB_VIEW_FOLDER_NAME: &str = "WebView";
 pub const ERROR_LOG_FILE_NAME: &str = "error.log";
 
 /// Moves the contents of `source` into `destination`, then deletes `source`.
@@ -52,7 +54,10 @@ fn copy_contents(source: &Path, destination: &Path, is_top_level: bool) -> io::R
         let (path, name) = (entry.path(), entry.file_name());
         let target = destination.join(&name);
         if path.is_dir() {
-            if !(is_top_level && name.eq_ignore_ascii_case(JOBS_FOLDER_NAME)) {
+            let is_left_behind = [JOBS_FOLDER_NAME, WEB_VIEW_FOLDER_NAME]
+                .iter()
+                .any(|left_behind| name.eq_ignore_ascii_case(left_behind));
+            if !(is_top_level && is_left_behind) {
                 copy_folder(&path, &target)?;
             }
             continue;
