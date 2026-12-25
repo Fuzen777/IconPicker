@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "ICON-008",
+  "aliases": [],
+  "title": "Port Folder Search, Shortcuts and Picture Formats to the Rust Core",
+  "description": "## Goal\n\nGive the Rust core everything needed to open a folder, find and rank its icons, and apply one, with the same answers as the C# core.\n\n## Covers in FEATURES.md\n\n- Opening a Folder: Command Line (parsing), Mode Detection, Shortcuts to Folders.\n- Batch: which rows exist, Deep Search (the search, not the page).\n- Icon Picker: Ranked Candidates, Left Out, Shortcuts, SVGs, and the limits behind Show All.\n- Writing Icons: all of it.\n\n## To Port, From `src/IconPicker.Core`\n\n- `Launch/LaunchArguments.cs`, `Rules/FolderSearchRules.cs`, `Detection/*`, `Candidates/*`.\n- `Shell/ShortcutReader.cs`, `Shell/ShortcutIconWriter.cs`.\n- `Applying/IconApplyService.cs`, `Applying/IconTargetResolver.cs`, `Applying/ElevatedApplyJob.cs`: linking to a file, version folder detection, shortcuts, the Unchanged result and typed failure reasons.\n- `Icons/ImageInspector.cs`, `Icons/SmallIconEnlarger.cs`.\n\n## Tests to Port, From `tests/IconPicker.Core.Tests`\n\n`LaunchArgumentsTests`, `FolderSearchRulesTests`, `DetectionTests`, `CandidateTests`, `SvgCandidateTests`, `FolderShortcutTests`, `ShortcutTests`, `IconFileSelectionTests`, `IconImageTests`, `SmallIconEnlargerTests`, `ApplyingTests`.\n\n## Already in the Prototype\n\n- Reading and writing `desktop.ini` and `folder-icon.ico`, the folder's icon state, exe icon extraction, SVG cleaning and drawing, picture conversion, sorting dropped paths (`IconFileSelection`) and one-change elevated jobs, with tests.\n- **Not there**: any real search or ranking (`src-tauri/src/session.rs` only lists files to fill the grid), shortcuts, linking, enlarging, TIFF.\n\n## Notes From the Code\n\n- The prototype's elevated job holds a single change. The current one holds a list and the Icon Target, so many refused folders need one Windows prompt: extend `core/src/applying/job.rs` the same way.\n- The command line must be read raw: the standard splitting breaks `\"D:\\\"`. The prototype uses `std::env::args_os`.\n- TIFF needs the `image` crate's `tiff` feature and `IconSourceKind` to accept its extensions. The current app reads pictures with Windows' own decoder, so check that formats and orientation agree.\n- Cloud files that aren't on this PC must never be opened by a search.\n- A search must report progress as it goes and be cancellable.\n- @ICON-007's other core task can run at the same time. Leave settings, saved icons and the builder to it.\n\n## Done When\n\n- The listed tests pass in Rust, along with the prototype's own.\n- On the library made by `tests/Make-TestLibrary.ps1` and on several real folders, read only, both cores give the same mode, the same rows and the same candidates in the same order. Explain any difference in a comment.\n- Searching is no slower than the C# core on those folders, with the timings in a comment.\n\n**Effort (`l`)**: about 2,000 lines of C# and eleven test files, with ranking and shortcuts the delicate parts.\n",
+  "type": "feature",
+  "status": "pending",
+  "priority": 5,
+  "labels": [
+    "agent-ready"
+  ],
+  "order": 4000.0,
+  "parent": "ICON-007",
+  "blocked_by": [],
+  "comments": [],
+  "effort": "l",
+  "template": "feature",
+  "created_at": "2026-12-25T03:00:59Z",
+  "updated_at": "2026-12-25T03:00:59Z",
+  "closed_at": null
+}

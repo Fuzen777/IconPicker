@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "id": "ICON-014",
+  "aliases": [],
+  "title": "Build Exe Icon Patching and the Patched Apps Page",
+  "description": "## Goal\n\nPatch an app's own icon from \"Single\", and restore, reapply or forget it later.\n\n## Covers in FEATURES.md\n\nExe Icons: all of it.\n\n## To Port, From `src/IconPicker.App`\n\n- `Views/PatchExeDialog.*`, `Views/PatchedAppsPage.*`.\n- `ViewModels/PatchedAppsViewModel.cs`, and the patching parts of `ViewModels/SingleModeViewModel.cs`.\n- `Services/ExeIconPatching.cs`.\n- From the core: `Patching/ElevatedPatchJob.cs`, and the icon cache refresh in `Shell/ShellNotifier.cs` if @ICON-010 left it.\n\n## Tests to Port\n\nNone exist for the interface. `ExeIconPatcherTests` is already ported (`icon-picker/core/tests/exe_patching.rs`), and `PatchedAppStoreTests` comes with @ICON-009.\n\n## Already in the Prototype\n\nInspecting, patching and restoring an exe on a copy swapped into place, and an elevated job kind for it. Tried on test copies only, never elevated.\n\n## Notes From the Code\n\n- The original is saved before the exe changes, and the patch is recorded only once it worked.\n- The elevated job reports failures as debug text: give them typed reasons, so the interface can explain them.\n- Reapply currently drops a kept full copy (`keepFullCopy: false` in `ExeIconPatching.cs`). Keep that behaviour for parity; @ICON-004 plans to change it.\n- If this app's `DESIGN.md` doesn't answer a question of look or behaviour, ask instead of guessing.\n\n## Done When\n\n- Every line of Exe Icons works in a built copy, on copies of exes made for the test.\n- A signed exe patched with a full copy is restored byte for byte.\n- An exe in a protected test folder is patched and restored through the elevated copy.\n- An exe replaced after patching shows as changed, can't be restored and can be reapplied.\n- Patches made by the current app, in a copy of its data folder, are listed and can be restored.\n\n**Effort (`m`)**: the hard part is already in the core; this is one dialog and one page.\n",
+  "type": "feature",
+  "status": "pending",
+  "priority": 5,
+  "labels": [
+    "agent-ready"
+  ],
+  "order": 10000.0,
+  "parent": "ICON-007",
+  "blocked_by": [
+    "ICON-011"
+  ],
+  "comments": [],
+  "effort": "m",
+  "template": "feature",
+  "created_at": "2026-12-25T03:01:39Z",
+  "updated_at": "2026-12-25T03:01:39Z",
+  "closed_at": null
+}

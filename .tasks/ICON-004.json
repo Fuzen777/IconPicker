@@ -13,7 +13,9 @@
   "order": 2000.0,
   "parent": null,
   "blocked_by": [
-    "ICON-006"
+    "ICON-010",
+    "ICON-012",
+    "ICON-014"
   ],
   "comments": [
     {
@@ -31,11 +33,19 @@
       "body": "## Design Decisions Update (2026-12-25)\n\n**Decided**: Fuzen chose to build this in the Rust version of Icon Picker rather than in WinUI, so it waits for ICON-006 (the prototype) and then the port. The behaviour decided on 2026-12-23 still stands. The WinUI file paths, controls, MSTest and `Resources.resw` notes in that comment describe the current app and need mapping to the new code before starting. If ICON-006 ends in a no-go, they apply as written.",
       "created_at": "2026-12-25T00:20:39Z",
       "updated_at": "2026-12-25T00:20:39Z"
+    },
+    {
+      "id": "da052bf1-f431-4d63-96c1-c3498e3c2837",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "**The Rust port is a go** (Fuzen, 2026-12-25). This no longer waits for @ICON-006, but for the port tasks it builds on: @ICON-010 (window and Settings), @ICON-012 (Batch and libraries) and @ICON-014 (exe icon patching). The behaviour decided on 2026-12-23 still stands; its WinUI file paths and controls need mapping to the new code first.",
+      "created_at": "2026-12-25T03:01:56Z",
+      "updated_at": "2026-12-25T03:01:56Z"
     }
   ],
   "effort": "xl",
   "template": "feature",
   "created_at": "2026-12-16T01:07:19Z",
-  "updated_at": "2026-12-25T00:20:39Z",
+  "updated_at": "2026-12-25T03:01:56Z",
   "closed_at": null
 }

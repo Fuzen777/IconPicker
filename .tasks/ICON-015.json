@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "ICON-015",
+  "aliases": [],
+  "title": "Package the Rust App: Installer, Updates, Portable Copy and Right-Click Entry",
+  "description": "## Goal\n\nBuild, install, update and release the new app the way Tsundoku does.\n\n## Covers in FEATURES.md\n\n- Installing: all of it, rewritten for the new packages.\n- Settings: Right-Click Entry.\n- New: checking for updates, and What's New from the shared `DESIGN.md`.\n\n## To Port\n\n- `src/IconPicker.App/Services`: `ContextMenuRegistration.cs`, `AppFolderIcon.cs`.\n- `src/IconPicker.Launcher`: no longer needed if the new app is a single exe.\n- `Scripts`: `Check.cmd`, `Package.cmd`, `Publish.cmd`, `Install.cmd`, `Uninstall.cmd`, `Icon Picker - Build-Portable.cmd`.\n- `.github/workflows/release.yml`, `.github/release-notes.md`, `.release.json`.\n\n## Tests to Port\n\nNone exist. Add tests for reading and repairing the right-click entry, against a test registry key.\n\n## Already in the Prototype\n\n`npm run tauri build` makes one 9.7 MB exe. Bundling is off, and there is no updater. Its name and identifier are the prototype's.\n\n## Notes From the Code\n\n- **Folder clash**: Tauri's per-user installer installs to `%LocalAppData%\\<product name>`. Named \"Icon Picker\", that is exactly the current app's data folder. Install somewhere else, and check that uninstalling never touches the data.\n- Keep the exe's name, `IconPicker.exe`, so shortcuts to a portable copy still work.\n- The current right-click entry points at `lib\\IconPicker.exe`, which won't exist in the new layout. The new app has to spot an entry left by the copy it replaces and point it at itself.\n- Extracting the new version over an old portable copy leaves the old `lib` folder behind: handle it without touching `Data`.\n- Tauri's updater reads GitHub's latest release, which skips pre-releases. The current workflow marks every 0.x version as one.\n- Uninstalling removes the right-click entry and keeps settings, saved icons and folders' icons, as now.\n- Nothing is published in this task: test the workflow without a tag, which only builds.\n- `DOCUMENTATION/Specs/Code Signing.md` assumes a zip, .NET and no installer. Note there what the port changes.\n\n## Open for Fuzen\n\n1. **Update signing key**: updates must be signed, and this repository has no signing secrets yet. Fuzen has to create the key (or choose to reuse an existing one), store it as the repository's secrets, and keep a copy safe: without it, installed copies can never update again.\n2. **Portable copies**: Tsundoku's don't update themselves. Is that fine here, given that every current user has a zip?\n3. **Pre-releases**: updates need normal releases, even for 0.x. Is that fine?\n\n## Done When\n\n- A test build installs, updates from a lower test version, and uninstalls, with the data folder unchanged throughout.\n- A portable copy runs with its `Data` folder beside it, and an old portable copy can be replaced by a new one.\n- The right-click entry opens a folder, an empty space inside one and a drive, with the app closed and open.\n- `Scripts\\Check.cmd` checks both apps until the switch, and the release workflow builds without publishing.\n\n**Effort (`l`)**: Tsundoku gives the pattern, but moving existing copies over is new.\n\n**Not agent-ready** because of the open points above.\n",
+  "type": "feature",
+  "status": "pending",
+  "priority": 5,
+  "labels": [],
+  "order": 11000.0,
+  "parent": "ICON-007",
+  "blocked_by": [
+    "ICON-010"
+  ],
+  "comments": [],
+  "effort": "l",
+  "template": "feature",
+  "created_at": "2026-12-25T03:01:39Z",
+  "updated_at": "2026-12-25T03:01:39Z",
+  "closed_at": null
+}

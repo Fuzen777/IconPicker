@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "id": "ICON-017",
+  "aliases": [],
+  "title": "Support Drag and Drop While Icon Picker Runs as Administrator",
+  "description": "## Goal\n\nLet files and folders be dropped on Icon Picker when Icon Picker itself runs as administrator.\n\n## What Happens Now\n\nFuzen, on 2026-12-25, after trying the Rust prototype: drops from Explorer work, except when Icon Picker is elevated. It's worth a follow-up, but not a concern for now.\n\nWindows blocks drags from a normal app, such as Explorer, to one running as administrator. Icon Picker never elevates its own window, so this only happens when it is started as administrator, or by a program that is.\n\n## Possible Workaround\n\nCopying in Explorer and pressing Ctrl+V may still work, since it doesn't use a drag. **Not tested** in an elevated window: @ICON-006 only tried it in a normal one.\n\n## Undecided\n\nThe approach. No option has been studied or chosen.\n\n## Related\n\n@ICON-011 builds drag and drop in the new app.\n",
+  "type": "improvement",
+  "status": "pending",
+  "priority": 2,
+  "labels": [
+    "later"
+  ],
+  "order": 13000.0,
+  "parent": null,
+  "blocked_by": [],
+  "related": [
+    "ICON-011"
+  ],
+  "comments": [],
+  "effort": "m",
+  "template": "improvement",
+  "created_at": "2026-12-25T03:01:39Z",
+  "updated_at": "2026-12-25T03:01:39Z",
+  "closed_at": null
+}

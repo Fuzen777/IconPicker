@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "id": "ICON-016",
+  "aliases": [],
+  "title": "Check Parity, Test Migration and Switch to the Rust App",
+  "description": "## Goal\n\nProve the new app does everything the current one does, then replace it.\n\n## Covers in FEATURES.md\n\nEvery line, one by one.\n\n## Steps\n\n1. **Parity**: go through `FEATURES.md` line by line in a built copy. Post the list as a comment: works, differs (how and why), or missing. Fix what's missing first.\n2. **Migration**: on a copy of real data, installed and portable, check settings, libraries, recent colors, My Icons, recent icons, patched apps and their backups. Then check that the current app still reads that copy.\n3. **Report to Fuzen** with the list, the differences and something to try.\n4. **Ask Fuzen before each of these**, separately:\n   - Replacing the installed app and pointing the new one at the real data. Back the data up first.\n   - Removing the WinUI code.\n5. **Switch**, once approved: the final name, identifier and version (above 0.4.0), then remove what the approval covers.\n6. **Docs**: `README.md`, `FEATURES.md`, `AGENTS.md`, `PROJECT.md`, `TODO.md`, `THIRD-PARTY-NOTICES.md`, `DOCUMENTATION/Docs/SVG Rendering.md`, `CHANGELOG.md` through the release process, and the shared docs that call Icon Picker a WinUI app.\n\n## Removed at the Switch, Only With Fuzen's Approval\n\n`src`, `tests/IconPicker.Core.Tests`, `IconPicker.slnx`, the `Directory.*` files, `global.json`, the .NET scripts, and the prototype's `comparison` folder.\n\n## Keep and Move First\n\n- `FluentIcons.zip` and its license, with the output path in `Scripts/Build-FluentIconLibrary.ps1`.\n- `AppIcon.ico`.\n- `tests/Make-TestLibrary.ps1`.\n\n## Tests to Port\n\nCompare the test lists: every C# test has a Rust counterpart, or a comment says why not.\n\n## Already in the Prototype\n\n`smoke/window.py`, extended by the earlier tasks, covers part of the parity list.\n\n## Done When\n\n- The parity list has no missing line, and Fuzen has accepted every difference.\n- Migration lost nothing on the copies.\n- Fuzen approved the switch and the removal, and both are done.\n- The checks pass with the WinUI code gone, and the docs describe only the new app.\n- Publishing a release is left to Fuzen.\n\n**Effort (`l`)**: about a hundred behaviours to check by hand, plus the clean-up.\n\n**Not agent-ready** because it needs Fuzen's approval partway.\n",
+  "type": "feature",
+  "status": "pending",
+  "priority": 5,
+  "labels": [],
+  "order": 12000.0,
+  "parent": "ICON-007",
+  "blocked_by": [
+    "ICON-008",
+    "ICON-009",
+    "ICON-010",
+    "ICON-011",
+    "ICON-012",
+    "ICON-013",
+    "ICON-014",
+    "ICON-015"
+  ],
+  "comments": [],
+  "effort": "l",
+  "template": "feature",
+  "created_at": "2026-12-25T03:01:39Z",
+  "updated_at": "2026-12-25T03:01:39Z",
+  "closed_at": null
+}

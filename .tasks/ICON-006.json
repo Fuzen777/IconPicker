@@ -5,7 +5,7 @@
   "title": "Prototype a Rust (Tauri 2) Version of Icon Picker",
   "description": "",
   "type": "feature",
-  "status": "review",
+  "status": "done",
   "priority": 5,
   "labels": [
     "agent-ready"
@@ -29,12 +29,20 @@
       "body": "## Prototype Results (2026-12-25)\n\n**Recommendation: go, once the Explorer drop check passes.** Every other go criterion is met. The code is in `icon-picker/`, with its commands in `icon-picker/README.md`. The WinUI app is unchanged.\n\n1. **SVG drawing: pass.** The original 44 files are gone, so I used several thousand distinct SVGs, with Edge as the reference.\n\n   | | resvg | Svg.Skia |\n   | --- | --- | --- |\n   | Differ from Edge at 256 px | 22 | 46 |\n   | Differ from Edge at 32 px | 19 | 41 |\n   | Right by eye at 256 px, of 44 varied ones | 44 | 42 |\n   | Median time at 256 px | 0.47 ms | 1.10 ms |\n\n   - \"Differ\" means more than 2% of pixels are clearly off (`comparison/compare.py`).\n   - resvg alone was worse at first (114 differed at 256 px). It draws CSS `var()` and `color(display-p3 …)` in black, so the cleaning step now translates both (`svg_css.rs`). That fix was developed on the same files it was measured on.\n   - Several of the remaining differences aren't drawing errors: animations caught at another moment, and files without a namespace that Edge refuses.\n   - Cleaning is ported and tested for links, stylesheets, clips, entities, fonts and scripts. An SVG embedded inside an SVG isn't drawn.\n2. **Exe icons: pass.** The ported extractor and patcher tests pass, on copies only. Extraction from several hundred programs and DLLs gives the same result as the current app for every entry. Backups in the WinUI app's format are read.\n3. **Folder icons: pass.** The ported writer and `desktop.ini` tests pass, and the format of a new `desktop.ini` is checked byte for byte.\n4. **Window: pass except the drop, which is untested.** In the real window, Ctrl+V of copied files works with simulated keys, and a folder icon can be set and removed. Scrolling 890 icons holds about 143 frames a second, the slowest 1% of frames taking 7.2 ms. With programs' icons not yet read from disk, very fast scrolling (6,000 px/s) briefly showed empty tiles. The drop is written but was never exercised: the test needs the real mouse, and the PC was in use both times.\n5. **Admin retry: pass.** A protected test folder was refused, then got its icon and lost it again through the elevated copy, the window staying unelevated. The prompt and declining it weren't tested. The exe patch job wasn't tried elevated.\n\n**Not ported or not covered**\n- TIFF pictures, which the current app accepts.\n- The candidate search: the prototype's listing only fills the grid, and took 24 s on System32.\n- The effect of `SHChangeNotify` on Explorer wasn't looked at.\n\n**Checks**: `cargo fmt`, Clippy with warnings as errors, `cargo test --workspace`, TypeScript and ESLint are clean. The built exe is 9.7 MB.",
       "created_at": "2026-12-25T02:00:08Z",
       "updated_at": "2026-12-25T02:00:08Z"
+    },
+    {
+      "id": "ef5294fa-2bfe-46a3-8379-5d5dfcfff108",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "## Go for the Full Port (2026-12-25)\n\n- **Drop from Explorer**: Fuzen tried it on 2026-12-25 and it worked. That was the last open criterion.\n- **Known limit**: it doesn't work when Icon Picker itself runs as administrator. Fuzen asked for a follow-up and said it isn't a concern for now: @ICON-017.\n- **Decision**: go. The port is @ICON-007, split into @ICON-008 to @ICON-016. @ICON-002 and @ICON-004 now wait for the port tasks they need.\n- The assumptions about the port in the first comment were shown to Fuzen but not explicitly confirmed. @ICON-007 lists them that way.",
+      "created_at": "2026-12-25T03:01:57Z",
+      "updated_at": "2026-12-25T03:01:57Z"
     }
   ],
   "effort": "l",
   "template": "feature",
   "review_since": "2026-12-25T02:00:08Z",
   "created_at": "2026-12-24T21:47:21Z",
-  "updated_at": "2026-12-25T02:00:08Z",
-  "closed_at": null
+  "updated_at": "2026-12-25T03:01:57Z",
+  "closed_at": "2026-12-25T03:01:57Z"
 }

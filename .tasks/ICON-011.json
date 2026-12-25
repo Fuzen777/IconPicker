@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "id": "ICON-011",
+  "aliases": [],
+  "title": "Build Single Mode and the Icon Picker",
+  "description": "## Goal\n\nOpen a folder, see its ranked icons, pick one and apply it, as in the current app.\n\n## Covers in FEATURES.md\n\n- Opening a Folder: Mode Detection (the switch), Shortcuts to Folders, Folder Tab, Unapplied Picks.\n- Single: all of it.\n- Icon Picker: all of it except Icons, Customize and The Builder From a Folder, which come with the builder.\n- Writing Icons: the Version Folder Warning in the interface.\n\n## To Port, From `src/IconPicker.App`\n\n- `Views/FolderPage.*`, `Views/SingleModeView.*`, `Controls/IconPickerControl.*`, `Controls/TileTemplates.*`, `Controls/ColumnSizer.cs`.\n- `ViewModels`: `FolderViewModel.cs`, `SingleModeViewModel.cs`, `IconPickerViewModel.cs`, `CandidateViewModel.cs`, `RecentIconCandidates.cs`, `DisplayText.cs`, `StatusMessage.cs`, `IHasUnappliedChanges.cs`.\n- `Services`: `IconFileDrop.cs`, `IconFilePaste.cs`, `ThumbnailLoader.cs`, `RecentIconRecorder.cs`.\n\n## Tests to Port\n\nNone exist for the interface. The logic is tested in the core (@ICON-008, @ICON-009). Extend `smoke/window.py` and `smoke/drop.ps1` to cover this page.\n\n## Already in the Prototype\n\nA virtualized grid that scrolls smoothly, the thumbnail protocol and queue, drop and Ctrl+V, setting and removing an icon, and Retry as Administrator for one folder. Its listing is a stand-in to replace with the real search.\n\n## Notes From the Code\n\n- The open folder's state belongs to the app, not to its page: visiting another page leaves a search running and the picks as they were.\n- The page names a candidate by its place in the list, never by path. Keep that: the page then can't make the app read a file it wasn't offered.\n- Where a file is dropped matters. Tauri gives the pointer's position; the page finds the part under it. Follow what this app's `DESIGN.md`, written in @ICON-010, says about drag feedback.\n- A pick made during a search stops it, and results arriving at the same moment never replace the pick.\n- \"Batch\" isn't built yet: a folder detected as \"Batch\" says so and offers \"Single\".\n- Until the builder exists, Browse uses an SVG as it is, and Icons and Customize aren't shown.\n- If this app's `DESIGN.md` doesn't answer a question of look or behaviour, ask instead of guessing.\n\n## Done When\n\n- Every line of the sections above works in a built copy, on test folders.\n- Drop and Ctrl+V are tried with files, folders, shortcuts, several files at once and copied paths.\n- Several refused folders are retried through one elevated copy. Say in a comment whether Windows' prompt was shown and declined, since this wasn't covered in @ICON-006.\n- An applied icon is seen to appear in Explorer, which @ICON-006 didn't check either.\n- `smoke/window.py` passes.\n\n**Effort (`l`)**: the app's central page, with a lot of small behaviour.\n",
+  "type": "feature",
+  "status": "pending",
+  "priority": 5,
+  "labels": [
+    "agent-ready"
+  ],
+  "order": 7000.0,
+  "parent": "ICON-007",
+  "blocked_by": [
+    "ICON-008",
+    "ICON-009",
+    "ICON-010"
+  ],
+  "comments": [],
+  "effort": "l",
+  "template": "feature",
+  "created_at": "2026-12-25T03:00:59Z",
+  "updated_at": "2026-12-25T03:00:59Z",
+  "closed_at": null
+}

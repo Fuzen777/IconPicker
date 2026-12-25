@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "id": "ICON-013",
+  "aliases": [],
+  "title": "Build the My Icons Page and the Icon Builder",
+  "description": "## Goal\n\nBuild, save and edit icons, on their own page and from a folder.\n\n## Covers in FEATURES.md\n\n- My Icons: all of it.\n- Icon Picker: Icons, Customize, The Builder From a Folder, and Browse opening an SVG in the builder.\n\n## To Port, From `src/IconPicker.App`\n\n- `Views/MyIconsPage.*`, `Views/IconBuilderDialog.*`, `Controls/IconBuilderControl.*`, `Controls/IconListControl.*`, `Controls/ColorPickerButton.*`.\n- `ViewModels`: `IconBuilderViewModel.cs`, `MyIconsViewModel.cs`, `IconListViewModel.cs`, `BuiltIconCandidates.cs`, `ColorSwatchViewModel.cs`, `ColorText.cs`.\n- `Services/IconBuilderService.cs`.\n\n## Tests to Port\n\nNone exist for the interface; drawing, zooming, saving and searching built-in icons are tested in @ICON-009.\n\n## Already in the Prototype\n\nNothing specific. SVG drawing and recoloring are in its core, and the composer comes from @ICON-009.\n\n## Notes From the Code\n\n- **Why it waits for @ICON-011**: Icons and Customize are part of the icon picker, which calls the builder directly (`IconPickerViewModel.cs`). The My Icons page alone would only need @ICON-009 and @ICON-010.\n- While dragging or using the wheel over the preview, only the large preview is redrawn, one redraw at a time. The small ones catch up once it rests.\n- The preview's drag, the dividers and the sliders use pointer events, since Tauri's file drop turns off HTML5 drag and drop.\n- Windows' color picker isn't available in a web view: use the web view's own, keeping the preset swatches, the last 8 colors and typing a hex value.\n- Copy Icon puts both the image and the `.ico` file on the clipboard, which needs native code.\n- A built icon used without saving goes to `Built` and is deleted after a day.\n- @ICON-002 adds default styles later: keep how a new icon gets its starting style in one place.\n- If this app's `DESIGN.md` doesn't answer a question of look or behaviour, ask instead of guessing.\n\n## Done When\n\n- Every line of the sections above works in a built copy, on a copy of a data folder with saved icons from the current app.\n- Dragging and zooming a filled 12-megapixel picture stays smooth, with timings in a comment.\n- Editing, duplicating, renaming and deleting a saved icon leave its folder correct in Explorer.\n- Leaving with unsaved changes asks first.\n\n**Effort (`xl`)**: the builder is the current app's largest view model (835 lines), plus a page, a dialog and custom controls.\n",
+  "type": "feature",
+  "status": "pending",
+  "priority": 5,
+  "labels": [
+    "agent-ready"
+  ],
+  "order": 9000.0,
+  "parent": "ICON-007",
+  "blocked_by": [
+    "ICON-009",
+    "ICON-010",
+    "ICON-011"
+  ],
+  "comments": [],
+  "effort": "xl",
+  "template": "feature",
+  "created_at": "2026-12-25T03:01:00Z",
+  "updated_at": "2026-12-25T03:01:00Z",
+  "closed_at": null
+}

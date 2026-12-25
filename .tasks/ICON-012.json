@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "id": "ICON-012",
+  "aliases": [],
+  "title": "Build Batch Mode, Deep Search and Libraries",
+  "description": "## Goal\n\nGive icons to every subfolder at once, and rescan marked libraries.\n\n## Covers in FEATURES.md\n\n- Batch: all of it.\n- Libraries: all of it, including the list on Home and in Settings.\n- Icon Picker: Include Shortcuts, Drag and Drop and Paste where they concern \"Batch\" rows.\n\n## To Port, From `src/IconPicker.App`\n\n- `Views/BatchModeView.*`, `Controls/LibraryListControl.*`.\n- `ViewModels`: `BatchModeViewModel.cs`, `BatchRowViewModel.cs`, `LibrariesViewModel.cs`.\n- The library methods of `Services/SettingsStore.cs`, and the library parts of `Views/HomePage.*`, `Views/SettingsPage.*` and `Views/FolderPage.*`.\n\n## Tests to Port\n\nNone exist for the interface. The rows, search and ranking are tested in @ICON-008. Filters, starting ticks and what Select All does are plain logic: put them where they can be tested, and test them.\n\n## Already in the Prototype\n\nNothing specific. The picker, its grid and the results bar come from @ICON-011.\n\n## Notes From the Code\n\n- Rows appear at once, then fill in four folders at a time. Apply and Remove Icons work during the search, on the rows ticked so far.\n- Hidden rows keep their tick but are left out of Apply, Remove Icons and Select All.\n- A drive with Deep Search can give hundreds of rows: draw only those in view.\n- Rescan All shows every library in one list, grouped by library.\n- If this app's `DESIGN.md` doesn't answer a question of look or behaviour, ask instead of guessing.\n\n## Done When\n\n- Every line of the sections above works in a built copy on the library made by `tests/Make-TestLibrary.ps1`.\n- The rows, predictions and starting ticks match the current app's on that library, with and without Deep Search.\n- Cancelling, applying during a search and retrying refused folders are tried.\n- Scrolling a list of several hundred rows stays smooth while it fills in.\n\n**Effort (`l`)**: one page, but the most states to get right.\n",
+  "type": "feature",
+  "status": "pending",
+  "priority": 5,
+  "labels": [
+    "agent-ready"
+  ],
+  "order": 8000.0,
+  "parent": "ICON-007",
+  "blocked_by": [
+    "ICON-011"
+  ],
+  "comments": [],
+  "effort": "l",
+  "template": "feature",
+  "created_at": "2026-12-25T03:01:00Z",
+  "updated_at": "2026-12-25T03:01:00Z",
+  "closed_at": null
+}

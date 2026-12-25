@@ -7,7 +7,16 @@
   "tasks": [
     "ICON-006"
   ],
-  "runs": [],
+  "runs": [
+    {
+      "id": "c31e5856-d97c-475b-a419-1d84aeba3550",
+      "result": "partial",
+      "evidence": "Recorded by Claude from Fuzen's message of 2026-12-25, not run by Claude: \"Yes, it worked. (with the usual caveat that it doesn't work if Icon Picker is elevated, worth adding a followup task for that, but it's not a concern for now.)\" It answers whether a drop was tried. Partial because it doesn't mention the other steps (Ctrl+V and fast scrolling), which only Claude's own tests covered, in ICON-006's results.",
+      "author": "Claude",
+      "author_type": "agent",
+      "ran_at": "2026-12-25T03:01:57Z"
+    }
+  ],
   "created_at": "2026-12-25T01:51:16Z",
-  "updated_at": "2026-12-25T01:51:16Z"
+  "updated_at": "2026-12-25T03:01:57Z"
 }

@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "ICON-007",
+  "aliases": [],
+  "title": "Port Icon Picker to Rust (Tauri 2)",
+  "description": "## Goal\n\nRebuild Icon Picker on the prototype from @ICON-006, reach everything in `FEATURES.md`, then replace the WinUI app with it. Fuzen gave the go on 2026-12-25, after trying the prototype's drop from Explorer.\n\n## How the Work Is Split\n\nEach child covers one part and names the code and tests to port. The WinUI app in `src` stays the one people use until the last child makes the switch.\n\n## Assumptions\n\nShown to Fuzen in @ICON-006's comments, but **not explicitly confirmed**:\n\n1. The new app follows the shared `DESIGN.md` for web-tech apps instead of the native Windows look.\n2. It replaces the current app only once it covers everything in `FEATURES.md`.\n3. Existing settings, My Icons, recent icons, patched app backups and `folder-icon.ico` files keep working.\n4. It ships like Tsundoku: an installer, self-updates and a portable copy.\n5. The WinUI code is removed at the switch.\n\n## Rules for Every Child\n\n- Code goes in `icon-picker`: logic without UI in `core`, commands in `src-tauri`, the interface in `src`. `core` never depends on Tauri.\n- Behaviour comes from `FEATURES.md` and the C# code. Where the two differ, or something can't work the same way in a web view, say so in a comment on the task instead of quietly dropping it.\n- UI text lives in `icon-picker/src/strings.ts`, ported from `src/IconPicker.App/Strings/en-US/Resources.resw`.\n- Until the switch, the new app keeps its data in its own folder. It must never read or write the real `%LocalAppData%\\Icon Picker`; tests use copies.\n- Never patch a real installed app's exe: test copies only.\n- The checks to run are in `icon-picker/README.md`.\n\n## Done When\n\nEvery child is done and the switch in the last one was approved by Fuzen.\n",
+  "type": "feature",
+  "status": "pending",
+  "priority": 5,
+  "labels": [
+    "epic"
+  ],
+  "order": 3000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [],
+  "effort": "xl",
+  "template": "feature",
+  "created_at": "2026-12-25T03:00:59Z",
+  "updated_at": "2026-12-25T03:00:59Z",
+  "closed_at": null
+}
