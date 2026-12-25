@@ -312,7 +312,9 @@ def main() -> None:
                 raise
     finally:
         limit.cancel()
-        subprocess.run(["icacls", str(library / "Locked"), "/reset", "/T"], capture_output=True, check=False)
+        # The elevated copy wrote the exe, so it belongs to the administrators: only its folder's rights let it be deleted.
+        rights = f"{os.environ['USERNAME']}:(OI)(CI)F"
+        subprocess.run(["icacls", str(library / "Locked"), "/grant", rights], capture_output=True, check=False)
         app.clean_up()
 
 
