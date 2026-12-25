@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "id": "ICON-002",
+  "aliases": [],
+  "title": "Default Icon Builder Style",
+  "description": "## Goal\n\nCurrently it’s forced blue, but if the user has a different color scheme, they’ll want that as default.\n\n## Behavior\n\n## Out of Scope\n",
+  "type": "feature",
+  "status": "pending",
+  "priority": 5,
+  "labels": [
+    "agent-ready"
+  ],
+  "order": 1000.0,
+  "parent": null,
+  "blocked_by": [
+    "ICON-006"
+  ],
+  "comments": [
+    {
+      "id": "f1af08fb-17be-4a8a-a101-ffc3a36babb9",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-23)\n\n1. **Full Builder Defaults (Scope)**: Save a complete default builder style rather than only a background color — **Shape**, **Background Color**, **Icon Color** (`Auto` or custom `#RRGGBB`), **Outline** (thickness % and color), **Fill Shape** (on/off), and **Icon Size / Fill Zoom** (every style setting in `IconStyle` except pan offsets `FillOffsetX`/`FillOffsetY`).\n2. **Where to Configure**:\n   - **Settings**: Add a collapsible **Icon Builder Defaults** `SettingsExpander` (matching `LibrariesExpander` in `SettingsPage.xaml`) exposing controls for each default plus a **Reset to Default** button.\n   - **Builder**: Add a one-click **Set as Default** action in `IconBuilderControl` that saves the builder's current style as the new default (disabled when the current style already matches the saved default, with brief confirmation/state feedback).\n3. **Entry-Point Behavior**:\n   - **Before customization (factory state)**: Keep current per-flow behavior (`Rounded` + `#0078D4` + white glyph for Built-In Icons; `Rounded` + `#0078D4` for **Customize…**; `None` + `#0078D4` for New Icon / dropping or browsing a file into an empty builder).\n   - **Once customized**: Apply the saved default style uniformly across all new-icon entry points (New Icon / `Reset`, picking a Built-In Icon, **Customize…** from a folder's picker, and dropping/browsing a file into an empty builder).\n   - **Never override existing work**: Editing a saved icon (`LoadSavedIcon`), reopening a previously built icon (`LoadOrigin`), or swapping the glyph in an already-populated builder keeps its existing style.\n4. **Icon Color & Auto-Contrast**:\n   - Default Icon Color is either **Auto** (factory default) or a fixed custom `#RRGGBB`.\n   - When set to **Auto**: Built-In Icons auto-contrast against the background (`#FFFFFF` on dark backgrounds, `#000000` on light backgrounds using WCAG relative luminance for `Square`/`Rounded`/`Circle`; `#000000` on the light yellow `Folder` shape; `#FFFFFF` on `None`), while external SVGs keep their original colors (`IsRecolored = false`).\n   - When set to a **Custom** color: Automatically applies to **all single-color SVGs** (`CanRecolor == true` — both Built-In Icons and browsed/dropped/customized single-color SVGs). Multi-color SVGs, pictures, `.ico`, and `.exe`/`.dll` icons remain untouched.\n5. **Color Picker Model**: Picked static `#RRGGBB` colors only (no dynamic \"Windows Accent Color\" mode), reusing the existing `ColorPickerButton` (preset swatches, recent colors, Windows color picker with hex input). Factory default background remains `#0078D4`, outline `0%` (`#FFFFFF`).\n\n**Current state**: `#0078D4` is hardcoded in `IconStyle.Default` (`src/IconPicker.Core/Builder/IconRecipe.cs`), consumed by `IconBuilderViewModel.Reset()`, `BuiltInStyle()`, `LoadFile()` (`src/IconPicker.App/ViewModels/IconBuilderViewModel.cs`), and `IconBuilderService.CustomizeStyle` (`src/IconPicker.App/Services/IconBuilderService.cs`). Preferences live in `AppSettings` / `SettingsStore` (`src/IconPicker.App/Services/SettingsStore.cs`); `ColorPickerButton` (`src/IconPicker.App/Controls/ColorPickerButton.xaml`) already handles swatches, recents, and hex picking.\n\n**Assumed, not discussed**:\n- Persist the default style in `settings.json` (nullable/optional object so portable mode carries it and missing/invalid fields fall back cleanly to factory defaults).\n- Changing defaults in Settings updates an untouched empty builder (`Source is null && !IsDirty`) on the My Icons tab immediately without overwriting unsaved edits.\n- Keep `IconStyle.Default` in `IconPicker.Core` as the pure factory fallback; put pure contrast-calculation and default-style resolution logic in `IconPicker.Core` with MSTest unit tests.\n- All new UI labels live in `src/IconPicker.App/Strings/en-US/Resources.resw` in Title Case, and update `FEATURES.md`.\n\n**Effort (`m`)**: Core default-style resolution and luminance contrast helper with unit tests, `AppSettings` persistence, `SettingsPage` `SettingsExpander` UI + Reset, builder one-click \"Set as Default\" action, wiring across all 4 builder entry points, localization strings, and `FEATURES.md`.",
+      "created_at": "2026-12-23T22:56:39Z",
+      "updated_at": "2026-12-23T22:56:39Z"
+    },
+    {
+      "id": "cb29617a-7b91-45d7-ab4c-225bc954bbb5",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "## Design Decisions Update (2026-12-25)\n\n**Decided**: Fuzen chose to build this in the Rust version of Icon Picker rather than in WinUI, so it waits for ICON-006 (the prototype) and then the port. The behaviour decided on 2026-12-23 still stands. The WinUI file paths, controls, MSTest and `Resources.resw` notes in that comment describe the current app and need mapping to the new code before starting. If ICON-006 ends in a no-go, they apply as written.",
+      "created_at": "2026-12-25T00:20:38Z",
+      "updated_at": "2026-12-25T00:20:38Z"
+    }
+  ],
+  "effort": "m",
+  "template": "feature",
+  "created_at": "2026-12-16T00:54:53Z",
+  "updated_at": "2026-12-25T00:20:38Z",
+  "closed_at": null
+}

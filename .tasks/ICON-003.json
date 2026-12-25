@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "id": "ICON-003",
+  "aliases": [],
+  "title": "Reversible Exe Icon Patching",
+  "description": "Icon Picker can replace the icon embedded in an app's .exe, and undo it.\n\n## Requirements\n\n1. Before patching, back up the original .exe in Icon Picker's data folder, and keep a registry of patched apps (path, original hash, patched hash, backup, date, icon used).\n2. **Restore Original** puts the backup back.\n3. Refuse to patch while the app is running.\n4. Elevate only when needed (e.g. Program Files), through the existing short-lived elevated helper.\n5. Warn before patching a signed exe (the signature breaks; antivirus/SmartScreen may react).\n6. Refresh the Windows icon cache afterwards.\n\n## Notes\n\n- Shortcuts are left out on purpose: Fuzen wants the exe itself changed.\n- Detecting app updates that overwrite a patch is the separate Watcher task.\n- Design questions to settle with Fuzen before building.",
+  "type": "feature",
+  "status": "review",
+  "priority": 6,
+  "labels": [],
+  "order": 1000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [
+    {
+      "id": "e0411d60-ed8e-4d80-8636-cd5b3eedffd5",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "Effort L: resource rewriting (UpdateResource on RT_GROUP_ICON/RT_ICON), backup registry, running-process check, signature check, elevated helper extension, a UI entry point and a restore list. Design questions sent to Fuzen in the project thread (UI placement, which exe, which icon group, signed/anti-cheat handling, backup format, Batch support, cache refresh).",
+      "created_at": "2026-12-16T01:07:38Z",
+      "updated_at": "2026-12-16T01:07:38Z"
+    },
+    {
+      "id": "ac4ba73c-3937-42de-a2e4-ad59184e0006",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "Design settled with Fuzen (2026-12-16): recommended options for 1-4, 6, 7. Backup (5): always save the original main icon resources (RT_GROUP_ICON + its RT_ICONs) in the data folder; offer an optional full copy of the exe in the patch dialog, unticked, showing its size. Restore writes the saved icons back (file not byte-identical, signature stays broken), or puts the full copy back when one exists. Restore warns when the exe no longer matches the patched hash (an update replaced it).",
+      "created_at": "2026-12-16T01:11:16Z",
+      "updated_at": "2026-12-16T01:11:16Z"
+    },
+    {
+      "id": "bec199c0-f6d1-4f73-8539-5bc0e0611261",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "Implemented in 8d43290 (pushed, with the earlier ICON-001 commits). Core\\Patching does the resource rewrite (main icon group only), backups (original icon always, full copy optional), the patched-apps list, running/signature/appended-data/anti-cheat checks and a --patch-elevated helper job. The App has Patch Exe Icon… in Single, the patch dialog and a Patched Apps page (Restore Original, Reapply after an update, Open Folder, Forget). Check.cmd passes with 283 tests, 19 of them new. Tried in the app through UI Automation: a signed test exe was patched with a full copy, then restored byte-identical with a valid signature. Not tried: the elevated path (an exe in Program Files, which needs a UAC prompt) and the icon-only restore in the UI (covered by tests). Exes with appended data are refused, because EndUpdateResource drops that data.",
+      "created_at": "2026-12-16T01:34:12Z",
+      "updated_at": "2026-12-16T01:34:12Z"
+    }
+  ],
+  "effort": "l",
+  "template": "feature",
+  "review_since": "2026-12-16T01:34:12Z",
+  "changelog_entry": "Patch Exe Icon writes the picked icon into an app's own exe, with its original saved so Patched Apps can restore it.",
+  "created_at": "2026-12-16T01:07:19Z",
+  "updated_at": "2026-12-16T01:34:12Z",
+  "closed_at": null
+}

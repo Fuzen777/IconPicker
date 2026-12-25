@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "id": "ICON-004",
+  "aliases": [],
+  "title": "Watcher for Patched Exes and New Folders",
+  "description": "For later, do not start yet.\n\n1. Detect when an app update overwrites an exe patched by Reversible Exe Icon Patching, and offer to reapply the icon (refreshing the backup to the new original).\n2. Watch chosen folders for new eligible subfolders (new games in a games folder, new apps in an apps folder) and offer to give them an icon.\n\nBoth share one watching mechanism, which is why they are one task.",
+  "type": "feature",
+  "status": "pending",
+  "priority": 3,
+  "labels": [
+    "agent-ready"
+  ],
+  "order": 2000.0,
+  "parent": null,
+  "blocked_by": [
+    "ICON-006"
+  ],
+  "comments": [
+    {
+      "id": "6b14ff2a-6ccb-4983-b766-cf723faf7cd3",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-23)\n\n1. **Watching Mechanism & Lifecycle**:\n   - **Opt-in resident tray mode**: Off by default. When **Background Watching** is enabled in Settings, the app runs a real-time debounced watcher (`FileSystemWatcher`) plus a startup catch-up scan so changes made while the app/PC wasn't running are caught too.\n   - **Close-to-tray behavior**: While watching is enabled, clicking the window's Close (`X`) button hides the window to the system tray (preserving open pages and unsaved state). The tray icon menu provides **Open** and **Quit** (which confirms unsaved changes in My Icons / Folder before exiting). When watching is off, `X` exits normally.\n   - **Start with Windows (optional)**: Separate toggle inside the Background Watching settings section, registering under `HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run` to launch `IconPicker.exe --background` (pointing at the top-level launcher in a release layout, mirroring the right-click entry and offering a \"Use This Copy\" repair if another copy owns it). Cleaned up by `Scripts\\Uninstall.cmd`.\n2. **Notification & In-App Attention UX**:\n   - **Windows Toast Notifications + in-app queue/badges**: Actionable Windows toasts notify immediately, backed by in-app pending lists and navigation badges so missed or dismissed toasts are never lost.\n   - **Patched exes**: Nav badge on **Patched Apps** for changed exes, adding a **Reapply All** button when multiple exes changed. Toast actions: **Reapply** (triggers reapply; opens Patched Apps if running/UAC blocks it) or **Open Patched Apps**.\n   - **New folders**: Pending new-folder queue on **Home** (with a nav badge) offering **Open**, **Apply Predicted**, and **Dismiss** per folder. Toast actions: **Open** (opens Single mode for one folder, or Batch if multiple arrived together) or **Dismiss**.\n   - All toast activations route through the running single-instance window (`SingleInstance` / COM activation) without spawning duplicate windows.\n3. **Watched Folders & Depth**:\n   - **Per-library configuration**: Extend existing **Libraries** (Home & Settings) with a per-library **Watch** toggle, a per-library **Deep Watch** toggle (off = direct subfolders by default, mirroring Batch mode; on = `AppFolderDetector` deep search for nested roots like `Program Files` or drive roots), and a per-library **Auto-Apply** toggle.\n   - Preserve backward compatibility when loading existing `Libraries: string[]` entries in `settings.json`.\n4. **Offer by Default + Optional Auto-Apply (with Safe Fallbacks)**:\n   - **Default**: Always notify and offer action (never apply silently unless opted in).\n   - **Patched exes (global Auto-Reapply toggle)**: When enabled, automatically reapplies the saved icon after an update settles and refreshes the backup to the new original (preserving `app.HasFullCopy`). **Safe fallback**: never pops an unsolicited UAC prompt and never interrupts a running exe — if the exe is running or requires elevation (`Refused`), fall back to the normal notification/badge so the user can trigger Reapply interactively.\n   - **Watched libraries (per-library Auto-Apply toggle)**: When enabled on a library, automatically applies the top predicted icon only when it is a high-confidence match (`.exe`, `.ico`, or shortcut icon — never \"Only Pictures\" / low-confidence guesses) and posts a quiet summary toast. Low-confidence / picture-only matches fall back to the normal offer/notification.\n5. **Independent Controls**: Under Settings → **Background Watching**, provide a master toggle plus independent sub-toggles for **Watch Patched Exes** and **Watch Libraries** so either half can be paused without disabling the other.\n\n**Current state**: Unpackaged WinUI 3 app with single-instance redirection (`src/IconPicker.App/Services/SingleInstance.cs`), CLI parsing (`src/IconPicker.Core/Launch/LaunchArguments.cs`), `MainWindow` closing handler (`src/IconPicker.App/MainWindow.xaml.cs`), `PatchedAppStore.GetState` already detecting `PatchedAppState.Changed` by size and write time (`src/IconPicker.Core/Patching/PatchedAppStore.cs`), `ExeIconPatching.ReapplyAsync` (`src/IconPicker.App/Services/ExeIconPatching.cs` — note line 47 currently passes `keepFullCopy: false` and must be updated to preserve `app.HasFullCopy`), flat `Libraries` list in `SettingsStore` (`src/IconPicker.App/Services/SettingsStore.cs`), and `AppFolderDetector` / `BatchRowSource` / `FolderIconState` in `IconPicker.Core`. No tray icon, startup registry helper, or Windows toast manager exists yet.\n\n**Assumed, not discussed**:\n- Debounce file-system events with a quiet window (e.g., several seconds) before inspecting so Steam downloads and installers finish writing; ignore missing/deleted exes, hidden folders, `.git`/excluded folders, and folders that already have a custom icon or no usable icon candidate.\n- Track handled/dismissed alerts (by exe path + observed size/write time, and by folder path) in the data folder so the watcher never re-notifies for the same update or folder.\n- Keep core watching/detection/eligibility/debounce/state-tracking logic UI-free in `IconPicker.Core` with MSTest unit tests; keep tray, toast notifications, startup registration, and UI views in `IconPicker.App`.\n- All new UI labels live in `src/IconPicker.App/Strings/en-US/Resources.resw` in Title Case, and update `FEATURES.md`.\n\n**Effort (`xl`)**: Resident tray lifecycle, `--background` startup + `HKCU\\...\\Run` registration (+ `Uninstall.cmd`), unpackaged Windows Toast notifications with single-instance COM activation, UI-free debounced watcher + startup catch-up + dismissed-state tracking in Core, `Libraries` settings migration (Watch / Deep Watch / Auto-Apply), safe auto-apply fallbacks + `ReapplyAsync` full-copy preservation, Home attention queue + nav badges + Patched Apps Reapply All, Settings UI, tests, and `FEATURES.md`.",
+      "created_at": "2026-12-23T22:56:40Z",
+      "updated_at": "2026-12-23T22:56:40Z"
+    },
+    {
+      "id": "b0a49f96-2d53-4580-842f-a59aa65247da",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "## Design Decisions Update (2026-12-25)\n\n**Decided**: Fuzen chose to build this in the Rust version of Icon Picker rather than in WinUI, so it waits for ICON-006 (the prototype) and then the port. The behaviour decided on 2026-12-23 still stands. The WinUI file paths, controls, MSTest and `Resources.resw` notes in that comment describe the current app and need mapping to the new code before starting. If ICON-006 ends in a no-go, they apply as written.",
+      "created_at": "2026-12-25T00:20:39Z",
+      "updated_at": "2026-12-25T00:20:39Z"
+    }
+  ],
+  "effort": "xl",
+  "template": "feature",
+  "created_at": "2026-12-16T01:07:19Z",
+  "updated_at": "2026-12-25T00:20:39Z",
+  "closed_at": null
+}

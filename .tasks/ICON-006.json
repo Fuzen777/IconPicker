@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "id": "ICON-006",
+  "aliases": [],
+  "title": "Prototype a Rust (Tauri 2) Version of Icon Picker",
+  "description": "",
+  "type": "feature",
+  "status": "pending",
+  "priority": 5,
+  "labels": [
+    "agent-ready"
+  ],
+  "order": 4000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [
+    {
+      "id": "91942a5d-5973-4cae-bea2-3f5ed9c3cd59",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-25)\n\n1. **Scope**: Prototype first, then port. This task is only a small prototype of the risky parts, ending in a go or no-go recommendation to Fuzen. The WinUI app stays untouched. On a go from Fuzen, the full port is split into its own tasks.\n2. **ICON-002 and ICON-004**: Both are built in the Rust version, not in WinUI.\n\n**What the prototype must answer**\n- **SVG drawing**: compare resvg with the current Svg.Skia renderer at 256 px and at small sizes, on real icons. Reuse the 44-file set described in `DOCUMENTATION/Docs/SVG Rendering.md` if it still exists, otherwise gather a similar one. Port the cleaning step from `SvgFile`: usvg loads external images by default, and nothing outside the file may load. Known resvg gaps include SVG fonts.\n- **Exe icons**: extract every icon from an exe, then patch and restore the main icon on test copies only (`BeginUpdateResource`/`UpdateResource`), with the behaviour covered by `ExeIconPatcherTests`. Never patch a real installed app.\n- **Folder icons**: write `folder-icon.ico` and `desktop.ini` in the same format as now, checked against `FolderIconWriterTests` and `DesktopIniFileTests`.\n- **Tauri shell**: a minimal window that takes files and folders dropped from Explorer and Ctrl+V of copied files, and draws a large grid of candidate thumbnails smoothly. Tauri's native file drop on Windows disables HTML5 drag and drop in the page, so dividers and the builder preview need pointer events.\n- **Admin retry**: one job run through a short-lived elevated copy, with the window itself never elevated.\n\n**Go when**: SVG results are at least as good as the documented 37 of 40, exe patch and restore pass the ported tests, and the drop, paste, thumbnail and elevation checks work in a real window. Otherwise report what failed and recommend a no-go or a workaround.\n\n**Current state**: WinUI 3 on .NET 10, about 14,600 lines of C# and XAML plus about 3,500 of tests. `src/IconPicker.Core` is already UI-free, so its modules map onto a Rust core crate. Tsundoku, Koma and Terminal Control Center share the target stack: Tauri 2, a UI-free Rust `core` crate, `src-tauri`, React with TypeScript and Tailwind, and `@fuzen/ui` with `tauri-plugin-fuzen-title-bar`. This comes from reading code and docs; nothing has been built yet.\n\n**Assumed, not discussed**\n- \"Rust export\" means that shared stack.\n- The prototype lives in the same repository, on main, in its own folder beside the WinUI code, and its core crate is written to be kept if the port goes ahead. Build output goes outside Google Drive, as the other apps do.\n- For the port: it follows the shared `DESIGN.md` for web-tech apps instead of the native Windows look; it replaces the current app only once it covers everything in `FEATURES.md`; existing settings, My Icons, recent icons, patched app backups and `folder-icon.ico` files keep working; it ships like Tsundoku with an installer, self-updates and a portable copy; the WinUI code is removed at the switch.\n\n**After a go**: create the port tasks, then change ICON-002 and ICON-004 from being blocked by this task to being blocked by the port tasks they need. **After a no-go**: unblock both for WinUI if Fuzen agrees.\n\n**Effort (`l`)**: Five separate proofs, one of them a rendering comparison, but no full interface and no feature parity.",
+      "created_at": "2026-12-25T00:20:38Z",
+      "updated_at": "2026-12-25T00:20:38Z"
+    }
+  ],
+  "effort": "l",
+  "template": "feature",
+  "created_at": "2026-12-24T21:47:21Z",
+  "updated_at": "2026-12-25T00:20:38Z",
+  "closed_at": null
+}
