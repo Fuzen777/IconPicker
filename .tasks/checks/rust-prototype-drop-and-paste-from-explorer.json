@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "id": "rust-prototype-drop-and-paste-from-explorer",
+  "title": "Rust Prototype: Drop and Paste From Explorer",
+  "steps": "1. Open `D:\\Dev\\icon-picker\\target\\release\\IconPickerPrototype.exe`. If it's gone, run `npm run tauri build` in `icon-picker`.\n2. Make a test folder with an SVG, a PNG or an .exe in it.\n3. Drag that folder from Explorer onto the window.\n4. Drag an icon or picture from another folder onto the window.\n5. In Explorer, copy a folder with Ctrl+C, then press Ctrl+V in the window.\n6. Drop a folder with many icons and scroll quickly.",
+  "expected": "\"Drop to Open\" shows while dragging. The dropped or pasted folder opens with its icons. The file from step 4 comes first in the grid. Scrolling stays smooth.",
+  "tasks": [
+    "ICON-006"
+  ],
+  "runs": [],
+  "created_at": "2026-12-25T01:51:16Z",
+  "updated_at": "2026-12-25T01:51:16Z"
+}

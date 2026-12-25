@@ -1,0 +1,58 @@
+@import "tailwindcss";
+@import "@fuzen/ui/styles.css";
+
+/* The workspace DESIGN.md's dark roles. No signature color is chosen for this app yet: blue stands in for it. */
+@theme {
+  --font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --color-page: #111111;
+  --color-surface: #171717;
+  --color-control: #262626;
+  --color-active: #404040;
+  --color-line: #404040;
+  --color-accent: #a1a1a1;
+  --color-fg: #f5f5f5;
+  --color-fg-secondary: #a1a1a1;
+  --color-fg-muted: #737373;
+  --color-signature: #155dfc;
+  --color-on-signature: #ffffff;
+}
+
+:root {
+  color-scheme: dark;
+  --fui-font-sans: var(--font-sans);
+  --fui-page: var(--color-page);
+  --fui-surface: var(--color-surface);
+  --fui-control: var(--color-control);
+  --fui-border: var(--color-line);
+  --fui-fg: var(--color-fg);
+  --fui-fg-muted: var(--color-fg-muted);
+  --fui-title-bar-height: 40px;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  color: var(--color-fg);
+  background: var(--color-page);
+  user-select: none;
+  cursor: default;
+}
+
+::-webkit-scrollbar {
+  width: 4px;
+}
+
+::-webkit-scrollbar-thumb {
+  border-radius: 9999px;
+  background: var(--color-line);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-accent);
+}

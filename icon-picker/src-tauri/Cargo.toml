@@ -1,0 +1,25 @@
+[package]
+name = "icon-picker"
+description = "Gives folders a custom icon picked from the icons and images inside them."
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lib]
+name = "icon_picker_lib"
+crate-type = ["rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+icon-picker-core = { path = "../core" }
+serde.workspace = true
+serde_json.workspace = true
+tauri = { version = "2", features = [] }
+# Kept at the version of package.json's @fuzen/ui.
+tauri-plugin-fuzen-title-bar = { git = "https://github.com/Fuzen777/Fuzen-UI", tag = "v0.4.0" }
+ts-rs = "12"

@@ -26,6 +26,7 @@ title: AGENTS
 | `src/IconPicker.App`          | The WinUI 3 app (assembly `IconPicker.exe`), in `lib\` in a release                                                                      |
 | `src/IconPicker.Launcher`     | The `IconPicker.exe` at the top of a release, starting `lib\IconPicker.exe` (.NET Framework 4.8, built into Windows, so a few kilobytes) |
 | `tests/IconPicker.Core.Tests` | MSTest tests for the Core library                                                                                                        |
+| `icon-picker`                 | A prototype of the app in Rust and Tauri (Koma ICON-006), on its own: see its `README.md`                                                |
 | `Scripts`                     | Build, check, run and install scripts                                                                                                    |
 
 

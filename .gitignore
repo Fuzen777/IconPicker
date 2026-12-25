@@ -7,3 +7,10 @@ TestResults/
 Directory.Build.user.props
 .vs/
 *.user
+
+# The Rust prototype in icon-picker\.
+/.cargo/
+/icon-picker/node_modules/
+/icon-picker/dist/
+/icon-picker/target/
+/icon-picker/src-tauri/gen/

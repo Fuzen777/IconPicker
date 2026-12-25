@@ -1,0 +1,13 @@
+//! Icon Picker's logic, with no Tauri dependency: reading and writing folder icons, the icons inside executables, SVGs
+//! and thumbnails live here, with their tests. The app crate (`src-tauri`) only exposes them to the UI.
+//!
+//! Ported from the WinUI app's `IconPicker.Core`, whose files on disk (`folder-icon.ico`, `desktop.ini`, saved exe icons)
+//! it reads and writes unchanged. Types the UI reads derive `ts_rs::TS` with `#[ts(export)]`: `cargo test` writes them to
+//! the UI's `src/bindings`.
+
+pub mod applying;
+pub mod folders;
+pub mod icons;
+pub mod patching;
+pub mod shell;
+mod win32;

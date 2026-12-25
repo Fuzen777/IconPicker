@@ -1,0 +1,26 @@
+[workspace]
+members = ["core", "src-tauri"]
+resolver = "3"
+
+# A prototype beside the WinUI app (Koma ICON-006), so its version is its own.
+[workspace.package]
+version = "0.0.1"
+edition = "2024"
+authors = ["Fuzen777"]
+license = "MIT"
+repository = "https://github.com/Fuzen777/IconPicker"
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+# Drawing SVGs and decoding pictures is ten times slower unoptimized, which would make a development build misleading.
+[profile.dev.package."*"]
+opt-level = 2
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = 3
+panic = "abort"
+strip = true
