@@ -16,7 +16,7 @@ use icon_picker_core::picker::{IconPicker, PickerIcon};
 use icon_picker_core::progress::TaskProgress;
 use icon_picker_core::search::{
     BatchRow, FolderMode, deep_rows, detect_mode, direct_rows, find_candidates, inspect_file,
-    is_app_folder, is_drive_root,
+    is_drive_root, patchable_exes,
 };
 use icon_picker_core::shell::read_folder_target;
 use rfd::FileDialog;
@@ -167,11 +167,16 @@ fn search_single(
     session.set_icon(picker, read_icon(app, folder, shortcut));
     refresh_recent_icons(app);
     publish(app);
-    session.set_has_patchable_exe(picker, is_app_folder(folder));
-    let name = folder.file_name().unwrap_or_default().to_string_lossy();
-    let found = find_candidates(folder, &[name.into_owned()], progress);
-    session.finish_search(picker, found);
-    publish(app);
+    thread::scope(|scope| {
+        scope.spawn(|| {
+            session.set_exes(picker, patchable_exes(folder));
+            publish(app);
+        });
+        let name = folder.file_name().unwrap_or_default().to_string_lossy();
+        let found = find_candidates(folder, &[name.into_owned()], progress);
+        session.finish_search(picker, found);
+        publish(app);
+    });
 }
 
 /// Finds a batch's rows, then searches them a few at a time.
@@ -516,11 +521,8 @@ fn make_change(app: &AppHandle, change: Change) {
                 data.log
                     .write(&format!("An icon didn't join the recent ones: {error}"));
             }
-            let folder = planned.change.folder();
-            let state = folder.map_or(FolderIconState::NO_ICON, |(folder, shortcut)| {
-                read_icon(app, folder, shortcut)
-            });
-            (outcome, state)
+            let (folder, shortcut) = planned.change.folder();
+            (outcome, read_icon(app, folder, shortcut))
         });
         results.collect()
     });

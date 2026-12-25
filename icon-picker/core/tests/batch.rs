@@ -119,7 +119,7 @@ fn make(batch: &mut Batch, planned: &[PlannedChange]) {
         .map(|planned| planned.change.clone())
         .collect());
     for (planned, outcome) in planned.iter().zip(outcomes) {
-        let (folder, _) = planned.change.folder().unwrap();
+        let (folder, _) = planned.change.folder();
         batch.finish_change(planned, &outcome, FolderIconState::read(folder).unwrap());
     }
     batch.finish_changes();

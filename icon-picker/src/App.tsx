@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react"
-import { AppWindow } from "lucide-react"
 import {
   addIconFiles,
   addLibrary,
@@ -34,7 +33,7 @@ import type { FolderView } from "./bindings/FolderView"
 import type { IconFileSelection } from "./bindings/IconFileSelection"
 import type { OpenMode } from "./bindings/OpenMode"
 import type { SettingsView } from "./bindings/SettingsView"
-import { Dialog, type DialogContent } from "./Dialog"
+import type { DialogContent } from "./Dialog"
 import { noteError, watchErrors } from "./errors"
 import { FileDragOverlay, Notice } from "./FileDragOverlay"
 import { actionFor, titleOf, type FileAction, type FilePlace } from "./files"
@@ -44,12 +43,13 @@ import { IconBuilderDialog } from "./IconBuilderDialog"
 import type { BuildStart } from "./IconPickerPanel"
 import { MyIconsPage } from "./MyIconsPage"
 import { goBack, goTo, goToNewFolder, startAt, type Navigation, type Page } from "./navigation"
-import { PlaceholderPage } from "./PlaceholderPage"
+import { PatchedAppsPage } from "./PatchedAppsPage"
 import { SettingsPage } from "./SettingsPage"
 import { strings } from "./strings"
 import { useBuilder } from "./useBuilder"
 import { useDialogs } from "./useDialogs"
 import { useMyIcons } from "./useMyIcons"
+import { usePatchedApps } from "./usePatchedApps"
 
 /** Windows' key code for V, the same wherever the layout puts the letter. */
 const V_KEY = 86
@@ -83,9 +83,10 @@ export function App({ start }: { start: Start }) {
   const [draggedOver, setDraggedOver] = useState(ELSEWHERE)
   const [notice, setNotice] = useState<string | null>(null)
   const [isOpening, setIsOpening] = useState(false)
-  const { current: dialog, ask, askForText, close: closeDialog } = useDialogs(failedMove(start))
+  const { dialog, show, ask, askForText } = useDialogs(failedMove(start))
   const { page } = navigation
   const myIcons = useMyIcons({ ask, askForText })
+  const patchedApps = usePatchedApps({ ask })
   const folderBuilder = useBuilder("folder")
   const [building, setBuilding] = useState<Building | null>(null)
   const isCovered = dialog !== undefined || building !== null
@@ -359,9 +360,7 @@ export function App({ start }: { start: Start }) {
         }
       />
     ),
-    patchedApps: () => (
-      <PlaceholderPage icon={AppWindow} title={strings.navigation.patchedApps} text={strings.notBuilt.patchedApps} />
-    ),
+    patchedApps: () => <PatchedAppsPage patchedApps={patchedApps} ask={ask} />,
     folder: () =>
       folder && (
         <FolderPage
@@ -379,6 +378,7 @@ export function App({ start }: { start: Start }) {
           onSwitchMode={(mode) => void changeMode(mode)}
           onSearchDeep={(isDeep) => void changeDepth(isDeep)}
           ask={ask}
+          show={show}
           onChange={receiveFrom}
           onBuild={build}
         />
@@ -442,7 +442,7 @@ export function App({ start }: { start: Start }) {
           onClose={closeBuilder}
         />
       )}
-      {dialog && <Dialog key={dialog.content.title} content={dialog.content} input={dialog.input} onClose={closeDialog} />}
+      {dialog}
     </div>
   )
 }

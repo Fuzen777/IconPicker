@@ -5,19 +5,29 @@ mod common;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use common::{copy_icon_exe, create_folder, create_shortcut};
-use icon_picker_core::applying::{ApplyJob, ChangeOutcome, IconChange, IconTarget, run_job_file};
+use common::{copy_icon_exe, create_folder, create_shortcut, icon_file};
+use icon_picker_core::applying::{
+    ApplyJob, ChangeOutcome, ElevatedJob, IconChange, IconTarget, run_job_file,
+};
 use icon_picker_core::folders::{FolderIconKind, FolderIconState, ICON_FILE_NAME};
+use icon_picker_core::icons::extract_icon_file;
 use icon_picker_core::icons::{IconSource, IconSourceKind};
-use icon_picker_core::patching::ExeIconOperation;
+use icon_picker_core::patching::{ExeIconOperation, ExeIconOutcome};
 use icon_picker_core::shell::read_own_icon;
+use serde::de::DeserializeOwned;
 
-fn run(jobs: &Path, target: IconTarget, changes: Vec<IconChange>) -> Vec<ChangeOutcome> {
+fn run_job<T: DeserializeOwned>(jobs: &Path, content: &ElevatedJob) -> T {
     let job = jobs.join("job.json");
-    let content = serde_json::to_vec(&ApplyJob { target, changes }).unwrap();
-    fs::write(&job, content).unwrap();
+    fs::write(&job, serde_json::to_vec(content).unwrap()).unwrap();
     run_job_file(&job).unwrap();
     serde_json::from_slice(&fs::read(jobs.join("job.result.json")).unwrap()).unwrap()
+}
+
+fn run(jobs: &Path, target: IconTarget, changes: Vec<IconChange>) -> Vec<ChangeOutcome> {
+    run_job(
+        jobs,
+        &ElevatedJob::ChangeIcons(ApplyJob { target, changes }),
+    )
 }
 
 fn set(folder: &Path, exe: &Path, shortcut: Option<PathBuf>) -> IconChange {
@@ -65,16 +75,8 @@ fn job_sets_and_removes_folder_icons() {
 }
 
 #[test]
-fn job_touches_only_existing_folders_and_exe_files_by_full_path() {
+fn job_touches_only_existing_folders_by_full_path() {
     let jobs = tempfile::tempdir().unwrap();
-    let text = jobs.path().join("notes.txt");
-    fs::write(&text, "x").unwrap();
-    let patch = |exe: PathBuf| IconChange::ExeIcon {
-        operation: ExeIconOperation::Patch {
-            exe,
-            icon_file: text.clone(),
-        },
-    };
     let existing = create_folder(jobs.path(), "Existing");
 
     let outcomes = run(
@@ -83,8 +85,6 @@ fn job_touches_only_existing_folders_and_exe_files_by_full_path() {
         vec![
             remove("."),
             remove(jobs.path().join("gone")),
-            patch(text.clone()),
-            patch(jobs.path().join("gone.exe")),
             remove(existing),
         ],
     );
@@ -92,7 +92,7 @@ fn job_touches_only_existing_folders_and_exe_files_by_full_path() {
     // The valid change is still made, and each outcome stays in its change's place.
     let (valid, invalid) = outcomes.split_last().unwrap();
     assert_eq!(*valid, ChangeOutcome::Unchanged);
-    assert_eq!(invalid.len(), 4);
+    assert_eq!(invalid.len(), 2);
     for outcome in invalid {
         assert!(
             matches!(outcome, ChangeOutcome::Failed { .. }),
@@ -119,10 +119,40 @@ fn job_changes_shortcuts_to_folders_only() {
 }
 
 #[test]
+fn job_patches_only_an_existing_exe_by_full_path() {
+    let jobs = tempfile::tempdir().unwrap();
+    let icon = jobs.path().join("icon.ico");
+    fs::write(&icon, icon_file([255, 0, 0])).unwrap();
+    let patch = |exe: PathBuf, icon_file: PathBuf| -> ExeIconOutcome {
+        let operation = ExeIconOperation::Patch { exe, icon_file };
+        run_job(jobs.path(), &ElevatedJob::ChangeExe(operation))
+    };
+    let exe = copy_icon_exe(jobs.path(), "Game.exe");
+    let original = fs::read(&exe).unwrap();
+    let library = jobs.path().join("Game.dll");
+    fs::copy(&exe, &library).unwrap();
+
+    for (exe, icon) in [
+        (library.clone(), icon.clone()),
+        (jobs.path().join("gone.exe"), icon.clone()),
+        ("Game.exe".into(), icon.clone()),
+        (exe.clone(), jobs.path().join("gone.ico")),
+        (exe.clone(), "icon.ico".into()),
+    ] {
+        let outcome = patch(exe, icon);
+        assert!(matches!(outcome, ExeIconOutcome::Failed(_)), "{outcome:?}");
+    }
+    assert!(fs::read(&exe).unwrap() == original && fs::read(&library).unwrap() == original);
+
+    assert_eq!(patch(exe.clone(), icon), ExeIconOutcome::Applied);
+    assert_ne!(extract_icon_file(&exe, 0), extract_icon_file(&library, 0));
+}
+
+#[test]
 fn unreadable_job_changes_nothing() {
     let jobs = tempfile::tempdir().unwrap();
     let job = jobs.path().join("job.json");
-    let content = r#"{"target":"copy","changes":[{"change":"formatDrive"}]}"#;
+    let content = r#"{"changeIcons":{"target":"copy","changes":[{"change":"formatDrive"}]}}"#;
     fs::write(&job, content).unwrap();
 
     assert!(run_job_file(&job).is_err());

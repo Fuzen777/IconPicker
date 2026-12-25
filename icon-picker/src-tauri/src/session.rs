@@ -5,7 +5,7 @@
 //! The UI names an icon by its ID, never by path, so the page can't make the app read a file it wasn't offered. A row of Batch
 //! goes by the ID of its picker.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use icon_picker_core::applying::{
@@ -23,7 +23,7 @@ use icon_picker_core::shell::read_folder_target;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::changes::{self, ChangeReport};
+use crate::changes::{self, ChangeReport, ExeReport};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -123,7 +123,8 @@ struct Single {
     picker: IconPicker,
     icon: Option<CurrentIcon>,
     recent_icons: Vec<PickerIcon>,
-    has_patchable_exe: bool,
+    /// The folder's exes whose own icon can be patched, the likeliest first.
+    exes: Vec<PatchableExe>,
     search: Arc<TaskProgress>,
     has_unapplied_pick: bool,
 }
@@ -133,6 +134,13 @@ impl Drop for Single {
     fn drop(&mut self) {
         self.search.cancel();
     }
+}
+
+/// An exe whose own icon can be patched. The UI names it by its ID, never by path.
+#[derive(Clone)]
+pub struct PatchableExe {
+    pub id: u64,
+    pub path: PathBuf,
 }
 
 /// A folder just opened, whose mode is still to be found.
@@ -303,7 +311,7 @@ impl Session {
             picker: IconPicker::new(folder.clone(), includes_shortcuts),
             icon: None,
             recent_icons: Vec::new(),
-            has_patchable_exe: false,
+            exes: Vec::new(),
             search: Arc::default(),
             has_unapplied_pick: false,
         };
@@ -324,10 +332,67 @@ impl Session {
         });
     }
 
-    pub fn set_has_patchable_exe(&self, picker: u64, has_patchable_exe: bool) {
-        self.change(picker, |single| {
-            single.has_patchable_exe = has_patchable_exe;
+    pub fn set_exes(&self, picker: u64, exes: Vec<PathBuf>) {
+        let exes = exes.into_iter().map(|path| PatchableExe {
+            id: next_id(),
+            path,
         });
+        self.change(picker, |single| single.exes = exes.collect());
+    }
+
+    /// The exes of Single's folder.
+    pub fn exes(&self) -> Vec<PatchableExe> {
+        match self.lock().as_ref().and_then(|open| open.shown.as_ref()) {
+            Some(Shown::Single(single)) => single.exes.clone(),
+            _ => Vec::new(),
+        }
+    }
+
+    /// Starts giving one of the folder's exes an icon. None when either is gone, or another change is being made.
+    pub fn start_exe_change(
+        &self,
+        picker: u64,
+        icon: u64,
+        exe: u64,
+    ) -> Option<(IconSource, PathBuf)> {
+        let mut open = self.lock();
+        let open = open.as_mut().filter(|open| !open.is_busy)?;
+        let Some(Shown::Single(single)) = &open.shown else {
+            return None;
+        };
+        let picker = Some(&single.picker).filter(|own| own.id() == picker)?;
+        let icon = picker.icon(icon)?.source().clone();
+        let exe = single.exes.iter().find(|own| own.id == exe)?.path.clone();
+        open.refused.clear();
+        open.is_busy = true;
+        open.report = None;
+        Some((icon, exe))
+    }
+
+    pub fn finish_exe_change(&self, picker: u64, report: ExeReport) {
+        if let Some(open) = self.lock().as_mut()
+            && open
+                .shown
+                .as_ref()
+                .is_some_and(|shown| shown.id() == picker)
+        {
+            open.is_busy = false;
+            open.report = Some(ChangeReport::Exe { report });
+        }
+    }
+
+    /// Has the pictures of a file's icons drawn again, once it changed.
+    pub fn redraw(&self, file: &Path) {
+        match self.lock().as_mut().and_then(|open| open.shown.as_mut()) {
+            Some(Shown::Single(single)) => {
+                single.picker.redraw(file);
+                if let Some(icon) = &mut single.icon {
+                    icon.redraw(file);
+                }
+            }
+            Some(Shown::Batch(batch)) => batch.redraw(file),
+            None => {}
+        }
     }
 
     /// Ends Single's search.
@@ -404,6 +469,12 @@ impl Session {
             Shown::Single(_) => None,
             Shown::Batch(batch) => batch.chosen_icon(picker).cloned(),
         }
+    }
+
+    /// The file of an icon Single offers.
+    pub fn icon_source(&self, picker: u64, icon: u64) -> Option<IconSource> {
+        let own = |single: &mut Single| single.picker.icon(icon).map(|icon| icon.source().clone());
+        self.change(picker, own).flatten()
     }
 
     /// The recent icons as listed last.
@@ -626,7 +697,7 @@ impl Single {
             new_icon,
             picker: self.picker.view(),
             recent_icons: self.recent_icons.iter().map(PickerIcon::view).collect(),
-            has_patchable_exe: self.has_patchable_exe,
+            has_patchable_exe: !self.exes.is_empty(),
         }
     }
 }

@@ -216,14 +216,39 @@ if (args is ["change", var changedFolder, var zipPath, var exePath])
     await new RecentIconStore(Path.Combine(changedFolder, "Recent icons")).AddAsync(candidate, CancellationToken.None);
 
     var patchedApps = new PatchedAppStore(Path.Combine(changedFolder, "Patched apps"));
-    var draft = await patchedApps.PrepareAsync(exePath, built.IconFile, keepFullCopy: true);
-    var outcome = ExeIconPatcher.Run(new ExeIconOperation(ExeIconOperationKind.Patch, exePath, draft.IconPath));
-    if (outcome.Result != ExeIconResult.Applied)
+    var outcome = await PatchAsync(patchedApps, exePath, built.IconFile, keepFullCopy: true);
+    if (outcome != ExeIconResult.Applied)
     {
         Console.Error.WriteLine(outcome);
         return 1;
     }
-    await patchedApps.CommitAsync(draft);
+    return 0;
+}
+if (args is ["exe", "patch", var patchFolder, var patchedExe, var newIcon, var keptPart])
+{
+    var store = new PatchedAppStore(Path.Combine(patchFolder, "Patched apps"));
+    Console.WriteLine(await PatchAsync(store, patchedExe, File.ReadAllBytes(newIcon), keptPart == "copy"));
+    return 0;
+}
+if (args is ["exe", ("restore" or "reapply") and var exeChange, var recordFolder, var recordedExe])
+{
+    // As ExeIconPatching does it, without the elevated retry.
+    var store = new PatchedAppStore(Path.Combine(recordFolder, "Patched apps"));
+    var app = store.Find(recordedExe) ?? throw new ArgumentException("Not patched.");
+    if (exeChange == "reapply")
+    {
+        Console.WriteLine(await PatchAsync(store, app.ExePath, File.ReadAllBytes(store.GetIconPath(app)), keepFullCopy: false));
+        return 0;
+    }
+    var operation = app.HasFullCopy && File.Exists(store.GetFullCopyPath(app))
+        ? new ExeIconOperation(ExeIconOperationKind.RestoreCopy, app.ExePath, store.GetFullCopyPath(app))
+        : new ExeIconOperation(ExeIconOperationKind.RestoreIcon, app.ExePath, store.GetBackupPath(app));
+    var outcome = ExeIconPatcher.Run(operation).Result;
+    if (outcome == ExeIconResult.Applied)
+    {
+        await store.ForgetAsync(app.Id);
+    }
+    Console.WriteLine(outcome);
     return 0;
 }
 if (args is ["apply", var iconFolder, var targetName, var iconFile])
@@ -240,5 +265,28 @@ if (args is ["remove", var plainFolder])
     Console.WriteLine(outcomes[0].Result);
     return 0;
 }
-Console.Error.WriteLine("Usage: svg <list> <size> <output> | modules <list> <output> | folders <list> <output> | rows <list> <output> | icons <list> <output> | recipes <list> <output> | data <folder> <output> | change <folder> <zip> <exe> | apply <folder> <copy or link> <file> | remove <folder>");
+Console.Error.WriteLine("Usage: svg <list> <size> <output> | modules <list> <output> | folders <list> <output> | rows <list> <output> | icons <list> <output> | recipes <list> <output> | data <folder> <output> | change <folder> <zip> <exe> | exe patch <data folder> <exe> <ico> <copy or icon> | exe <restore or reapply> <data folder> <exe> | apply <folder> <copy or link> <file> | remove <folder>");
 return 1;
+
+static async Task<ExeIconResult> PatchAsync(PatchedAppStore store, string exePath, byte[] iconFile, bool keepFullCopy)
+{
+    PatchDraft draft;
+    try
+    {
+        draft = await store.PrepareAsync(exePath, iconFile, keepFullCopy);
+    }
+    catch (PatchPreparationException exception)
+    {
+        return exception.Result;
+    }
+    var outcome = ExeIconPatcher.Run(new ExeIconOperation(ExeIconOperationKind.Patch, draft.ExePath, draft.IconPath)).Result;
+    if (outcome == ExeIconResult.Applied)
+    {
+        await store.CommitAsync(draft);
+    }
+    else
+    {
+        await store.DiscardAsync(draft);
+    }
+    return outcome;
+}

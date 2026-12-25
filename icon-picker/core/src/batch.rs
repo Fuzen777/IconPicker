@@ -431,6 +431,16 @@ impl Batch {
         self.rows.iter().find_map(|row| row.picker.icon(id))
     }
 
+    /// Has the pictures of a file's icons drawn again, once it changed.
+    pub fn redraw(&mut self, file: &Path) {
+        for row in &mut self.rows {
+            row.picker.redraw(file);
+            if let Some(icon) = &mut row.icon {
+                icon.redraw(file);
+            }
+        }
+    }
+
     /// The folder's own icon with an ID.
     pub fn current_icon(&self, id: u64) -> Option<&FolderIconState> {
         let mut icons = self.rows.iter().filter_map(|row| row.icon.as_ref());

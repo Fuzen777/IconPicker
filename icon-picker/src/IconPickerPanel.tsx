@@ -13,6 +13,7 @@ import type { FolderView } from "./bindings/FolderView"
 import type { PickerView } from "./bindings/PickerView"
 import { Button } from "./Button"
 import { Checkbox } from "./Checkbox"
+import { EmptyState } from "./EmptyState"
 import { IconGrid } from "./IconGrid"
 import { StatusMessage } from "./StatusMessage"
 import { strings } from "./strings"
@@ -112,11 +113,12 @@ export function IconPickerPanel({ picker, onChange, onBuild }: IconPickerPanelPr
         ) : picker.isSearching ? (
           <Searching text={text.searching} />
         ) : (
-          <div className="mx-auto flex h-full max-w-90 flex-col items-center justify-center gap-2 text-center">
-            <ImageOff size={32} strokeWidth={1.5} aria-hidden className="text-fg-muted" />
-            <h3 className="font-semibold">{picker.isSearchCancelled ? text.notSearchedTitle : text.noneTitle}</h3>
-            <p className="text-fg-secondary">{picker.isSearchCancelled ? text.notSearched : text.none}</p>
-          </div>
+          <EmptyState
+            icon={ImageOff}
+            heading="h3"
+            title={picker.isSearchCancelled ? text.notSearchedTitle : text.noneTitle}
+            text={picker.isSearchCancelled ? text.notSearched : text.none}
+          />
         )}
       </div>
       {icons.length < count && (

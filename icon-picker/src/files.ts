@@ -42,6 +42,9 @@ export function folderName(path: string): string {
   return name.endsWith(":") ? `${name}\\` : name
 }
 
+/** A file's own name. */
+export const fileName = (path: string) => path.split("\\").at(-1)!
+
 /** What is open, in full: the folder's path, or how many libraries there are. */
 export const titleOf = (folders: readonly string[]) =>
   folders.length === 1 ? folders[0] : strings.folder.allLibraries(folders.length)

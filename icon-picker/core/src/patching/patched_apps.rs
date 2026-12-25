@@ -10,7 +10,9 @@ use std::sync::{Mutex, PoisonError};
 
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
+use ts_rs::TS;
 
+use super::exe_resources::IconResourceBackup;
 use super::patcher::{inspect_exe, read_main_icon, write_backup};
 use crate::folders::delete_hidden_file;
 use crate::storage::{Timestamp, delete_folder, file_time, new_id, read_json_list, write_json};
@@ -51,7 +53,9 @@ pub struct PatchedApp {
     pub patched_write_time: Timestamp,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
 pub enum PatchedAppState {
     /// The exe is as the patch left it.
     Patched,
@@ -88,6 +92,8 @@ pub struct PatchDraft {
     was_signed: bool,
     /// The original was saved now, rather than kept from an earlier patch.
     is_backup_new: bool,
+    /// The exe isn't on the list yet.
+    is_first: bool,
 }
 
 /// The exe can't be patched, so nothing was saved for it.
@@ -144,6 +150,10 @@ impl PatchedAppStore {
         apps.find(|app| lowercase(&app.exe_path) == exe)
     }
 
+    pub fn with_id(&self, id: &str) -> Option<PatchedApp> {
+        self.read_index().into_iter().find(|app| app.id == id)
+    }
+
     /// Saves what a patch needs before the exe changes: the new icon, and the original main icon (with a full copy of the exe
     /// when asked for). An exe already patched and unchanged keeps the original saved the first time, since its icon now is the
     /// patched one.
@@ -171,22 +181,12 @@ impl PatchedAppStore {
                 original_size: app.original_size,
                 was_signed: app.was_signed,
                 is_backup_new: false,
+                is_first: false,
             });
         }
         let backup = read_main_icon(&exe_path).ok_or(PatchPreparationError::NoIcon)?;
         let inspection = inspect_exe(&exe_path);
-        fs::create_dir_all(&folder)?;
-        fs::write(&icon_path, icon_file)?;
-        write_backup(&folder.join(BACKUP_FILE_NAME), &backup)?;
-        fs::write(folder.join(ORIGINAL_ICON_FILE_NAME), backup.to_icon_file())?;
-        // A copy from before an update is of the old version, which restoring must never bring back.
-        let full_copy = folder.join(FULL_COPY_FILE_NAME);
-        delete_hidden_file(&full_copy)?;
-        if keep_full_copy {
-            fs::copy(&exe_path, &full_copy)?;
-            win32::clear_attributes(&full_copy)?;
-        }
-        Ok(PatchDraft {
+        let draft = PatchDraft {
             exe_path,
             icon_path,
             id,
@@ -194,7 +194,35 @@ impl PatchedAppStore {
             original_size: inspection.size,
             was_signed: inspection.is_signed,
             is_backup_new: true,
-        })
+            is_first: previous.is_none(),
+        };
+        if let Err(error) = self.save_original(&draft, icon_file, &backup) {
+            // Such as a full disk, which half a copy would keep full.
+            let _ = self.discard(&draft);
+            return Err(error.into());
+        }
+        Ok(draft)
+    }
+
+    fn save_original(
+        &self,
+        draft: &PatchDraft,
+        icon_file: &[u8],
+        backup: &IconResourceBackup,
+    ) -> io::Result<()> {
+        let folder = self.app_folder(&draft.id);
+        fs::create_dir_all(&folder)?;
+        fs::write(&draft.icon_path, icon_file)?;
+        write_backup(&folder.join(BACKUP_FILE_NAME), backup)?;
+        fs::write(folder.join(ORIGINAL_ICON_FILE_NAME), backup.to_icon_file())?;
+        // A copy from before an update is of the old version, which restoring must never bring back.
+        let full_copy = folder.join(FULL_COPY_FILE_NAME);
+        delete_hidden_file(&full_copy)?;
+        if draft.has_full_copy {
+            fs::copy(&draft.exe_path, &full_copy)?;
+            win32::clear_attributes(&full_copy)?;
+        }
+        Ok(())
     }
 
     /// Records the patch once the exe has changed.
@@ -220,14 +248,22 @@ impl PatchedAppStore {
         Ok(app)
     }
 
-    /// Drops a patch that didn't happen. When it saved the original afresh, the exe is no longer one the app patched, so its
-    /// record goes too.
+    /// Drops a patch that didn't happen. An exe an update replaced stays on the list with the icon it was given, so it can be
+    /// tried again; only the full copy of its old version is gone.
     pub fn discard(&self, draft: &PatchDraft) -> io::Result<()> {
         delete_hidden_file(&draft.icon_path)?;
-        if draft.is_backup_new {
-            self.forget(&draft.id)?;
+        if draft.is_first {
+            return self.forget(&draft.id);
         }
-        Ok(())
+        if !draft.is_backup_new {
+            return Ok(());
+        }
+        delete_hidden_file(&self.app_folder(&draft.id).join(FULL_COPY_FILE_NAME))?;
+        self.update_index(|index| {
+            if let Some(app) = index.iter_mut().find(|app| app.id == draft.id) {
+                app.has_full_copy = false;
+            }
+        })
     }
 
     /// Takes an exe off the list and deletes what was saved for it.

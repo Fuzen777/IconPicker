@@ -5,6 +5,7 @@ import { Button, IconButton } from "./Button"
 import { myIconsList } from "./columnWidth"
 import { ContextMenu, type OpenMenu } from "./ContextMenu"
 import { Divider } from "./Divider"
+import { EmptyState } from "./EmptyState"
 import { PartDropTarget } from "./FileDragOverlay"
 import { IconBuilder } from "./IconBuilder"
 import { menuPlace } from "./placement"
@@ -79,14 +80,11 @@ export function MyIconsPage({ myIcons, dropTarget, listWidth, onListWidthChange 
           </div>
           <div data-scroller className="-ml-1 min-h-0 flex-1 overflow-y-auto">
             {icons?.length === 0 ? (
-              <div className="mx-auto flex h-full max-w-90 flex-col items-center justify-center gap-2 px-4 text-center">
-                <Palette size={32} strokeWidth={1.5} aria-hidden className="text-fg-muted" />
-                <h2 className="font-semibold">{text.noneTitle}</h2>
-                <p className="mb-2 text-fg-secondary">{text.none}</p>
+              <EmptyState icon={Palette} title={text.noneTitle} text={text.none}>
                 <Button variant="secondary" onClick={() => void myIcons.startFromBuiltIn()}>
                   {text.browseBuiltIn}
                 </Button>
-              </div>
+              </EmptyState>
             ) : (
               icons && (
                 <SavedIconList

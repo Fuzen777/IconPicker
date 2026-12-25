@@ -291,6 +291,70 @@ export const strings = {
       unreadableImage: "the picture can't be converted to an icon",
       unreadableVector: "the SVG can't be read, or draws nothing",
     } satisfies Record<IconSourceProblem, string>,
+    exe: {
+      patched: (name: string) => `${name} patched`,
+      restored: (name: string) => `${name} restored`,
+      restartHint: "Windows caches icons: if the old one still shows, restart Explorer.",
+      notListed: "It couldn't be added to Patched Apps, so it can't be restored from there:",
+      stillListed: "It couldn't be taken off this list:",
+      runningTitle: (name: string) => `${name} is running`,
+      running: "Close it, then try again. Nothing was changed.",
+      declined: "The exe was left as it is.",
+      failedTitle: (name: string) => `Couldn't change ${name}`,
+      reasons: {
+        refused: "Windows refused access, even as admin.",
+        noIcon: "It has no icon to replace.",
+        appendedData: "It carries data after its code, which patching would destroy.",
+        missing: "The exe, or the file saved to restore it, is gone.",
+        changed: "It changed since it was patched, probably by an update, which restoring would undo.",
+      },
+    },
+  },
+
+  patchDialog: {
+    title: (file: string) => `Patch ${file}`,
+    intro: "Writes the new icon into the exe itself. Patched Apps can restore the original.",
+    exe: "Exe",
+    runningTitle: (file: string) => `${file} Is Running`,
+    running: "Close it before patching.",
+    appendedDataTitle: "Can't Patch This Exe",
+    appendedData:
+      "It carries data after its code (a single-file app or a packed game), which patching would destroy.",
+    noIconTitle: "No Icon to Replace",
+    noIcon: "This exe has no icon of its own.",
+    antiCheatTitle: (antiCheat: string) => `${antiCheat} Found`,
+    antiCheat: "Online games can flag or ban a changed exe. Patch only a game you play offline.",
+    signedTitle: "Signed Exe",
+    signed:
+      "Patching breaks its signature: Windows may warn when it starts, and antivirus may flag it. Only a full copy brings the signature back.",
+    alreadyPatched: "Already patched: the original icon saved the first time stays.",
+    keepFullCopy: (size: string) => `Keep a Full Copy of the Exe (${size})`,
+    keepFullCopyHint:
+      "Restoring then gives back the exact original file, signature included. Otherwise only its original icon is saved, which takes a few KB.",
+    confirm: "Patch Exe",
+  },
+
+  patchedApps: {
+    title: "Patched Apps",
+    details: (date: string, kept: string) => `Patched ${date} · ${kept}`,
+    copyKept: (size: string) => `full copy kept (${size})`,
+    iconSaved: "original icon saved",
+    restore: "Restore Original",
+    reapply: "Reapply",
+    openFolder: "Open Folder",
+    forget: "Forget",
+    states: {
+      changed:
+        "Changed since patching, probably by an update that brought its own icon back. Reapply gives it the patched icon again.",
+      missing: "The exe is gone. Forget it to delete what was saved for it.",
+    },
+    noneTitle: "No Patched Apps",
+    none: "Open an app's folder, pick an icon, then use Patch Exe Icon to write it into the exe itself.",
+    forgetDialog: {
+      title: (name: string) => `Forget ${name}?`,
+      body: "Its saved original icon is deleted, so it can no longer be restored. The exe stays as it is.",
+      confirm: "Forget",
+    },
   },
 
   files: {
@@ -303,10 +367,6 @@ export const strings = {
     titleBar: "Drop this file under the title bar to use it as an icon",
     none: "Nothing there is a folder or an icon file",
     opening: "Opening…",
-  },
-
-  notBuilt: {
-    patchedApps: "The list of patched apps isn't in this version yet.",
   },
 
   settings: {

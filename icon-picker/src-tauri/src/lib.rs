@@ -3,6 +3,7 @@
 mod builder;
 mod changes;
 mod data;
+mod exes;
 mod failure;
 mod folder;
 mod session;
@@ -192,6 +193,13 @@ fn open_window(request: LaunchRequest) -> Result<ExitCode, Box<dyn std::error::E
             builder::use_saved_icon,
             choose_folder,
             data_move_report,
+            exes::change_patched_app,
+            exes::forget_patched_app,
+            exes::inspect_patchable_exe,
+            exes::open_patched_app_folder,
+            exes::patch_choices,
+            exes::patch_exe,
+            exes::patched_apps,
             folder::add_icon_files,
             folder::apply_icons,
             folder::browse_for_icon,

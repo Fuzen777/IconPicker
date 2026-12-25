@@ -88,7 +88,9 @@ title: AGENTS
 - The builder's previews are raw pixels put on canvases. While the pointer drags or zooms, only the large one is drawn (`draw_quick_preview`); all are drawn again once it rests.
 - `TileList.tsx` draws every grid of icons, and only the rows near the view. The element that scrolls it must have `data-scroller`.
 - The UI isn't formatted with Prettier's defaults: two spaces, no semicolons, and lines up to 120 characters.
-- A page or setting that isn't built says so in plain words. A button that leads to one is an `UnavailableButton`: dimmed, with "Not Available Yet" as its tooltip.
+- Exe icons: `core/src/patching/changes.rs` makes each change whole (save the original, patch, record), and `src-tauri/src/exes.rs` runs one at a time, through the elevated copy when Windows refuses. After one, the pictures drawn from that exe get new IDs (`redraw`). Records and backups are read and written by both apps. When applying again fails, the app keeps the record, where the WinUI one forgets the exe.
+- Never test patching on an exe in its own place, only on copies in a temporary folder.
+- A setting that isn't built says "Not Available Yet" in place of its control.
 
 <!-- koma:start -->
 ## Issue Tracking (Koma)

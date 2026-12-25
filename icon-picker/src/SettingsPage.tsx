@@ -1,6 +1,5 @@
 import { useId, useState, type ReactNode } from "react"
 import {
-  ChevronDown,
   HardDrive,
   Info,
   LibraryBig,
@@ -10,7 +9,7 @@ import {
   SunMoon,
   type LucideIcon,
 } from "lucide-react"
-import { moveData, removeLibrary, restartExplorer } from "./api"
+import { moveData, removeLibrary } from "./api"
 import type { AppTheme } from "./bindings/AppTheme"
 import type { IconTarget } from "./bindings/IconTarget"
 import type { SettingsView } from "./bindings/SettingsView"
@@ -19,10 +18,18 @@ import { Checkbox } from "./Checkbox"
 import type { DialogContent } from "./Dialog"
 import { messageOf } from "./errors"
 import { LibraryList } from "./LibraryList"
+import { Select } from "./Select"
 import { strings } from "./strings"
 import { useLibraries } from "./useLibraries"
+import { useRestartExplorer } from "./useRestartExplorer"
 
 const text = strings.settings
+
+const SELECT_WIDTH = "w-[200px] shrink-0"
+
+function optionsOf<Value extends string>(labels: Record<Value, string>) {
+  return Object.entries<string>(labels).map(([value, label]) => ({ value: value as Value, label }))
+}
 
 type SettingsPageProps = {
   settings: SettingsView
@@ -34,7 +41,7 @@ type SettingsPageProps = {
 }
 
 export function SettingsPage({ settings, onThemeChange, onIconTargetChange, onAddLibrary, ask }: SettingsPageProps) {
-  const [isRestarting, setIsRestarting] = useState(false)
+  const { isRestarting, restart } = useRestartExplorer(ask)
 
   const { isPortable, canBePortable, dataFolder, otherDataFolder } = settings
   const portableDescription = isPortable
@@ -54,26 +61,30 @@ export function SettingsPage({ settings, onThemeChange, onIconTargetChange, onAd
     }
   }
 
-  const restart = async () => {
-    if (!(await ask({ ...strings.restartExplorerDialog, confirm: text.restart }))) return
-    setIsRestarting(true)
-    try {
-      await restartExplorer()
-    } finally {
-      setIsRestarting(false)
-    }
-  }
-
   return (
     <div className="h-full overflow-y-auto p-6">
       <div className="mx-auto flex max-w-[860px] flex-col gap-2">
         <h1 className="mb-1 text-xl font-semibold">{strings.navigation.settings}</h1>
         <SettingCard icon={SunMoon} name={text.theme} description={text.themeDescription}>
-          {(names) => <Select {...names} options={text.themes} value={settings.theme} onChange={onThemeChange} />}
+          {(names) => (
+            <Select
+              {...names}
+              className={SELECT_WIDTH}
+              options={optionsOf(text.themes)}
+              value={settings.theme}
+              onChange={onThemeChange}
+            />
+          )}
         </SettingCard>
         <SettingCard icon={Link} name={text.iconTarget} description={text.iconTargetDescription}>
           {(names) => (
-            <Select {...names} options={text.iconTargets} value={settings.iconTarget} onChange={onIconTargetChange} />
+            <Select
+              {...names}
+              className={SELECT_WIDTH}
+              options={optionsOf(text.iconTargets)}
+              value={settings.iconTarget}
+              onChange={onIconTargetChange}
+            />
           )}
         </SettingCard>
         <SettingCard icon={MousePointerClick} name={text.rightClickEntry} description={text.rightClickEntryDescription}>
@@ -195,35 +206,5 @@ function SettingCard({ icon: Icon, name, description, isClickable = false, detai
       </div>
       {details}
     </Card>
-  )
-}
-
-type SelectProps<Value extends string> = ControlNames & {
-  options: Record<Value, string>
-  value: Value
-  onChange: (value: Value) => void
-}
-
-function Select<Value extends string>({ options, value, onChange, ...names }: SelectProps<Value>) {
-  return (
-    <div className="relative w-[200px] shrink-0">
-      <select
-        {...names}
-        value={value}
-        onChange={(event) => onChange(event.target.value as Value)}
-        className="h-8 w-full appearance-none rounded-lg border border-line bg-control pr-8 pl-2.5 outline-none hover:bg-control-hover focus:border-accent"
-      >
-        {Object.entries<string>(options).map(([option, label]) => (
-          <option key={option} value={option}>
-            {label}
-          </option>
-        ))}
-      </select>
-      <ChevronDown
-        size={16}
-        aria-hidden
-        className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-fg-muted"
-      />
-    </div>
   )
 }

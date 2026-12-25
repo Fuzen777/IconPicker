@@ -116,7 +116,7 @@ fn draw(app: &AppHandle, subject: &Subject, size: u32) -> Option<Vec<u8>> {
     }
 }
 
-/// Looks for an icon in the open folder, the builders and My Icons.
+/// Looks for an icon in the open folder, the builders, My Icons and Patched Apps.
 fn find_picture(app: &AppHandle, id: u64) -> Option<Picture> {
     if let Some(picture) = app.state::<Session>().picture(id) {
         return Some(picture);
@@ -124,9 +124,11 @@ fn find_picture(app: &AppHandle, id: u64) -> Option<Picture> {
     if let Some(icon) = app.state::<Builders>().module_icon(id) {
         return Some(Picture::Icon(icon.source().clone()));
     }
-    let saved = app.state::<AppData>().my_icons.with_picture(id)?;
-    let preview = IconSource::new(saved.preview_path(), IconSourceKind::Image);
-    Some(Picture::Icon(preview))
+    let data = app.state::<AppData>();
+    let saved = data.my_icons.with_picture(id);
+    let preview = saved.map(|saved| IconSource::new(saved.preview_path(), IconSourceKind::Image));
+    let source = preview.or_else(|| data.patched_apps.with_picture(id))?;
+    Some(Picture::Icon(source))
 }
 
 fn parse_path(path: &str) -> Option<(Subject, u32)> {

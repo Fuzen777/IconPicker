@@ -105,7 +105,8 @@ Every page keeps the arrangement of parts it has in the WinUI app, described in 
 - **Batch**: the same top with Deep Search, Select All and the filters, the rows, a divider, the selected row's icons in a card, and a footer with the counts and the two actions.
 - **My Icons**: the saved icons under their toolbar, a divider, then the builder with its preview beside its settings. In a narrow builder the preview is smaller and above them. The built-in icons, and those of a file holding several, take the place of the settings, with Back above them.
 - **The builder over a folder**: a dialog as large as the window allows, up to 980 by 680 px. It starts with the saved and built-in icons, or with the builder when there is already an icon to change.
-- **Patched Apps**: one card per exe, its actions on the right and its warning, if any, under them.
+- **Patched Apps**: one card per exe, its actions on the right and its warning, if any, under them. What became of the last change shows above the cards until the page is left.
+- **Patch dialog**: opened by Patch Exe Icon… in Single. The exe (a select when there are several), what patching it means as warnings, then the full copy checkbox. Cancel has the focus, and an exe that can't be patched leaves Patch Exe disabled.
 - **Settings**: one card per setting: an icon, the name with a line of explanation, and the control on the right.
 
 ### Batch Rows
@@ -126,7 +127,7 @@ Every page keeps the arrangement of parts it has in the WinUI app, described in 
 - A color button shows its color and opens a panel: the presets, the last ones used, any color, and its hex value.
 - Controls are 32 px high with 14 px text. The filters are 28 px high.
 - An icon tile is a card with an 8 px radius: the icon, its name and its size, with the kind (EXE, ICO, IMG…) as a badge in its top right corner: white on black at 60%, so it reads over any icon. The selected tile takes the Active state.
-- A button that leads to something not built yet is dimmed like a disabled one, but keeps its tooltip, "Not Available Yet".
+- A setting not built yet has "Not Available Yet" in place of its control.
 - The primary buttons are Choose Folder, Apply, New Icon and Save to My Icons. My Icons has two on one page, one for each side of its divider, as the WinUI app does.
 
 ---

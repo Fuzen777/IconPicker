@@ -13,8 +13,13 @@ import type { DataMoveReport } from "./bindings/DataMoveReport"
 import type { FolderView } from "./bindings/FolderView"
 import type { IconFileSelection } from "./bindings/IconFileSelection"
 import type { IconTarget } from "./bindings/IconTarget"
+import type { ExeReport } from "./bindings/ExeReport"
+import type { InspectedExe } from "./bindings/InspectedExe"
 import type { LibraryView } from "./bindings/LibraryView"
 import type { OpenMode } from "./bindings/OpenMode"
+import type { PatchChoices } from "./bindings/PatchChoices"
+import type { PatchedAppChange } from "./bindings/PatchedAppChange"
+import type { PatchedAppView } from "./bindings/PatchedAppView"
 import type { RowFilters } from "./bindings/RowFilters"
 import type { SavedIconView } from "./bindings/SavedIconView"
 import type { SettingsView } from "./bindings/SettingsView"
@@ -119,6 +124,29 @@ export const dismissReport = (): Folder => invoke("dismiss_report")
 /** Follows what the app does to the open folder by itself, such as finding its icons. Gives a function that stops it. */
 export function onFolderChanged(receive: (folder: FolderView) => void): () => void {
   const listening = listen<FolderView>("folder-changed", ({ payload }) => receive(payload))
+  return () => void listening.then((stop) => stop())
+}
+
+/** The open folder's exes, starting with the one the icon comes from. Null when the folder was replaced. */
+export const loadPatchChoices = (picker: number, icon: number) =>
+  invoke<PatchChoices | null>("patch_choices", { picker, icon })
+/** Looks at one of the open folder's exes. Null when the folder was replaced. */
+export const inspectPatchableExe = (exe: number) => invoke<InspectedExe | null>("inspect_patchable_exe", { exe })
+/** Gives one of the open folder's exes an icon. */
+export const patchExe = (picker: number, icon: number, exe: number, keepsFullCopy: boolean): Folder =>
+  invoke("patch_exe", { picker, icon, exe, keepsFullCopy })
+
+/** The exes whose own icon was changed. */
+export const loadPatchedApps = () => invoke<PatchedAppView[]>("patched_apps")
+/** Restores an exe, or applies its icon again. Null when it is no longer listed. */
+export const changePatchedApp = (id: string, change: PatchedAppChange) =>
+  invoke<ExeReport | null>("change_patched_app", { id, change })
+export const forgetPatchedApp = (id: string) => invoke<void>("forget_patched_app", { id })
+export const openPatchedAppFolder = (id: string) => invoke<void>("open_patched_app_folder", { id })
+
+/** Follows changes to the list of patched exes. Gives a function that stops it. */
+export function onPatchedAppsChanged(reload: () => void): () => void {
+  const listening = listen("patched-apps-changed", reload)
   return () => void listening.then((stop) => stop())
 }
 

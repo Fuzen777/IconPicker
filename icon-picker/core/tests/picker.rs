@@ -279,3 +279,19 @@ fn applied_icon_is_kept_among_the_recent_ones_as_it_was_called() {
         ("Star", IconBadge::Mine)
     );
 }
+
+#[test]
+fn icons_of_a_changed_file_are_drawn_again() {
+    let (_root, game, _) = game();
+    let mut picker = searched_picker(&game);
+    let before = picker.view();
+    assert_eq!(before.choice, Some(before.icons[0].id));
+
+    picker.redraw(&game.join("GAME.PNG"));
+
+    let after = picker.view();
+    assert_ne!(after.icons[0].id, before.icons[0].id);
+    assert_eq!(after.choice, Some(after.icons[0].id));
+    assert_eq!(after.icons[1..], before.icons[1..]);
+    assert!(!picker.has_user_choice());
+}

@@ -8,7 +8,7 @@ import type { Dialogs } from "./useDialogs"
 const text = strings.myIcons
 
 /** My Icons: the saved icons, the one selected, and the page's builder. */
-export function useMyIcons({ ask, askForText }: Dialogs) {
+export function useMyIcons({ ask, askForText }: Omit<Dialogs, "show">) {
   const builder = useBuilder("myIcons")
   /** None before the first answer. */
   const [icons, setIcons] = useState<SavedIconView[] | null>(null)

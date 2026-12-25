@@ -3,6 +3,7 @@
 //!
 //! Whoever holds a picker runs its folder's search, and stops it once an icon is picked by hand.
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, LazyLock};
@@ -51,6 +52,14 @@ impl CurrentIcon {
         Self {
             id: next_id(),
             state,
+        }
+    }
+
+    /// Has the picture drawn again when it comes from a file that changed.
+    pub fn redraw(&mut self, file: &Path) {
+        let is_from_file = |path: &PathBuf| path.as_os_str().eq_ignore_ascii_case(file);
+        if self.state.icon_path.as_ref().is_some_and(is_from_file) {
+            self.id = next_id();
         }
     }
 }
@@ -382,6 +391,19 @@ impl IconPicker {
 
     pub fn choice(&self) -> Option<&PickerIcon> {
         self.choice.as_ref()
+    }
+
+    /// Has the pictures of a file's icons drawn again, once it changed.
+    pub fn redraw(&mut self, file: &Path) {
+        let mut new_ids = HashMap::new();
+        let module_icons = self.module.iter_mut().flat_map(|module| &mut module.icons);
+        let icons = self.icons.iter_mut().chain(module_icons);
+        for icon in icons.chain(&mut self.choice) {
+            if icon.source().path.as_os_str().eq_ignore_ascii_case(file) {
+                // The choice is also in the list, under the same ID.
+                icon.id = *new_ids.entry(icon.id).or_insert_with(next_id);
+            }
+        }
     }
 
     pub fn has_user_choice(&self) -> bool {

@@ -19,7 +19,7 @@ pub(super) struct AppFolder {
 }
 
 /// Whether the folder holds an .exe with an icon, directly or in a bin-style subfolder.
-pub fn is_app_folder(folder: &Path) -> bool {
+pub(super) fn is_app_folder(folder: &Path) -> bool {
     visit_exes(folder, &FolderListing::read(folder), &mut |exe| {
         if count_icons(&exe.path) > 0 {
             ControlFlow::Break(())
@@ -28,6 +28,24 @@ pub fn is_app_folder(folder: &Path) -> bool {
         }
     })
     .is_break()
+}
+
+/// The .exe files with an icon in the folder and its bin-style subfolders: the least deep first, and among those the one named
+/// like the folder.
+pub fn patchable_exes(folder: &Path) -> Vec<PathBuf> {
+    let mut exes = Vec::new();
+    let _ = visit_exes(folder, &FolderListing::read(folder), &mut |exe| {
+        if count_icons(&exe.path) > 0 {
+            exes.push(exe.path.clone());
+        }
+        ControlFlow::Continue(())
+    });
+    let name = folder_name(folder).to_lowercase();
+    exes.sort_by_cached_key(|exe| {
+        let stem = exe.file_stem().unwrap_or_default().to_string_lossy();
+        (exe.components().count(), stem.to_lowercase() != name)
+    });
+    exes
 }
 
 /// Walks down from a folder and stops at each game or app folder: one with an .exe. Other folders are only searched deeper.
@@ -145,5 +163,29 @@ mod tests {
 
         assert!(result.is_continue());
         assert_eq!(names, ["Game.exe", "GameServer.exe"]);
+    }
+
+    #[test]
+    fn patchable_exes_are_listed_likeliest_first() {
+        let root = tempfile::tempdir().unwrap();
+        let game = root.path().join("Game");
+        let programs = std::env::var_os("ProgramFiles").unwrap();
+        let icon_exe = Path::new(&programs).join(r"dotnet\dotnet.exe");
+        for file in ["Another.exe", "game.exe", "Zero.exe", r"bin\Game.exe"] {
+            let path = game.join(file);
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::copy(&icon_exe, path).unwrap();
+        }
+        fs::write(game.join("Plain.exe"), "x").unwrap();
+
+        let exes = patchable_exes(&game);
+
+        let names = exes.iter().map(|exe| exe.strip_prefix(&game).unwrap());
+        let names: Vec<_> = names.map(|name| name.to_str().unwrap()).collect();
+        assert_eq!(
+            names,
+            ["game.exe", "Another.exe", "Zero.exe", r"bin\Game.exe"]
+        );
+        assert!(is_app_folder(&game));
     }
 }

@@ -21,7 +21,7 @@ use icon_picker_core::icons::{
     count_icons, create_icon_file, extract_icon_file, render_svg,
 };
 use icon_picker_core::patching::{
-    ExeIconOperation, ExeIconOutcome, PatchedAppStore, run_operation,
+    ExeIconOperation, ExeIconOutcome, PatchedAppStore, patch_exe, reapply_icon, restore_exe,
 };
 use icon_picker_core::progress::TaskProgress;
 use icon_picker_core::search::{
@@ -43,6 +43,24 @@ fn main() -> Result<(), Box<dyn Error>> {
         ["data", folder, output] => describe_data(Path::new(folder), output),
         ["move", from, to] => Ok(move_data(Path::new(from), Path::new(to))?),
         ["change", folder, zip, exe] => change_data(Path::new(folder), zip, Path::new(exe)),
+        ["exe", "patch", folder, exe, icon, keeps_copy] => {
+            let store = PatchedAppStore::new(Path::new(folder));
+            let icon = fs::read(icon)?;
+            let outcome = patch_exe(&store, Path::new(exe), &icon, keeps_copy == "copy", refuse);
+            println!("{outcome:?}");
+            Ok(())
+        }
+        ["exe", change @ ("restore" | "reapply"), folder, exe] => {
+            let store = PatchedAppStore::new(Path::new(folder));
+            let app = store.find(Path::new(exe)).ok_or("Not patched.")?;
+            let outcome = if change == "restore" {
+                restore_exe(&store, &app, refuse)
+            } else {
+                reapply_icon(&store, &app, refuse)
+            };
+            println!("{outcome:?}");
+            Ok(())
+        }
         ["apply", folder, target, source] => {
             let job = folder_job(target, Some(source), &[folder])?;
             println!("{:?}", apply_changes(&job, &TaskProgress::default()));
@@ -60,8 +78,12 @@ fn main() -> Result<(), Box<dyn Error>> {
             println!("{outcomes:?}");
             Ok(())
         }
-        _ => Err("Usage: svg <list> <size> <output> | modules <list> <output> | folders <list> <output> | rows <list> <output> | icons <list> <output> | recipes <list> <output> | data <folder> <output> | change <folder> <zip> <exe> | move <folder> <new folder> | apply <folder> <copy or link> <file> | remove <folder> | elevate <app> <jobs folder> <file> <folder>...".into()),
+        _ => Err("Usage: svg <list> <size> <output> | modules <list> <output> | folders <list> <output> | rows <list> <output> | icons <list> <output> | recipes <list> <output> | data <folder> <output> | change <folder> <zip> <exe> | move <folder> <new folder> | exe patch <data folder> <exe> <ico> <copy or icon> | exe <restore or reapply> <data folder> <exe> | apply <folder> <copy or link> <file> | remove <folder> | elevate <app> <jobs folder> <file> <folder>...".into()),
     }
+}
+
+fn refuse(_: &ExeIconOperation) -> ExeIconOutcome {
+    ExeIconOutcome::Refused
 }
 
 /// Gives every folder a file's icon, or removes their icons without one.
@@ -399,14 +421,9 @@ fn change_data(folder: &Path, zip: &str, exe: &Path) -> Result<(), Box<dyn Error
     RecentIconStore::new(folder).add(&built.icon_file, "Récent", Some(&source_path))?;
 
     let patched_apps = PatchedAppStore::new(folder);
-    let draft = patched_apps.prepare(exe, &built.icon_file, true)?;
-    let outcome = run_operation(&ExeIconOperation::Patch {
-        exe: exe.to_path_buf(),
-        icon_file: draft.icon_path.clone(),
-    });
+    let outcome = patch_exe(&patched_apps, exe, &built.icon_file, true, refuse);
     if outcome != ExeIconOutcome::Applied {
         return Err(format!("{outcome:?}").into());
     }
-    patched_apps.commit(draft)?;
     Ok(())
 }

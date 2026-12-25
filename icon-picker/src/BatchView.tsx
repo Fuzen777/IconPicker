@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react"
-import { EyeOff, FolderX, type LucideIcon } from "lucide-react"
+import { EyeOff, FolderX } from "lucide-react"
 import {
   applyIcons,
   cancelSearch,
@@ -18,6 +18,7 @@ import { Button, ToggleButton } from "./Button"
 import { Checkbox } from "./Checkbox"
 import { pickerPanel } from "./columnWidth"
 import type { DialogContent } from "./Dialog"
+import { EmptyState } from "./EmptyState"
 import { Divider } from "./Divider"
 import { PartDropTarget } from "./FileDragOverlay"
 import { IconPickerPanel, Searching, type BuildStart } from "./IconPickerPanel"
@@ -222,17 +223,7 @@ function Progress({ count, searchedCount }: { count: number; searchedCount: numb
 }
 
 function NoRows({ batch, isDeep }: { batch: Batch; isDeep: boolean }) {
-  if (batch.count > 0) return <Empty icon={EyeOff} title={text.allHiddenTitle} text={text.allHidden} />
-  if (batch.isCancelled) return <Empty icon={FolderX} title={text.cancelledTitle} text={text.cancelled} />
-  return <Empty icon={FolderX} title={text.noRowsTitle} text={isDeep ? text.noRowsDeep : text.noRows} />
-}
-
-function Empty({ icon: Icon, title, text }: { icon: LucideIcon; title: string; text: string }) {
-  return (
-    <div className="mx-auto flex h-full max-w-90 flex-col items-center justify-center gap-2 text-center">
-      <Icon size={32} strokeWidth={1.5} aria-hidden className="text-fg-muted" />
-      <h2 className="font-semibold">{title}</h2>
-      <p className="text-fg-secondary">{text}</p>
-    </div>
-  )
+  if (batch.count > 0) return <EmptyState icon={EyeOff} title={text.allHiddenTitle} text={text.allHidden} />
+  if (batch.isCancelled) return <EmptyState icon={FolderX} title={text.cancelledTitle} text={text.cancelled} />
+  return <EmptyState icon={FolderX} title={text.noRowsTitle} text={isDeep ? text.noRowsDeep : text.noRows} />
 }

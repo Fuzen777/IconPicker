@@ -1,21 +1,34 @@
-import { useCallback, useState } from "react"
+import { useCallback, useRef, useState } from "react"
 import { X } from "lucide-react"
-import { applyIcons, dismissReport, pickRecentIcon, removeIcon, removeRecentIcon, retryAsAdmin } from "./api"
+import {
+  applyIcons,
+  dismissReport,
+  loadPatchChoices,
+  patchExe,
+  pickRecentIcon,
+  removeIcon,
+  removeRecentIcon,
+  retryAsAdmin,
+} from "./api"
 import type { FolderView } from "./bindings/FolderView"
 import type { IconView } from "./bindings/IconView"
 import type { SingleView as Single } from "./bindings/SingleView"
-import { Button, UnavailableButton } from "./Button"
+import { Button } from "./Button"
 import { singleColumn } from "./columnWidth"
 import { ContextMenu, type OpenMenu } from "./ContextMenu"
+import type { DialogContent } from "./Dialog"
 import { Divider } from "./Divider"
 import { IconPickerPanel, type BuildStart } from "./IconPickerPanel"
 import { IconPicture } from "./IconPicture"
 import { describeNewIcon, describeState, tooltipOf } from "./iconText"
+import { PatchExeDialog, type PatchAnswer } from "./PatchExeDialog"
 import { menuPlace } from "./placement"
 import { describeReport } from "./report"
+import { ReportMessage } from "./ReportMessage"
 import { StatusMessage } from "./StatusMessage"
 import { strings } from "./strings"
 import { useColumnWidth } from "./useColumnWidth"
+import type { ShowDialog } from "./useDialogs"
 
 const text = strings.single
 
@@ -24,16 +37,21 @@ type SingleViewProps = {
   single: Single
   columnWidth: number
   onColumnWidthChange: (width: number) => void
+  ask: (content: DialogContent) => Promise<boolean>
+  show: ShowDialog
   /** Takes the folder as each action leaves it. */
   onChange: (folder: Promise<FolderView | null>) => Promise<void>
   onBuild: (picker: number, start: BuildStart) => Promise<void>
 }
 
 /** One folder's icon: the current and new ones, and the icons it can take. */
-export function SingleView({ folder, single, columnWidth, onColumnWidthChange, onChange, onBuild }: SingleViewProps) {
+export function SingleView(props: SingleViewProps) {
+  const { folder, single, columnWidth, onColumnWidthChange, ask, show, onChange, onBuild } = props
   const { icon, newIcon, picker, recentIcons } = single
   const { isBusy } = folder
-  const [action, setAction] = useState<"apply" | "remove" | "retry">("apply")
+  const [action, setAction] = useState<"apply" | "remove" | "retry" | "patch">("apply")
+  // Not shown on the button: disabling it would lose the focus the dialog gives back.
+  const isPreparingPatch = useRef(false)
   const { view, divider } = useColumnWidth(singleColumn, columnWidth, onColumnWidthChange)
 
   const run = (name: typeof action, change: Promise<FolderView | null>) => {
@@ -41,17 +59,26 @@ export function SingleView({ folder, single, columnWidth, onColumnWidthChange, o
     void onChange(change)
   }
 
+  const patch = async (icon: number) => {
+    if (isPreparingPatch.current) return
+    isPreparingPatch.current = true
+    const choices = await loadPatchChoices(picker.id, icon).finally(() => (isPreparingPatch.current = false))
+    if (!choices?.exes.length) return
+    const answer = await show<PatchAnswer | null>((close) => <PatchExeDialog choices={choices} onClose={close} />)
+    if (answer) run("patch", patchExe(picker.id, icon, answer.exe, answer.keepsFullCopy))
+  }
+
   const report = folder.report && describeReport(folder.report)
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
       {report && (
-        <StatusMessage {...report} onDismiss={() => void onChange(dismissReport())}>
+        <ReportMessage report={report} ask={ask} onDismiss={() => void onChange(dismissReport())}>
           {report.canRetryAsAdmin && (
             <Button variant="secondary" disabled={isBusy} onClick={() => run("retry", retryAsAdmin())}>
               {strings.report.retryAsAdmin}
             </Button>
           )}
-        </StatusMessage>
+        </ReportMessage>
       )}
       <div ref={view} className="flex min-h-0 flex-1">
         <div
@@ -84,7 +111,16 @@ export function SingleView({ folder, single, columnWidth, onColumnWidthChange, o
             >
               {text.removeIcon}
             </Button>
-            {single.hasPatchableExe && <UnavailableButton label={text.patchExe} />}
+            {single.hasPatchableExe && (
+              <Button
+                variant="secondary"
+                disabled={newIcon === null || isBusy}
+                isLoading={isBusy && action === "patch"}
+                onClick={() => void patch(newIcon!.id)}
+              >
+                {text.patchExe}
+              </Button>
+            )}
           </div>
           {recentIcons.length > 0 && (
             <RecentIcons

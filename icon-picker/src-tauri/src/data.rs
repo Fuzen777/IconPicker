@@ -2,12 +2,14 @@
 
 use std::collections::HashMap;
 use std::io;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::SystemTime;
 
 use icon_picker_core::builder::{BuiltInLibrary, MyIconsStore, SavedIcon};
+use icon_picker_core::icons::{IconSource, IconSourceKind};
 use icon_picker_core::launch::DataMoveRequest;
+use icon_picker_core::patching::{PatchedApp, PatchedAppStore};
 use icon_picker_core::picker::next_id;
 use icon_picker_core::storage::{
     BuiltIconCache, DataLocation, DataMoveError, ErrorLog, JOBS_FOLDER_NAME, RecentIconStore,
@@ -19,11 +21,43 @@ use ts_rs::TS;
 /// Microsoft's Fluent icons, which the app holds in itself.
 static BUILT_IN_ICONS: &[u8] = include_bytes!("../../../src/IconPicker.App/Assets/FluentIcons.zip");
 
+/// What the page knows the pictures of a list by.
+#[derive(Default)]
+struct PictureIds(Mutex<HashMap<String, (u64, Option<SystemTime>)>>);
+
+impl PictureIds {
+    fn lock(&self) -> MutexGuard<'_, HashMap<String, (u64, Option<SystemTime>)>> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// The ID of an entry's picture: another one once the file it shows was written again, since the web view keeps those it
+    /// drew.
+    fn of(&self, entry: &str, file: &Path) -> u64 {
+        let written = file.metadata().and_then(|file| file.modified()).ok();
+        let mut pictures = self.lock();
+        match pictures.get(entry) {
+            Some((picture, own)) if *own == written => *picture,
+            _ => {
+                let picture = next_id();
+                pictures.insert(entry.to_owned(), (picture, written));
+                picture
+            }
+        }
+    }
+
+    /// The entry a picture shows.
+    fn entry(&self, picture: u64) -> Option<String> {
+        let pictures = self.lock();
+        let (entry, _) = pictures.iter().find(|(_, (own, _))| *own == picture)?;
+        Some(entry.clone())
+    }
+}
+
 /// The saved icons, and what the page knows their pictures by.
 pub struct MyIcons {
     store: Mutex<MyIconsStore>,
-    /// By the icon's ID: the picture's own ID, and when the file it shows was written.
-    pictures: Mutex<HashMap<String, (u64, Option<SystemTime>)>>,
+    /// By the icon's ID.
+    pictures: PictureIds,
 }
 
 impl MyIcons {
@@ -32,32 +66,49 @@ impl MyIcons {
         self.store.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    fn pictures(&self) -> MutexGuard<'_, HashMap<String, (u64, Option<SystemTime>)>> {
-        self.pictures.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-
-    /// The ID of an icon's picture: another one once the icon was saved again, since the web view keeps those it drew.
+    /// The ID of an icon's picture.
     pub fn picture_of(&self, icon: &SavedIcon) -> u64 {
-        let preview = icon.preview_path().metadata();
-        let written = preview.and_then(|preview| preview.modified()).ok();
-        let mut pictures = self.pictures();
-        match pictures.get(&icon.id) {
-            Some((picture, own)) if *own == written => *picture,
-            _ => {
-                let picture = next_id();
-                pictures.insert(icon.id.clone(), (picture, written));
-                picture
-            }
-        }
+        self.pictures.of(&icon.id, &icon.preview_path())
     }
 
     /// The saved icon a picture shows.
     pub fn with_picture(&self, picture: u64) -> Option<SavedIcon> {
-        let pictures = self.pictures();
-        let (id, _) = pictures.iter().find(|(_, (own, _))| *own == picture)?;
-        let id = id.clone();
-        drop(pictures);
-        self.store().find(&id)
+        self.store().find(&self.pictures.entry(picture)?)
+    }
+}
+
+/// The exes whose own icon was changed, and what the page knows their pictures by.
+pub struct PatchedApps {
+    pub store: PatchedAppStore,
+    /// By the app's ID.
+    pictures: PictureIds,
+    changing: Mutex<()>,
+}
+
+impl PatchedApps {
+    /// Held while an exe is changed or forgotten, so what is saved for it stays that of one change.
+    pub fn start_change(&self) -> MutexGuard<'_, ()> {
+        self.changing.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// The ID of an app's picture.
+    pub fn picture_of(&self, app: &PatchedApp) -> u64 {
+        self.pictures.of(&app.id, &self.shown_icon(app).path)
+    }
+
+    /// The icon a picture shows.
+    pub fn with_picture(&self, picture: u64) -> Option<IconSource> {
+        let app = self.store.with_id(&self.pictures.entry(picture)?)?;
+        Some(self.shown_icon(&app))
+    }
+
+    /// The exe's icon as it is now, or the original saved for it once the exe is gone.
+    fn shown_icon(&self, app: &PatchedApp) -> IconSource {
+        if app.exe_path.is_file() {
+            IconSource::new(app.exe_path.clone(), IconSourceKind::Module)
+        } else {
+            IconSource::new(self.store.original_icon_path(app), IconSourceKind::IconFile)
+        }
     }
 }
 
@@ -66,6 +117,7 @@ pub struct AppData {
     pub log: ErrorLog,
     pub recent_icons: RecentIconStore,
     pub my_icons: MyIcons,
+    pub patched_apps: PatchedApps,
     pub built_icons: BuiltIconCache,
     pub built_in_icons: BuiltInLibrary,
     settings: Mutex<SettingsStore>,
@@ -81,7 +133,12 @@ impl AppData {
             recent_icons,
             my_icons: MyIcons {
                 store: Mutex::new(MyIconsStore::new(&folder)),
-                pictures: Mutex::default(),
+                pictures: PictureIds::default(),
+            },
+            patched_apps: PatchedApps {
+                store: PatchedAppStore::new(&folder),
+                pictures: PictureIds::default(),
+                changing: Mutex::default(),
             },
             built_icons: BuiltIconCache::new(&folder),
             built_in_icons: BuiltInLibrary::new(BUILT_IN_ICONS),

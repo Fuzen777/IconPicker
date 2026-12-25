@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 use std::ptr;
 
 use serde::{Deserialize, Serialize};
+use ts_rs::TS;
 use windows_sys::Win32::Foundation::{CloseHandle, ERROR_LOCK_VIOLATION, ERROR_SHARING_VIOLATION};
 use windows_sys::Win32::Storage::FileSystem::{
     REPLACEFILE_IGNORE_MERGE_ERRORS, REPLACEFILE_WRITE_THROUGH, ReplaceFileW,
@@ -52,28 +53,38 @@ impl ExeIconOperation {
 }
 
 /// What happened to one exe.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", tag = "result", content = "message")]
+#[ts(export)]
 pub enum ExeIconOutcome {
     Applied,
     /// The app is running; it has to be closed first.
     Running,
     /// Windows refused access; an elevated copy may manage.
     Refused,
+    /// Administrator rights were asked for and not granted.
+    AdminDeclined,
     /// The exe has no icon to replace.
     NoIcon,
     /// The exe carries data after its code, which Windows' resource editor would drop.
     AppendedData,
     /// The exe, or the file to change it from, is gone.
     Missing,
+    /// The exe changed since it was patched, so what was saved for it is of an older version.
+    Changed,
     /// With Windows' own message.
     Failed(String),
+    /// The exe has its new icon, but the app couldn't note it, with Windows' own message.
+    NotRecorded(String),
 }
 
 /// What there is to know before an exe is changed.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
 pub struct ExeInspection {
     /// The exe's size in bytes, which a full copy takes.
+    #[ts(type = "number")]
     pub size: u64,
     pub has_icon: bool,
     /// It carries a signature, which a patch breaks.
@@ -186,7 +197,8 @@ fn replace(
     temporary.push(TEMPORARY_SUFFIX);
     let temporary = PathBuf::from(temporary);
     let result = write_replacement(&temporary).and_then(|()| swap_in(exe, &temporary));
-    if temporary.is_file() {
+    // Never the last file left of the exe.
+    if temporary.is_file() && exe.is_file() {
         // A copy that can't be deleted stays beside the exe: harmless, and replaced by the next attempt.
         let _ = win32::clear_attributes(&temporary).and_then(|()| fs::remove_file(&temporary));
     }
@@ -205,10 +217,15 @@ fn swap_in(exe: &Path, replacement: &Path) -> io::Result<()> {
             ptr::null(),
         )
     };
-    if is_replaced == 0 {
-        return Err(io::Error::last_os_error());
+    if is_replaced != 0 {
+        return Ok(());
     }
-    Ok(())
+    let error = io::Error::last_os_error();
+    // Windows can take the old exe away and then fail to give the new one its name.
+    if matches!(exe.try_exists(), Ok(false)) && replacement.is_file() {
+        return fs::rename(replacement, exe);
+    }
+    Err(error)
 }
 
 /// Whether a running process was started from the exe. Uses limited query rights, which also work on elevated processes.

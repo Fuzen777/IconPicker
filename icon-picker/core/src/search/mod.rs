@@ -13,7 +13,7 @@ mod rows;
 mod rules;
 mod version_info;
 
-pub use apps::is_app_folder;
+pub use apps::patchable_exes;
 pub use candidate::IconCandidate;
 pub use candidates::{
     MAXIMUM_SEARCHED_SVG_SIZE, OPENED_VECTOR_LIMIT, VECTOR_SIZE, find_candidates, inspect_file,

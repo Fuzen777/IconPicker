@@ -5,6 +5,7 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
+use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 use ts_rs::TS;
@@ -33,30 +34,36 @@ pub enum IconChange {
         folder: PathBuf,
         shortcut: Option<PathBuf>,
     },
-    ExeIcon {
-        operation: ExeIconOperation,
-    },
 }
 
 impl IconChange {
-    /// The folder whose icon changes, and the shortcut that shows it too. None for an exe's own icon.
-    pub fn folder(&self) -> Option<(&Path, Option<&Path>)> {
+    /// The folder whose icon changes, and the shortcut that shows it too.
+    pub fn folder(&self) -> (&Path, Option<&Path>) {
         match self {
             Self::SetFolderIcon {
                 folder, shortcut, ..
             }
-            | Self::RemoveFolderIcon { folder, shortcut } => Some((folder, shortcut.as_deref())),
-            Self::ExeIcon { .. } => None,
+            | Self::RemoveFolderIcon { folder, shortcut } => (folder, shortcut.as_deref()),
         }
     }
 }
 
-/// What an elevated copy is asked to do.
+/// Icon changes, and how to make them.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ApplyJob {
     pub target: IconTarget,
     pub changes: Vec<IconChange>,
+}
+
+/// What an elevated copy is asked to do.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ElevatedJob {
+    /// Answered with a `ChangeOutcome` for each change.
+    ChangeIcons(ApplyJob),
+    /// Answered with an `ExeIconOutcome`.
+    ChangeExe(ExeIconOperation),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -106,7 +113,7 @@ fn run_job(
         } else {
             ChangeOutcome::Failed {
                 problem: None,
-                message: "Not an existing folder or .exe file.".to_owned(),
+                message: "Not an existing folder.".to_owned(),
             }
         });
     }
@@ -125,16 +132,6 @@ fn apply_change(change: &IconChange, target: IconTarget) -> ChangeOutcome {
         } => set_folder_icon(folder, source, shortcut.as_deref(), target).map(|()| true),
         IconChange::RemoveFolderIcon { folder, shortcut } => {
             remove_icon(folder, shortcut.as_deref()).map_err(IconSourceError::Io)
-        }
-        IconChange::ExeIcon { operation } => {
-            return match run_operation(operation) {
-                ExeIconOutcome::Applied => ChangeOutcome::Applied,
-                ExeIconOutcome::Refused => ChangeOutcome::Refused,
-                other => ChangeOutcome::Failed {
-                    problem: None,
-                    message: format!("{other:?}"),
-                },
-            };
         }
     };
     match result {
@@ -173,13 +170,34 @@ fn remove_icon(folder: &Path, shortcut: Option<&Path>) -> io::Result<bool> {
     Ok(is_folder_changed || is_shortcut_changed)
 }
 
-/// Hands changes to an elevated copy of `program`, waits for it and gives their outcomes in order. The job and its result,
-/// kept in `jobs_folder` meanwhile, are deleted afterwards.
+/// Hands changes to an elevated copy of `program`, waits for it and gives their outcomes in order.
 pub fn apply_changes_elevated(
     program: &Path,
     jobs_folder: &Path,
     job: &ApplyJob,
 ) -> Result<Vec<ChangeOutcome>, ElevatedRunError> {
+    run_job_elevated(program, jobs_folder, &ElevatedJob::ChangeIcons(job.clone()))
+}
+
+/// Hands a change to an exe to an elevated copy of `program`, waits for it and gives its outcome.
+pub fn change_exe_elevated(
+    program: &Path,
+    jobs_folder: &Path,
+    operation: &ExeIconOperation,
+) -> Result<ExeIconOutcome, ElevatedRunError> {
+    run_job_elevated(
+        program,
+        jobs_folder,
+        &ElevatedJob::ChangeExe(operation.clone()),
+    )
+}
+
+/// The job and its result, kept in `jobs_folder` meanwhile, are deleted afterwards.
+fn run_job_elevated<T: DeserializeOwned>(
+    program: &Path,
+    jobs_folder: &Path,
+    job: &ElevatedJob,
+) -> Result<T, ElevatedRunError> {
     fs::create_dir_all(jobs_folder)?;
     let stamp = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -201,9 +219,17 @@ pub fn apply_changes_elevated(
 /// Runs in the elevated copy: makes the changes in the job file and writes their outcomes beside it. Only existing folders,
 /// shortcuts to folders and existing .exe files are touched, by full path.
 pub fn run_job_file(job_path: &Path) -> io::Result<()> {
-    let job: ApplyJob = serde_json::from_slice(&fs::read(job_path)?)?;
-    let outcomes = run_job(&job, &TaskProgress::default(), is_valid);
-    fs::write(result_path(job_path), serde_json::to_vec(&outcomes)?)
+    let result = match serde_json::from_slice(&fs::read(job_path)?)? {
+        ElevatedJob::ChangeIcons(job) => {
+            serde_json::to_vec(&run_job(&job, &TaskProgress::default(), is_valid))
+        }
+        ElevatedJob::ChangeExe(operation) => serde_json::to_vec(&if is_valid_exe(&operation) {
+            run_operation(&operation)
+        } else {
+            ExeIconOutcome::Failed("Not an existing .exe file.".to_owned())
+        }),
+    };
+    fs::write(result_path(job_path), result?)
 }
 
 fn result_path(job_path: &Path) -> PathBuf {
@@ -224,12 +250,13 @@ fn is_valid(change: &IconChange) -> bool {
             shortcut,
         } => source.path.is_absolute() && is_folder(folder, shortcut.as_deref()),
         IconChange::RemoveFolderIcon { folder, shortcut } => is_folder(folder, shortcut.as_deref()),
-        IconChange::ExeIcon { operation } => {
-            let (exe, input) = operation.paths();
-            let is_exe = exe
-                .extension()
-                .is_some_and(|extension| extension.eq_ignore_ascii_case("exe"));
-            is_exe && exe.is_absolute() && exe.is_file() && input.is_absolute() && input.is_file()
-        }
     }
+}
+
+fn is_valid_exe(operation: &ExeIconOperation) -> bool {
+    let (exe, input) = operation.paths();
+    let is_exe = exe
+        .extension()
+        .is_some_and(|extension| extension.eq_ignore_ascii_case("exe"));
+    is_exe && exe.is_absolute() && exe.is_file() && input.is_absolute() && input.is_file()
 }

@@ -11,6 +11,7 @@ import { Searching, type BuildStart } from "./IconPickerPanel"
 import { SegmentedControl } from "./SegmentedControl"
 import { SingleView } from "./SingleView"
 import { strings } from "./strings"
+import type { ShowDialog } from "./useDialogs"
 
 const text = strings.folder
 
@@ -26,6 +27,7 @@ type FolderPageProps = {
   onSwitchMode: (mode: OpenMode) => void
   onSearchDeep: (isDeep: boolean) => void
   ask: (content: DialogContent) => Promise<boolean>
+  show: ShowDialog
   /** Takes the folder as each action leaves it. */
   onChange: (folder: Promise<FolderView | null>) => Promise<void>
   /** Opens the saved and built-in icons, or the builder, for one of its pickers. */
@@ -86,6 +88,8 @@ export function FolderPage(props: FolderPageProps) {
           single={folder.single}
           columnWidth={props.columnWidth}
           onColumnWidthChange={props.onColumnWidthChange}
+          ask={props.ask}
+          show={props.show}
           onChange={onChange}
           onBuild={props.onBuild}
         />

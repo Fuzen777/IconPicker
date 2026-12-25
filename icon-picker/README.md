@@ -2,7 +2,7 @@
 
 The next version of Icon Picker, moving from WinUI to Rust and Tauri 2 (Koma `ICON-007`). It isn't the app people install yet: that one is in `../src`.
 
-Built so far: the window with its tabs, Home, Settings, Single and Batch with their icon picker, the libraries, and My Icons with the icon builder. Not built yet: Patched Apps and changing an exe's icon, and the right-click entry. A button that leads to one of them is dimmed and says Not Available Yet.
+Built so far: the window with its tabs, Home, Settings, Single and Batch with their icon picker, the libraries, My Icons with the icon builder, and changing an exe's own icon with Patched Apps. Not built yet: the right-click entry, which Settings says.
 
 ## Layout
 
@@ -45,6 +45,8 @@ Every build keeps its settings in `%LocalAppData%\Icon Picker Development`, apar
 
 All need Python with Playwright and run one at a time. They run a copy of the exe with its own data, in a temporary folder beside it, and every folder they change is in there. Close the app first: a copy already open would take their launches.
 
+`python smoke/patched_apps.py <the built exe>` changes the icon of made-up apps, all copies of a signed exe in its temporary folder: the dialog's choices and warnings, a restore that gives back the exact original, an update followed by Reapply, a running exe, a missing one, and Forget. `--elevate` and `--screenshots <folder>` do the same as above.
+
 ## Comparison With the Current App
 
 The SVGs come from the PC the comparison runs on and aren't kept here. It needs a folder holding `all.txt`, one SVG's full path per line.
@@ -67,6 +69,8 @@ Both programs also take:
 - `apply <folder> <copy or link> <file>` and `remove <folder>`, which change a folder's icon. Only give them test folders.
 
 The Rust program's `elevate <app> <jobs folder> <file> <folder>...` gives several folders an icon, first as the user, then through one elevated copy of the app.
+
+`python comparison/compare_exes.py <the Rust program> <the current app's program> <an empty folder> <an .ico> <exe>...` patches copies of exes with both programs' `exe` command and compares the files byte for byte. Each app also applies again and restores what the other patched. Then it ends the Rust program at 40 moments of a patch and checks that a whole exe is always there. The exes given are only read.
 
 Only give `change` a copy of a data folder and of an exe. To check that both apps read each other's files, change the copy with one program, then run `data` with both and compare. The current app also writes values it works out from a style, such as `ClampedScale`, which can be ignored. The Rust program's `move <folder> <new folder>` moves a copy as going portable does.
 
