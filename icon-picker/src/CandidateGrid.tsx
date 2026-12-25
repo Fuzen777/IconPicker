@@ -56,7 +56,7 @@ export function CandidateGrid({ view, selected, onSelect }: CandidateGridProps) 
               role="option"
               aria-selected={index === selected}
               onClick={() => onSelect(index)}
-              className="absolute flex flex-col items-center gap-1 rounded-lg p-2 text-xs text-fg-secondary outline-signature hover:bg-control hover:text-fg focus-visible:outline-2 aria-selected:bg-active aria-selected:text-fg"
+              className="absolute flex flex-col items-center gap-1 rounded-lg p-2 text-xs text-fg-secondary outline-signature-text hover:bg-control hover:text-fg focus-visible:outline-2 aria-selected:bg-active aria-selected:text-fg"
               style={{ left, top, width: TILE_WIDTH - 4, height: TILE_HEIGHT - 4 }}
             >
               <img

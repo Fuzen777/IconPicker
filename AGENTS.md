@@ -16,6 +16,7 @@ title: AGENTS
 - Keep the on-disk format compatible with the script: a copied icon is `folder-icon.ico` (hidden, system) referenced as `IconResource=folder-icon.ico,0`.
 - Meta files (docs, scripts) go at the project root. `src/` holds only what ends up in the build, `tests/` the tests and their fixtures.
 - After implementing a feature, update [FEATURES](./FEATURES.md).
+- The look of the Rust version (`icon-picker`) is settled in [DESIGN](./DESIGN.md): read it before touching its UI.
 
 ## Layout
 
