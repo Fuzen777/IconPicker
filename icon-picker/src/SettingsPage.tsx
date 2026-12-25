@@ -112,7 +112,7 @@ export function SettingsPage({ settings, onThemeChange, onIconTargetChange, ask 
   )
 }
 
-const NotBuilt = () => <span className="shrink-0 text-xs text-fg-muted">{text.notBuilt}</span>
+const NotBuilt = () => <span className="shrink-0 text-xs text-fg-muted">{strings.notAvailable}</span>
 
 type ControlNames = { "aria-labelledby": string; "aria-describedby": string }
 

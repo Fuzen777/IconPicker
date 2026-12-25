@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "single-mode-with-real-windows-actions",
+  "title": "Single Mode With Real Windows Actions",
+  "steps": "Use the development build on a test folder.\n\n1. Press Browse and choose a picture, then again and choose an .exe or .dll holding several icons.\n2. Drag a picture, then several files at once, from the file manager onto the page.\n3. Apply an icon and look at the folder in Explorer and in another file manager.\n4. Drag the divider between the two columns.",
+  "expected": "1. The picture is picked at once. The file with several icons shows them all, and Back to the Folder's Icons returns with the pick on top.\n2. The page shows \"Use as Icon\" while dragging. The files join the top of the list and the first one is picked.\n3. The folder shows the new icon, after F5 at most.\n4. The column grows by whole recent icons and keeps its width after a restart.",
+  "tasks": [
+    "ICON-011"
+  ],
+  "runs": [
+    {
+      "id": "fb265ee6-73f5-4a2d-89d0-1e58b2df9f81",
+      "result": "partial",
+      "evidence": "On the release build: drops with simulated drag events, the divider with simulated pointer events and its width after a restart, and Browse opened and cancelled. Windows' shell API gives a test folder's applied icon. Not run: choosing a file in Browse, a real mouse drag, and an Explorer window.",
+      "author": "Claude",
+      "author_type": "agent",
+      "ran_at": "2026-12-25T08:05:16Z"
+    }
+  ],
+  "created_at": "2026-12-25T08:05:16Z",
+  "updated_at": "2026-12-25T08:05:16Z"
+}

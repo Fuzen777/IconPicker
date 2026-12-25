@@ -10,7 +10,7 @@ export function FileDragOverlay({ action }: { action: FileAction }) {
   if (action === "openFolder") {
     return <DropTarget className="top-0 bg-page/70" icon={FolderOpen} label={strings.files.openFolder} />
   }
-  return action === "nowhere" ? <Notice text={strings.files.nowhere} /> : null
+  return action === "none" ? null : <Notice text={strings.files[action]} />
 }
 
 function DropTarget({ className, icon: Icon, label }: { className: string; icon: LucideIcon; label: string }) {

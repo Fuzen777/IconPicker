@@ -7,6 +7,9 @@ use std::io::{BufWriter, Write};
 use std::path::Path;
 use std::time::Instant;
 
+use icon_picker_core::applying::{
+    ApplyJob, IconChange, IconTarget, apply_changes, apply_changes_elevated,
+};
 use icon_picker_core::builder::{
     BuiltIcon, BuiltInIconStyle, BuiltInLibrary, GlyphSource, IconShape, IconStyle, MyIconsStore,
     build_icon, compose_icon, shows_own_folder_icon,
@@ -37,8 +40,56 @@ fn main() -> Result<(), Box<dyn Error>> {
         ["data", folder, output] => describe_data(Path::new(folder), output),
         ["move", from, to] => Ok(move_data(Path::new(from), Path::new(to))?),
         ["change", folder, zip, exe] => change_data(Path::new(folder), zip, Path::new(exe)),
-        _ => Err("Usage: svg <list> <size> <output> | modules <list> <output> | folders <list> <output> | icons <list> <output> | recipes <list> <output> | data <folder> <output> | change <folder> <zip> <exe> | move <folder> <new folder>".into()),
+        ["apply", folder, target, source] => {
+            let job = folder_job(target, Some(source), &[folder])?;
+            println!("{:?}", apply_changes(&job, &TaskProgress::default()));
+            Ok(())
+        }
+        ["remove", folder] => {
+            let job = folder_job("copy", None, &[folder])?;
+            println!("{:?}", apply_changes(&job, &TaskProgress::default()));
+            Ok(())
+        }
+        ["elevate", program, jobs_folder, source, ref folders @ ..] => {
+            let job = folder_job("copy", Some(source), folders)?;
+            println!("{:?}", apply_changes(&job, &TaskProgress::default()));
+            let outcomes = apply_changes_elevated(Path::new(program), Path::new(jobs_folder), &job)?;
+            println!("{outcomes:?}");
+            Ok(())
+        }
+        _ => Err("Usage: svg <list> <size> <output> | modules <list> <output> | folders <list> <output> | icons <list> <output> | recipes <list> <output> | data <folder> <output> | change <folder> <zip> <exe> | move <folder> <new folder> | apply <folder> <copy or link> <file> | remove <folder> | elevate <app> <jobs folder> <file> <folder>...".into()),
     }
+}
+
+/// Gives every folder a file's icon, or removes their icons without one.
+fn folder_job(
+    target: &str,
+    source: Option<&str>,
+    folders: &[&str],
+) -> Result<ApplyJob, Box<dyn Error>> {
+    let source = source.map(|path| {
+        let kind = IconSourceKind::of_file(Path::new(path)).ok_or("That file has no icon.")?;
+        Ok::<_, Box<dyn Error>>(IconSource::new(path.into(), kind))
+    });
+    let source = source.transpose()?;
+    let changes = folders.iter().map(|folder| match &source {
+        Some(source) => IconChange::SetFolderIcon {
+            folder: folder.into(),
+            source: source.clone(),
+            shortcut: None,
+        },
+        None => IconChange::RemoveFolderIcon {
+            folder: folder.into(),
+            shortcut: None,
+        },
+    });
+    Ok(ApplyJob {
+        target: match target {
+            "link" => IconTarget::Link,
+            _ => IconTarget::Copy,
+        },
+        changes: changes.collect(),
+    })
 }
 
 fn draw_svgs(list: &str, size: u32, output: &str) -> Result<(), Box<dyn Error>> {

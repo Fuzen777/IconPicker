@@ -80,7 +80,9 @@ title: AGENTS
 - A second launch leaves its folder in `RequestedFolder` and emits `folder-requested`. The page takes it with `take_requested_folder`, once at start and at each event, so a folder asked for while the page loads isn't lost.
 - `src/api.ts` is the only UI file that calls Tauri, and `src/strings.ts` holds every UI text. The one text outside it is `failure.rs`'s, for when the app can't start.
 - Dialogs go through `useDialogs` in `App.tsx`, one at a time. While one is open, the rest of the window is `inert`, except the window buttons.
-- A page or setting that isn't built says so in plain words instead of showing a control that does nothing.
+- The open folder belongs to `Session` (`session.rs`), not to the page: another page leaves its search running and its picks as they were. Every command in `folder.rs` gives the whole folder as it is afterwards (`FolderView`), and work that goes on by itself sends it with `folder-changed`. Answers and events can cross, so each view has a growing `version` and the page keeps the highest.
+- `IconPicker` (`core/src/picker.rs`) and `IconPickerPanel.tsx` know nothing of Single: Batch gives each row a picker of its own. The page names icons and pickers by ID, never by path. An ID is never used twice, not even after a restart, since the web view keeps the pictures it drew by their ID.
+- A page or setting that isn't built says so in plain words. A button that leads to one is an `UnavailableButton`: dimmed, with "Not Available Yet" as its tooltip.
 
 <!-- koma:start -->
 ## Issue Tracking (Koma)

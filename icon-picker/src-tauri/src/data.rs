@@ -6,7 +6,8 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use icon_picker_core::launch::DataMoveRequest;
 use icon_picker_core::storage::{
-    DataLocation, DataMoveError, ErrorLog, JOBS_FOLDER_NAME, SettingsStore, WEB_VIEW_FOLDER_NAME,
+    DataLocation, DataMoveError, ErrorLog, JOBS_FOLDER_NAME, RecentIconStore, SettingsStore,
+    WEB_VIEW_FOLDER_NAME,
 };
 use serde::Serialize;
 use ts_rs::TS;
@@ -14,13 +15,18 @@ use ts_rs::TS;
 pub struct AppData {
     pub location: DataLocation,
     pub log: ErrorLog,
+    pub recent_icons: RecentIconStore,
     settings: Mutex<SettingsStore>,
 }
 
 impl AppData {
     pub fn open(location: DataLocation) -> io::Result<Self> {
         let folder = location.folder();
+        let recent_icons = RecentIconStore::new(&folder);
+        // Now, while none of them can be picked yet.
+        recent_icons.delete_unlisted();
         Ok(Self {
+            recent_icons,
             log: ErrorLog::new(&folder),
             settings: Mutex::new(SettingsStore::load(&folder)?),
             location,

@@ -11,6 +11,7 @@ pub mod folders;
 pub mod icons;
 pub mod launch;
 pub mod patching;
+pub mod picker;
 mod processes;
 pub mod progress;
 pub mod search;

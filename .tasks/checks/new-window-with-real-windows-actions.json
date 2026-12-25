@@ -7,7 +7,16 @@
   "tasks": [
     "ICON-010"
   ],
-  "runs": [],
+  "runs": [
+    {
+      "id": "3573aba7-7e7b-4b88-92f1-e8f04c0fab97",
+      "result": "passed",
+      "evidence": "Recorded by Claude from Fuzen's message of 2026-12-25, not run by Claude. Asked to try the new window (Windows theme switch, folder and picture drops, Choose Folder, Snap Layouts and dragging the title bar, Restart Explorer), Fuzen answered: \"Everything is working.\"",
+      "author": "Claude",
+      "author_type": "agent",
+      "ran_at": "2026-12-25T07:28:38Z"
+    }
+  ],
   "created_at": "2026-12-25T06:32:23Z",
-  "updated_at": "2026-12-25T06:32:23Z"
+  "updated_at": "2026-12-25T07:28:38Z"
 }

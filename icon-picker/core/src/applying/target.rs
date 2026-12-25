@@ -55,8 +55,8 @@ pub fn plan_icon(
     })
 }
 
-/// The path from the folder to the file, when the icon can be linked.
-fn link_path(folder: &Path, source: &IconSource, target: IconTarget) -> Option<PathBuf> {
+/// The path from the folder to the file, when the icon will be linked.
+pub fn link_path(folder: &Path, source: &IconSource, target: IconTarget) -> Option<PathBuf> {
     if target == IconTarget::Copy || source.kind.is_converted() || source.is_app_data {
         return None;
     }

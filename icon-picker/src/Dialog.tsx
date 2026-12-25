@@ -7,6 +7,8 @@ export type DialogContent = {
   body: string
   /** The confirming action. Without one, the dialog only says something. */
   confirm?: string
+  /** Confirming loses something. */
+  isDestructive?: boolean
 }
 
 type DialogProps = { content: DialogContent; onClose: (isConfirmed: boolean) => void }
@@ -47,7 +49,7 @@ export function Dialog({ content, onClose }: DialogProps) {
             {content.confirm ? strings.cancel : strings.ok}
           </Button>
           {content.confirm && (
-            <Button variant="primary" onClick={() => onClose(true)}>
+            <Button variant={content.isDestructive ? "danger" : "primary"} onClick={() => onClose(true)}>
               {content.confirm}
             </Button>
           )}

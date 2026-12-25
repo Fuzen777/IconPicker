@@ -19,7 +19,7 @@ pub(super) struct AppFolder {
 }
 
 /// Whether the folder holds an .exe with an icon, directly or in a bin-style subfolder.
-pub(super) fn is_app_folder(folder: &Path) -> bool {
+pub fn is_app_folder(folder: &Path) -> bool {
     visit_exes(folder, &FolderListing::read(folder), &mut |exe| {
         if count_icons(&exe.path) > 0 {
             ControlFlow::Break(())

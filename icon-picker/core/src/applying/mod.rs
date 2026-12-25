@@ -9,4 +9,4 @@ pub use job::{
     run_job_file,
 };
 pub use selection::IconFileSelection;
-pub use target::{IconTarget, links_into_version_folder, plan_icon, will_link};
+pub use target::{IconTarget, link_path, links_into_version_folder, plan_icon, will_link};

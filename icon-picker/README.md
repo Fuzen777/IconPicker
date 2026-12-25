@@ -2,7 +2,7 @@
 
 The next version of Icon Picker, moving from WinUI to Rust and Tauri 2 (Koma `ICON-007`). It isn't the app people install yet: that one is in `../src`.
 
-Built so far: the window with its tabs, Home, Settings, and a plain list of a folder's icons that can set or remove the folder's own. Not built yet: Single and Batch as the current app has them, My Icons, Patched Apps, the libraries and the right-click entry.
+Built so far: the window with its tabs, Home, Settings, and Single with its icon picker. Not built yet: Batch, My Icons and the builder, Patched Apps and changing an exe's icon, the libraries and the right-click entry. A button that leads to one of them is dimmed and says Not Available Yet.
 
 ## Layout
 
@@ -10,7 +10,7 @@ Built so far: the window with its tabs, Home, Settings, and a plain list of a fo
 | --- | --- |
 | `core` | Finding and ranking icons, SVGs, folder icons, shortcuts, exe icons, the clipboard, applying changes (elevated or not), settings and the data folder, without any UI. |
 | `core/tests` | The current app's tests, ported. They only change copies in temporary folders. |
-| `src-tauri` | The window, its commands, starting and restarting. Its folder listing (`session.rs`) only fills the grid: the core's search isn't connected to the UI yet. |
+| `src-tauri` | The window, its commands, starting and restarting. `session.rs` holds the open folder, whatever page shows, and `folder.rs` its commands and its search. |
 | `src` | The UI. `src/bindings` is generated from the Rust types by `cargo test`. |
 | `comparison` | Draws, extracts, searches and keeps data with both apps' code, to compare them. |
 | `smoke` | Drives the real window. |
@@ -37,7 +37,7 @@ Every build keeps its settings in `%LocalAppData%\Icon Picker Development`, apar
 
 `python smoke/shell.py <the built exe>` checks the settings and the window's place surviving a restart, a second launch with and without a folder, the themes, a narrow window, and moving the data next to the app and back. `--screenshots <folder>` also saves pictures of the pages.
 
-`python smoke/window.py <the built exe> <a folder with many icons>` opens the app and tries Ctrl+V of copied files, setting and removing a folder icon, a refused folder and scrolling. `--elevate` also runs the administrator retry, and `--drop` drags a file onto the window with the real mouse once the PC has been idle for 45 seconds. The drop itself hasn't run yet: the PC was in use each time.
+`python smoke/window.py <the built exe> <a folder with many icons>` makes a test library and drives Single through it: Ctrl+V, simulated drops, picks, Browse, shortcuts, applying and removing, recent icons and the divider surviving a restart, a refused folder, and scrolling. The folder with many icons is only searched. `--elevate` also runs the administrator retry, and `--drop` drags a file onto the window with the real mouse once the PC has been idle for 45 seconds. The real drop hasn't run yet: the PC was in use each time. `--screenshots <folder>` saves pictures.
 
 Both need Python with Playwright. They run a copy of the exe with its own data, in a temporary folder beside it, and every folder they change is in there. Close the app first: a copy already open would take their launches.
 
@@ -58,6 +58,10 @@ Both programs also take:
 - `recipes <list> <output>`, which draws built icons at every size to `<output>.rgba`. Each line of the list is a file, a tab, then a style as `recipe.json` holds it.
 - `data <folder> <output>`, which writes everything a data folder holds.
 - `change <folder> <zip> <exe>`, which changes a data folder in every way the app does. `<zip>` is the app's `FluentIcons.zip`, and `<exe>` gets another icon.
+
+- `apply <folder> <copy or link> <file>` and `remove <folder>`, which change a folder's icon. Only give them test folders.
+
+The Rust program's `elevate <app> <jobs folder> <file> <folder>...` gives several folders an icon, first as the user, then through one elevated copy of the app.
 
 Only give `change` a copy of a data folder and of an exe. To check that both apps read each other's files, change the copy with one program, then run `data` with both and compare. The current app also writes values it works out from a style, such as `ClampedScale`, which can be ignored. The Rust program's `move <folder> <new folder>` moves a copy as going portable does.
 

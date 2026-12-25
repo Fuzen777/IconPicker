@@ -2,7 +2,11 @@
 import type { AppTheme } from "./AppTheme";
 import type { IconTarget } from "./IconTarget";
 
-export type SettingsView = { version: string, theme: AppTheme, iconTarget: IconTarget, dataFolder: string, 
+export type SettingsView = { version: string, theme: AppTheme, iconTarget: IconTarget, 
+/**
+ * The width of the column beside Single's picker.
+ */
+singleColumnWidth: number, dataFolder: string, 
 /**
  * Where the data goes when `is_portable` changes.
  */

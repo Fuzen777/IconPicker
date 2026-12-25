@@ -1,7 +1,9 @@
 //! The Tauri app: the window, and the commands that expose `icon_picker_core` to the UI.
 
+mod changes;
 mod data;
 mod failure;
+mod folder;
 mod session;
 mod settings;
 mod thumbnails;
@@ -11,19 +13,15 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::{Mutex, PoisonError};
 
-use icon_picker_core::applying::{
-    ApplyJob, ChangeOutcome, ElevatedRunError, IconChange, IconFileSelection, apply_changes,
-    apply_changes_elevated, run_job_file,
-};
+use icon_picker_core::applying::{IconFileSelection, run_job_file};
 use icon_picker_core::launch::{LaunchRequest, folder_of_second_launch};
-use icon_picker_core::progress::TaskProgress;
-use icon_picker_core::shell::{ClipboardPaths, ElevationError, is_elevated, read_clipboard_paths};
+use icon_picker_core::shell::{ClipboardPaths, is_elevated, read_clipboard_paths};
 use icon_picker_core::storage::DataLocation;
 use rfd::FileDialog;
 use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow};
 
 use data::{AppData, DataMoveReport};
-use session::{Session, SessionView};
+use session::Session;
 use thumbnails::ThumbnailQueue;
 use window::WindowState;
 
@@ -95,81 +93,10 @@ async fn read_clipboard() -> Result<IconFileSelection, String> {
     .await
 }
 
-/// Opens a folder. Gives none when it isn't there.
-#[tauri::command]
-async fn open_folder(app: AppHandle, path: PathBuf) -> Result<Option<SessionView>, String> {
-    in_background(move || app.state::<Session>().open_folder(path)).await
-}
-
-/// Offers icon files for the open folder. Gives none when no file holds an icon.
-#[tauri::command]
-async fn add_icon_files(
-    app: AppHandle,
-    files: Vec<PathBuf>,
-) -> Result<Option<SessionView>, String> {
-    in_background(move || app.state::<Session>().add_files(files)).await
-}
-
-/// Gives the open folder a candidate as its icon, or removes its icon. `elevated` makes the change in a short-lived
-/// elevated copy of the app instead of here.
-#[tauri::command]
-async fn change_icon(
-    app: AppHandle,
-    candidate: Option<usize>,
-    elevated: bool,
-) -> Result<ChangeOutcome, String> {
-    let (folder, source) = app.state::<Session>().target(candidate)?;
-    let data = app.state::<AppData>();
-    let (jobs_folder, target) = (data.jobs_folder(), data.settings().current().icon_target);
-    in_background(move || {
-        let change = match source {
-            Some(source) => IconChange::SetFolderIcon {
-                folder,
-                source,
-                shortcut: None,
-            },
-            None => IconChange::RemoveFolderIcon {
-                folder,
-                shortcut: None,
-            },
-        };
-        let job = ApplyJob {
-            target,
-            changes: vec![change],
-        };
-        let outcomes = if elevated {
-            elevate(&jobs_folder, &job)?
-        } else {
-            apply_changes(&job, &TaskProgress::default())
-        };
-        let outcome = outcomes.into_iter().next();
-        outcome.ok_or_else(|| "The change left no outcome.".to_owned())
-    })
-    .await?
-}
-
-fn elevate(jobs_folder: &Path, job: &ApplyJob) -> Result<Vec<ChangeOutcome>, String> {
-    let program = std::env::current_exe().map_err(|error| error.to_string())?;
-    match apply_changes_elevated(&program, jobs_folder, job) {
-        Ok(outcomes) => Ok(outcomes),
-        // Declining Windows' prompt is a choice, and leaves the changes as refused as they were.
-        Err(ElevatedRunError::Elevation(ElevationError::Declined)) => {
-            Ok(vec![ChangeOutcome::Refused; job.changes.len()])
-        }
-        Err(error) => Err(error.to_string()),
-    }
-}
-
 /// Whether the window's own process has administrator rights. It never should: Windows then blocks drops from Explorer.
 #[tauri::command]
 fn is_window_elevated() -> bool {
     is_elevated()
-}
-
-/// What is open now, for a UI that was reloaded.
-#[tauri::command]
-fn current_view(session: State<'_, Session>) -> SessionView {
-    session.view()
 }
 
 /// A second launch: its folder goes to this window, which comes to the front.
@@ -235,18 +162,32 @@ fn open_window(request: LaunchRequest) -> Result<ExitCode, Box<dyn std::error::E
             queue.request(request.uri(), responder);
         })
         .invoke_handler(tauri::generate_handler![
-            add_icon_files,
-            change_icon,
             choose_folder,
-            current_view,
             data_move_report,
+            folder::add_icon_files,
+            folder::apply_icon,
+            folder::browse_for_icon,
+            folder::current_folder,
+            folder::dismiss_files_without_icon,
+            folder::dismiss_report,
+            folder::include_shortcuts,
+            folder::is_folder,
+            folder::leave_module,
+            folder::open_folder,
+            folder::pick_icon,
+            folder::pick_recent_icon,
+            folder::remove_icon,
+            folder::remove_recent_icon,
+            folder::retry_as_admin,
+            folder::show_all_icons,
+            folder::switch_mode,
             is_window_elevated,
             log_error,
-            open_folder,
             read_clipboard,
             settings::move_data,
             settings::restart_explorer,
             settings::save_icon_target,
+            settings::save_single_column_width,
             settings::save_theme,
             settings::settings,
             show_window,

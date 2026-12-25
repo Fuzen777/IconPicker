@@ -1,7 +1,7 @@
 import { StrictMode } from "react"
 import { createRoot } from "react-dom/client"
 import { attachTooltipHost } from "@fuzen/ui/core"
-import { currentView, loadDataMoveReport, loadSettings, showWindow } from "./api"
+import { currentFolder, loadDataMoveReport, loadSettings, showWindow } from "./api"
 import { App } from "./App"
 import { ErrorBoundary, Failure } from "./ErrorBoundary"
 import { noteError } from "./errors"
@@ -24,13 +24,13 @@ attachTooltipHost()
 
 const root = createRoot(document.getElementById("root")!)
 try {
-  const [settings, view, dataMove] = await Promise.all([loadSettings(), currentView(), loadDataMoveReport()])
+  const [settings, folder, dataMove] = await Promise.all([loadSettings(), currentFolder(), loadDataMoveReport()])
   // Before the first drawing, so it never shows in the other theme.
   document.documentElement.dataset.theme = settings.theme
   root.render(
     <StrictMode>
       <ErrorBoundary>
-        <App start={{ settings, view, dataMove }} />
+        <App start={{ settings, folder, dataMove }} />
       </ErrorBoundary>
     </StrictMode>,
   )

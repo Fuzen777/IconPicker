@@ -1,90 +1,92 @@
-import { useState } from "react"
-import { ImageOff } from "lucide-react"
-import { changeIcon, currentView } from "./api"
-import type { SessionView } from "./bindings/SessionView"
-import { Button } from "./Button"
-import { CandidateGrid } from "./CandidateGrid"
-import { messageOf } from "./errors"
-import { PlaceholderPage } from "./PlaceholderPage"
-import { StatusMessage } from "./StatusMessage"
+import { Folder, Layers, LibraryBig } from "lucide-react"
+import type { FolderView } from "./bindings/FolderView"
+import type { OpenMode } from "./bindings/OpenMode"
+import { Button, UnavailableButton } from "./Button"
+import { Searching } from "./IconPickerPanel"
+import { SingleView } from "./SingleView"
 import { strings } from "./strings"
 
 const text = strings.folder
 
-/** `candidate` is the change Windows refused, to make again as administrator. */
-type Outcome =
-  | { result: "changed" }
-  | { result: "refused"; candidate: number | null }
-  | { result: "failed"; detail: string }
-
 type FolderPageProps = {
-  view: SessionView
-  selected: number | null
-  onSelect: (candidate: number) => void
-  onViewChange: (view: SessionView) => void
+  folder: FolderView
+  columnWidth: number
+  onColumnWidthChange: (width: number) => void
+  onChangeFolder: () => void
+  onSwitchMode: (mode: OpenMode) => void
+  /** Takes the folder as each action leaves it. */
+  onChange: (folder: Promise<FolderView | null>) => Promise<void>
 }
 
-/** Stands in for Single until it is built: the icons found, and setting or removing the folder's own. */
-export function FolderPage({ view, selected, onSelect, onViewChange }: FolderPageProps) {
-  const [outcome, setOutcome] = useState<Outcome | null>(null)
-  const [isBusy, setIsBusy] = useState(false)
-
-  const change = async (candidate: number | null, elevated: boolean) => {
-    setIsBusy(true)
-    try {
-      const changed = await changeIcon(candidate, elevated)
-      if (changed.result === "refused") {
-        setOutcome({ result: "refused", candidate })
-      } else if (changed.result === "failed") {
-        setOutcome({ result: "failed", detail: changed.message })
-      } else {
-        onViewChange(await currentView())
-        setOutcome({ result: "changed" })
-      }
-    } catch (error) {
-      setOutcome({ result: "failed", detail: messageOf(error) })
-    } finally {
-      setIsBusy(false)
-    }
-  }
-
+export function FolderPage({ folder, onChangeFolder, onSwitchMode, ...props }: FolderPageProps) {
   return (
-    <div className="flex h-full flex-col">
-      <header className="flex flex-col gap-3 border-b border-line px-6 py-4">
-        <div className="flex items-center gap-2">
-          <div className="min-w-0 flex-1">
-            <h1 className="truncate font-semibold" data-tooltip={view.folder ?? undefined}>
-              {view.folder}
-            </h1>
-            <p className="text-xs text-fg-secondary">
-              {text.candidateCount(view.candidates.length)}
-              {view.icon && ` · ${text.iconKind[view.icon.kind]}`}
+    <div className="flex h-full flex-col gap-3 px-6 pt-4 pb-6">
+      <header className="flex items-center gap-3">
+        <Folder size={20} strokeWidth={1.75} aria-hidden className="shrink-0 text-fg-secondary" />
+        <div className="min-w-0 flex-1">
+          <h1 className="truncate text-lg font-semibold" data-tooltip={folder.folder}>
+            {folder.folder}
+          </h1>
+          {folder.shortcut !== null && (
+            <p className="truncate text-xs text-fg-secondary" data-tooltip={folder.shortcut}>
+              {text.openedThrough(folder.shortcut)}
             </p>
-          </div>
-          <Button variant="secondary" disabled={isBusy} onClick={() => void change(null, false)}>
-            {text.removeIcon}
-          </Button>
-          <Button variant="primary" disabled={isBusy || selected === null} onClick={() => void change(selected, false)}>
-            {text.setIcon}
+          )}
+        </div>
+        <UnavailableButton icon={LibraryBig} label={text.library} />
+        <Button variant="secondary" onClick={onChangeFolder}>
+          {text.changeFolder}
+        </Button>
+      </header>
+      <ModeSwitch folder={folder} onSwitch={onSwitchMode} />
+      {folder.mode === null ? (
+        <Searching text={text.detecting} />
+      ) : folder.single ? (
+        <SingleView key={folder.single.picker.id} folder={folder.folder} single={folder.single} {...props} />
+      ) : (
+        <BatchNotBuilt canBeSingle={folder.canBeSingle} onUseSingle={() => onSwitchMode("single")} />
+      )}
+    </div>
+  )
+}
+
+const modes: { mode: OpenMode; label: string }[] = [
+  { mode: "single", label: text.single },
+  { mode: "batch", label: text.batch },
+]
+
+function ModeSwitch({ folder, onSwitch }: { folder: FolderView; onSwitch: (mode: OpenMode) => void }) {
+  return (
+    <div role="group" aria-label={text.mode} className="flex h-8 w-fit gap-0.5 rounded-lg border border-line bg-control p-0.5">
+      {modes.map(({ mode, label }) => (
+        <button
+          key={mode}
+          type="button"
+          aria-pressed={folder.mode === mode}
+          disabled={folder.mode === null || (mode === "single" && !folder.canBeSingle)}
+          onClick={() => folder.mode !== mode && onSwitch(mode)}
+          className="min-w-20 rounded-md border border-transparent px-3 text-fg-secondary outline-offset-1 hover:text-fg focus-visible:outline-2 focus-visible:outline-signature-text disabled:pointer-events-none disabled:opacity-50 aria-pressed:border-accent aria-pressed:bg-active aria-pressed:font-medium aria-pressed:text-fg"
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+function BatchNotBuilt({ canBeSingle, onUseSingle }: { canBeSingle: boolean; onUseSingle: () => void }) {
+  return (
+    <div className="flex flex-1 flex-col items-center justify-center gap-2 text-center">
+      <Layers size={32} strokeWidth={1.5} aria-hidden className="text-fg-muted" />
+      <h2 className="font-semibold">{strings.notAvailable}</h2>
+      <p className="text-fg-secondary">{canBeSingle ? text.batchNotBuilt : text.batchNotBuiltDrive}</p>
+      {canBeSingle && (
+        <div className="mt-2">
+          <Button variant="secondary" onClick={onUseSingle}>
+            {text.useSingle}
           </Button>
         </div>
-        {outcome?.result === "changed" && <StatusMessage tone="success" text={text.changed} />}
-        {outcome?.result === "failed" && <StatusMessage tone="error" text={text.failed} detail={outcome.detail} />}
-        {outcome?.result === "refused" && (
-          <StatusMessage tone="warning" text={text.refused}>
-            <Button variant="secondary" isLoading={isBusy} onClick={() => void change(outcome.candidate, true)}>
-              {text.retryElevated}
-            </Button>
-          </StatusMessage>
-        )}
-      </header>
-      <div className="min-h-0 flex-1">
-        {view.candidates.length > 0 ? (
-          <CandidateGrid key={view.generation} view={view} selected={selected} onSelect={onSelect} />
-        ) : (
-          <PlaceholderPage icon={ImageOff} title={text.noCandidatesTitle} text={text.noCandidates} />
-        )}
-      </div>
+      )}
     </div>
   )
 }

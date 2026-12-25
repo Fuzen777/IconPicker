@@ -30,6 +30,9 @@
   --color-on-signature: #ffffff;
 
   --color-danger: light-dark(#b3261e, #f87171);
+  --color-danger-fill: light-dark(#b3261e, #8f1d1d);
+  --color-danger-fill-hover: light-dark(#931f19, #a32424);
+  --color-on-danger: #ffffff;
   --color-warning: light-dark(#9a5b00, #e8b04a);
   --color-success: light-dark(#0f7b0f, #6ccb5f);
 

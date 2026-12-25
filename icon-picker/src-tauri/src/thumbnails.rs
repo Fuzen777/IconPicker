@@ -1,13 +1,13 @@
-//! Serves candidates' thumbnails to the page, at `http://thumbnail.localhost/<generation>/<index>/<size>`.
+//! Serves the pictures of icons to the page, at `http://thumbnail.localhost/<id>/<size>`.
 
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::thread;
 
-use icon_picker_core::icons::render_thumbnail;
+use icon_picker_core::icons::{render_folder_icon, render_thumbnail};
 use tauri::http::{Response, StatusCode, Uri, header};
 use tauri::{AppHandle, Manager, UriSchemeResponder};
 
-use crate::session::Session;
+use crate::session::{Picture, Session};
 
 const MAXIMUM_SIZE: u32 = 512;
 
@@ -15,8 +15,7 @@ const MAXIMUM_SIZE: u32 = 512;
 const MAXIMUM_WORKERS: usize = 6;
 
 struct Request {
-    generation: u32,
-    index: usize,
+    id: u64,
     size: u32,
     responder: UriSchemeResponder,
 }
@@ -41,8 +40,11 @@ impl ThumbnailQueue {
                     let request = pending.next();
                     let picture = app
                         .state::<Session>()
-                        .candidate(request.generation, request.index)
-                        .and_then(|source| render_thumbnail(&source, request.size).ok());
+                        .picture(request.id)
+                        .and_then(|picture| match picture {
+                            Picture::Icon(source) => render_thumbnail(&source, request.size).ok(),
+                            Picture::Folder(state) => render_folder_icon(&state, request.size).ok(),
+                        });
                     request.responder.respond(to_response(picture));
                 }
             });
@@ -51,13 +53,12 @@ impl ThumbnailQueue {
     }
 
     pub fn request(&self, uri: &Uri, responder: UriSchemeResponder) {
-        let Some((generation, index, size)) = parse_path(uri.path()) else {
+        let Some((id, size)) = parse_path(uri.path()) else {
             responder.respond(to_response(None));
             return;
         };
         let request = Request {
-            generation,
-            index,
+            id,
             size,
             responder,
         };
@@ -86,20 +87,19 @@ impl Pending {
     }
 }
 
-fn parse_path(path: &str) -> Option<(u32, usize, u32)> {
+fn parse_path(path: &str) -> Option<(u64, u32)> {
     let mut parts = path.trim_start_matches('/').split('/');
-    let generation = parts.next()?.parse().ok()?;
-    let index = parts.next()?.parse().ok()?;
+    let id = parts.next()?.parse().ok()?;
     let size = parts.next()?.parse().ok()?;
     let is_valid = parts.next().is_none() && (1..=MAXIMUM_SIZE).contains(&size);
-    is_valid.then_some((generation, index, size))
+    is_valid.then_some((id, size))
 }
 
 fn to_response(picture: Option<Vec<u8>>) -> Response<Vec<u8>> {
     match picture {
         Some(png) => Response::builder()
             .header(header::CONTENT_TYPE, "image/png")
-            // The generation in the address changes with the list, so a picture never goes stale while the app runs.
+            // An ID always means the same picture, so one never goes stale.
             .header(header::CACHE_CONTROL, "max-age=3600")
             .body(png),
         None => Response::builder()
@@ -114,16 +114,10 @@ mod tests {
     use super::parse_path;
 
     #[test]
-    fn only_a_generation_index_and_reasonable_size_are_accepted() {
-        assert_eq!(parse_path("/3/12/96"), Some((3, 12, 96)));
+    fn only_an_id_and_a_reasonable_size_are_accepted() {
+        assert_eq!(parse_path("/12/96"), Some((12, 96)));
         for path in [
-            "/",
-            "/3/12",
-            "/3/12/0",
-            "/3/12/9999",
-            "/3/12/96/x",
-            "/3/../96",
-            "/a/1/96",
+            "/", "/12", "/12/0", "/12/9999", "/12/96/x", "/../96", "/a/96",
         ] {
             assert_eq!(parse_path(path), None, "{path}");
         }

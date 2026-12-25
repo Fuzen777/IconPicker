@@ -204,5 +204,19 @@ if (args is ["change", var changedFolder, var zipPath, var exePath])
     await patchedApps.CommitAsync(draft);
     return 0;
 }
-Console.Error.WriteLine("Usage: svg <list> <size> <output> | modules <list> <output> | folders <list> <output> | icons <list> <output> | recipes <list> <output> | data <folder> <output> | change <folder> <zip> <exe>");
+if (args is ["apply", var iconFolder, var targetName, var iconFile])
+{
+    var source = new IconSource(iconFile, IconSource.GetKind(iconFile) ?? throw new ArgumentException("That file has no icon."));
+    var target = targetName == "link" ? IconTarget.Link : IconTarget.Copy;
+    var outcomes = await IconApplyService.ApplyAsync([new IconChange(iconFolder, IconChangeKind.Set, source)], target);
+    Console.WriteLine(outcomes[0].Result);
+    return 0;
+}
+if (args is ["remove", var plainFolder])
+{
+    var outcomes = await IconApplyService.ApplyAsync([new IconChange(plainFolder, IconChangeKind.Remove)], IconTarget.Copy);
+    Console.WriteLine(outcomes[0].Result);
+    return 0;
+}
+Console.Error.WriteLine("Usage: svg <list> <size> <output> | modules <list> <output> | folders <list> <output> | icons <list> <output> | recipes <list> <output> | data <folder> <output> | change <folder> <zip> <exe> | apply <folder> <copy or link> <file> | remove <folder>");
 return 1;

@@ -3,25 +3,30 @@ import { AppWindow, Palette } from "lucide-react"
 import {
   addIconFiles,
   chooseFolder,
+  isFolder,
   loadSettings,
   onFileDrag,
+  onFolderChanged,
   onFolderRequested,
   openFolder,
   readClipboard,
   saveIconTarget,
+  saveSingleColumnWidth,
   saveTheme,
   showWindow,
   sortPaths,
+  switchMode,
 } from "./api"
-import { AppTitleBar } from "./AppTitleBar"
+import { AppTitleBar, TITLE_BAR_HEIGHT } from "./AppTitleBar"
 import type { DataMoveReport } from "./bindings/DataMoveReport"
+import type { FolderView } from "./bindings/FolderView"
 import type { IconFileSelection } from "./bindings/IconFileSelection"
-import type { SessionView } from "./bindings/SessionView"
+import type { OpenMode } from "./bindings/OpenMode"
 import type { SettingsView } from "./bindings/SettingsView"
 import { Dialog, type DialogContent } from "./Dialog"
 import { noteError, watchErrors } from "./errors"
 import { FileDragOverlay, Notice } from "./FileDragOverlay"
-import { actionFor, type FileAction } from "./files"
+import { actionFor, type FileAction, type FilePlace } from "./files"
 import { FolderPage } from "./FolderPage"
 import { HomePage } from "./HomePage"
 import { goBack, goTo, goToNewFolder, startAt, type Page } from "./navigation"
@@ -35,11 +40,7 @@ const V_KEY = 86
 const NOTICE_MILLISECONDS = 4000
 
 /** What the app knows before it draws anything. */
-export type Start = { settings: SettingsView; view: SessionView; dataMove: DataMoveReport | null }
-
-type OpenedFolder = { view: SessionView; selected: number | null }
-
-const opened = (view: SessionView): OpenedFolder => ({ view, selected: view.candidates.length > 0 ? 0 : null })
+export type Start = { settings: SettingsView; folder: FolderView | null; dataMove: DataMoveReport | null }
 
 function failedMove({ dataMove, settings }: Start): DialogContent[] {
   if (dataMove === null || dataMove.result === "moved") return []
@@ -50,10 +51,11 @@ function failedMove({ dataMove, settings }: Start): DialogContent[] {
 export function App({ start }: { start: Start }) {
   const [settings, setSettings] = useState(start.settings)
   // A page loaded again keeps its folder's tab.
-  const [folder, setFolder] = useState(start.view.folder === null ? null : opened(start.view))
+  const [folder, setFolder] = useState(start.folder)
   // The restart that moves the data was asked for in Settings, so it comes back there.
   const [navigation, setNavigation] = useState(startAt(start.dataMove === null ? "home" : "settings"))
   const [dragged, setDragged] = useState<IconFileSelection | null>(null)
+  const [isOverTitleBar, setIsOverTitleBar] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
   const [isOpening, setIsOpening] = useState(false)
   const { current: dialog, ask, close: closeDialog } = useDialogs(failedMove(start))
@@ -90,48 +92,83 @@ export function App({ start }: { start: Start }) {
     }
   }
 
-  // One at a time: the app holds one open folder, and the page has to show that one.
-  const opening = useRef(Promise.resolve())
+  // The folder as last heard of, for work that outlives a drawing. Answers and news can cross on their way.
+  const latest = useRef(start.folder)
+  const receive = useCallback((folder: FolderView | null) => {
+    if (folder === null || folder.version <= (latest.current?.version ?? 0)) return
+    latest.current = folder
+    setFolder(folder)
+  }, [])
+  const receiveFrom = useCallback(
+    async (folder: Promise<FolderView | null>) => receive(await folder),
+    [receive],
+  )
+  useEffect(() => onFolderChanged(receive), [receive])
+
+  // One at a time: each is about the folder the one before left open.
+  const working = useRef(Promise.resolve())
   const inTurn = useCallback((work: () => Promise<void>) => {
-    const turn = opening.current.then(async () => {
+    const turn = working.current.then(async () => {
       setNotice(null)
-      setIsOpening(true)
-      try {
-        await work()
-      } finally {
-        setIsOpening(false)
-      }
+      await work()
     })
-    opening.current = turn.catch(() => {})
+    working.current = turn.catch(() => {})
     return turn
   }, [])
+
+  /** Gives whether to go on, once the icon picked in the open folder is applied or let go. */
+  const canLeave = useCallback(
+    async (body: (folder: string) => string) => {
+      const open = latest.current
+      if (!open?.hasUnappliedPick) return true
+      const { title, confirm } = strings.discardDialog
+      return ask({ title, body: body(open.folder), confirm, isDestructive: true })
+    },
+    [ask],
+  )
 
   const open = useCallback(
     (path: string) =>
       inTurn(async () => {
-        const view = await openFolder(path)
-        if (view) {
-          setFolder(opened(view))
+        const isThere = await isFolder(path)
+        if (isThere && !(await canLeave(strings.discardDialog.replacing))) return
+        const folder = isThere ? await openFolder(path) : null
+        if (folder) {
+          receive(folder)
           setNavigation(goToNewFolder)
         } else {
           const { title, body } = strings.folderNotFoundDialog
           void ask({ title, body: body(path) })
         }
       }),
-    [ask, inTurn],
+    [ask, canLeave, inTurn, receive],
   )
 
   useEffect(() => onFolderRequested((path) => void open(path)), [open])
 
-  const take = async (files: IconFileSelection) => {
-    const action = actionFor(files, page)
+  const changeMode = (mode: OpenMode) =>
+    inTurn(async () => {
+      if (await canLeave(() => strings.discardDialog.switching)) await receiveFrom(switchMode(mode))
+    })
+
+  // A folder whose mode isn't known yet takes nothing, like Batch.
+  const folderPlace: FilePlace = folder?.single ? "single" : folder?.mode === "batch" ? "batch" : "elsewhere"
+  const place = page === "folder" ? folderPlace : "elsewhere"
+  const placeOfDrop = (isOverTitleBar: boolean) => (isOverTitleBar && place !== "elsewhere" ? "titleBar" : place)
+
+  const take = async (files: IconFileSelection, place: FilePlace) => {
+    const action = actionFor(files, place)
     if (action === "openFolder") {
       await open(files.folder!)
     } else if (action === "useAsIcon") {
+      const { picker } = folder!.single!
       await inTurn(async () => {
-        const view = await addIconFiles(files.iconFiles)
-        if (view) setFolder(opened(view))
-        else setNotice(strings.files.noIcon)
+        setIsOpening(true)
+        try {
+          await receiveFrom(addIconFiles(picker.id, files.iconFiles))
+        } finally {
+          setIsOpening(false)
+        }
       })
     } else {
       setNotice(strings.files[action])
@@ -152,16 +189,17 @@ export function App({ start }: { start: Start }) {
     if (drag.current === current) setDragged(files)
   })
   const onDragLeave = useEffectEvent(endDrag)
-  const onDrop = useEffectEvent(async (paths: string[]) => {
+  const onDrop = useEffectEvent(async (paths: string[], y: number) => {
     endDrag()
-    if (!dialog) await take(await sortPaths(paths))
+    if (!dialog) await take(await sortPaths(paths), placeOfDrop(y < TITLE_BAR_HEIGHT))
   })
   useEffect(
     () =>
       onFileDrag({
         onEnter: (paths) => void onDragEnter(paths),
+        onMove: (y) => setIsOverTitleBar(y < TITLE_BAR_HEIGHT),
         onLeave: () => onDragLeave(),
-        onDrop: (paths) => void onDrop(paths),
+        onDrop: (paths, y) => void onDrop(paths, y),
       }),
     [],
   )
@@ -171,7 +209,7 @@ export function App({ start }: { start: Start }) {
     const isInTextBox = event.target instanceof HTMLInputElement && event.target.type !== "checkbox"
     if (!isPaste || event.repeat || isInTextBox || dialog) return
     event.preventDefault()
-    await take(await readClipboard())
+    await take(await readClipboard(), place)
   })
   useEffect(() => {
     const listener = (event: KeyboardEvent) => void onKeyDown(event)
@@ -185,7 +223,7 @@ export function App({ start }: { start: Start }) {
   }
 
   const changeTheme = (theme: SettingsView["theme"]) => void change({ theme }, saveTheme(theme))
-  const dragAction: FileAction = dragged && !dialog ? actionFor(dragged, page) : "none"
+  const dragAction: FileAction = dragged && !dialog ? actionFor(dragged, placeOfDrop(isOverTitleBar)) : "none"
 
   const pages: Record<Page, () => React.ReactNode> = {
     home: () => <HomePage onChooseFolder={choose} />,
@@ -198,10 +236,14 @@ export function App({ start }: { start: Start }) {
     folder: () =>
       folder && (
         <FolderPage
-          key={folder.view.generation}
-          {...folder}
-          onSelect={(selected) => setFolder({ ...folder, selected })}
-          onViewChange={(view) => setFolder((folder) => folder && { ...folder, view })}
+          folder={folder}
+          columnWidth={settings.singleColumnWidth}
+          onColumnWidthChange={(singleColumnWidth) =>
+            void change({ singleColumnWidth }, saveSingleColumnWidth(singleColumnWidth))
+          }
+          onChangeFolder={() => void choose()}
+          onSwitchMode={(mode) => void changeMode(mode)}
+          onChange={receiveFrom}
         />
       ),
     settings: () => (
@@ -218,7 +260,7 @@ export function App({ start }: { start: Start }) {
     <div className="relative flex h-full flex-col">
       <AppTitleBar
         page={page}
-        folder={folder?.view.folder ?? null}
+        folder={folder?.folder ?? null}
         canGoBack={navigation.previous.length > 0}
         theme={settings.theme}
         isInert={dialog !== undefined}

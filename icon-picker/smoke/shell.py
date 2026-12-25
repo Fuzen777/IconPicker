@@ -16,7 +16,7 @@ from pathlib import Path
 
 from playwright.sync_api import Page, sync_playwright
 
-from app import App, invoke, wait_until
+from app import App, drag, wait_until
 
 TIME_LIMIT = 150
 TITLE = "Icon Picker (Development)"
@@ -56,12 +56,6 @@ def close(app: App, page: Page) -> None:
 
 def background(page: Page) -> str:
     return page.evaluate("getComputedStyle(document.body).backgroundColor")
-
-
-def drag(page: Page, event: str, paths: list[Path]) -> None:
-    """What Tauri tells the page about a drag, without the mouse."""
-    payload = {"paths": [str(path) for path in paths], "position": {"x": 300, "y": 300}}
-    invoke(page, "plugin:event|emit_to", target={"kind": "Webview", "label": "main"}, event=event, payload=payload)
 
 
 def main() -> None:
@@ -110,6 +104,7 @@ def main() -> None:
 
             app.start(f'"{game}"')
             page = app.connect(playwright)
+            page.click("text=Use Single")
             page.wait_for_selector("[role=option]")
             assert page.inner_text("nav [aria-current]") == "Some Game"
             assert background(page) == "rgb(243, 243, 243)" and place() == before, (place(), before)
@@ -144,19 +139,21 @@ def main() -> None:
                 assert background(page) == color
             print("theme: follows the web view's mode while the setting is Windows'")
 
-            drag(page, "tauri://drag-enter", [other / "logo.svg"])
+            drag(page, "enter", [other / "logo.svg"])
             page.wait_for_selector("text=Open a folder to use this file as an icon")
-            drag(page, "tauri://drag-leave", [])
+            drag(page, "leave", [])
             page.wait_for_selector("text=Open a folder to use this file as an icon", state="detached")
-            drag(page, "tauri://drag-enter", [game])
+            drag(page, "enter", [game])
             page.wait_for_selector("text=Open in Icon Picker")
             shoot(page, "drag-folder-dark")
-            drag(page, "tauri://drag-drop", [game])
+            drag(page, "drop", [game])
             page.wait_for_selector("nav [aria-current] >> text=Some Game")
-            drag(page, "tauri://drag-enter", [other / "logo.svg"])
+            page.click("text=Use Single")
+            page.wait_for_selector("[role=option]")
+            drag(page, "enter", [other / "logo.svg"])
             page.wait_for_selector("text=Use as Icon")
             shoot(page, "drag-file-dark")
-            drag(page, "tauri://drag-drop", [other / "logo.svg"])
+            drag(page, "drop", [other / "logo.svg"])
             page.wait_for_selector("[role=option] >> nth=1")
             print("drag: a folder opens anywhere, a file goes to the open folder, and elsewhere a line says what to do")
 

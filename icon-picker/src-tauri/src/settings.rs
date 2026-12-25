@@ -10,7 +10,7 @@ use tauri::{AppHandle, Manager, State};
 use ts_rs::TS;
 
 use crate::data::AppData;
-use crate::{in_background, window};
+use crate::{folder, in_background, window};
 
 #[derive(Debug, Clone, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -19,6 +19,8 @@ pub struct SettingsView {
     pub version: String,
     pub theme: AppTheme,
     pub icon_target: IconTarget,
+    /// The width of the column beside Single's picker.
+    pub single_column_width: f64,
     pub data_folder: PathBuf,
     /// Where the data goes when `is_portable` changes.
     pub other_data_folder: PathBuf,
@@ -36,6 +38,7 @@ pub async fn settings(app: AppHandle) -> Result<SettingsView, String> {
             version: app.package_info().version.to_string(),
             theme: settings.theme,
             icon_target: settings.icon_target,
+            single_column_width: settings.single_mode_column_width,
             data_folder: data.location.folder(),
             other_data_folder: data.location.other_folder(),
             is_portable: data.location.is_portable(),
@@ -53,10 +56,24 @@ pub fn save_theme(app: AppHandle, data: State<'_, AppData>, theme: AppTheme) -> 
 }
 
 #[tauri::command]
-pub fn save_icon_target(data: State<'_, AppData>, icon_target: IconTarget) -> Result<(), String> {
+pub async fn save_icon_target(app: AppHandle, icon_target: IconTarget) -> Result<(), String> {
+    in_background(move || {
+        let data = app.state::<AppData>();
+        let result = data
+            .settings()
+            .update(|settings| settings.icon_target = icon_target);
+        // What the open folder says about its new icon depends on it.
+        folder::publish(&app);
+        result.map_err(|error| error.to_string())
+    })
+    .await?
+}
+
+#[tauri::command]
+pub fn save_single_column_width(data: State<'_, AppData>, width: f64) -> Result<(), String> {
     let result = data
         .settings()
-        .update(|settings| settings.icon_target = icon_target);
+        .update(|settings| settings.single_mode_column_width = width);
     result.map_err(|error| error.to_string())
 }
 

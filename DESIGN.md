@@ -112,7 +112,8 @@ Every page keeps the arrangement of parts it has in the WinUI app, described in 
 - On/off switches become checkboxes: Deep Search, Right-Click Entry and Keep Data with the App (*as previewed*).
 - Single and Batch are a segmented control. Batch's filters are pill-shaped toggles.
 - Controls are 32 px high with 14 px text. The filters are 28 px high.
-- An icon tile is a card with an 8 px radius: the icon, its name and its size, with the kind (EXE, ICO, IMG…) as a badge in its top right corner. The selected tile takes the Active state.
+- An icon tile is a card with an 8 px radius: the icon, its name and its size, with the kind (EXE, ICO, IMG…) as a badge in its top right corner: white on black at 60%, so it reads over any icon. The selected tile takes the Active state.
+- A button that leads to something not built yet is dimmed like a disabled one, but keeps its tooltip, "Not Available Yet".
 - The primary buttons are Choose Folder, Apply, New Icon and Save to My Icons. My Icons has two on one page, one for each side of its divider, as the WinUI app does.
 
 ---
@@ -129,6 +130,8 @@ Tauri can't change the text beside the pointer, nor refuse a drop on part of the
 | Files | My Icons' list | The list gets the ring, with "Start a New Icon" |
 | Files | The builder | The builder gets the ring, with "Use as Icon" |
 | Files | Home, Patched Apps, Settings | No ring; a line at the bottom says "Open a folder or My Icons to use this file as an icon" |
+| Files | Batch, until it is built | No ring; the line says "Switch to Single to use this file as an icon" |
+| Files | The title bar, over Single | No ring; the line says "Drop this file under the title bar to use it as an icon" |
 | A folder | Anywhere | The whole window is covered by a veil (Page at 70%) with the ring, and "Open in Icon Picker" |
 
 - The ring is 2 px of Accent, drawn inside the target's edge, over the Control fill's hovered shade.

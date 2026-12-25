@@ -107,7 +107,7 @@ pub(crate) fn is_version_folder_name(name: &str) -> bool {
     VERSION_FOLDER.is_match(name)
 }
 
-pub(super) fn is_drive_root(folder: &Path) -> bool {
+pub fn is_drive_root(folder: &Path) -> bool {
     folder.parent().is_none()
 }
 

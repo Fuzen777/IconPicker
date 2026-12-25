@@ -5,7 +5,7 @@
   "title": "Build the App Shell, Home and Settings",
   "description": "## Goal\n\nTurn the prototype's window into the real app's frame, with the look settled in `DESIGN.md`, so the pages can be built inside it.\n\n## Covers in FEATURES.md\n\n- Opening a Folder: Home, Command Line, One Window.\n- Settings: Theme, Icon Target, Keep Data with the App, Restart Explorer, About and Window.\n- Libraries belong to @ICON-007's Batch task and the Right-Click Entry to its packaging task: leave room for both.\n\n## To Port\n\n- `src/IconPicker.App`: `Program.cs`, `App.xaml.cs`, `MainWindow.*`, `Views/HomePage.*`, `Views/SettingsPage.*`, `ViewModels/SettingsViewModel.cs`, `Controls/StatusBar.*`.\n- `src/IconPicker.App/Services`: `Navigator.cs`, `SingleInstance.cs`, `ElevatedRetry.cs`, `DialogService.cs`, `ErrorLog.cs`, `PickerService.cs`, `Strings.cs`, and the restart in `DataLocation.cs`.\n- `src/IconPicker.Core/Shell`: `ExplorerRestarter.cs`, and what `core/src/shell/notify.rs` lacks from `ShellNotifier.cs`.\n- `Strings/en-US/Resources.resw` for these pages.\n\n## Tests to Port\n\nNone exist for this part. Add tests for whatever logic lands in the core.\n\n## Already in the Prototype\n\nA window with the shared title bar, a button component, color tokens, `strings.ts`, generated TypeScript types, Ctrl+V by key code, the elevated copy that runs one job without a window, and `smoke/window.py`, which drives the real window. No navigation, settings, theme choice or single instance.\n\n## Notes From the Code\n\n- An elevated copy must do its job before the single-instance check and before any window or web view starts.\n- A second launch hands over its raw command line and brings the window to the front. If picks would be lost, the running window asks first.\n- Moving the data restarts the app: the new copy waits for the old one to exit, moves the data, then reads it. The web view keeps files of its own, so decide where they go for a portable copy (Tsundoku puts them in its data folder).\n- Tauri's file drop turns off HTML5 drag and drop in the page: dividers and drags inside the app need pointer events.\n\n## Look\n\nSettled in this app's `DESIGN.md`: signature color, density, icon set, navigation, both themes, page layouts and drag feedback. What Fuzen picked and what was only shown is in the comment of 2026-12-25.\n\n## Done When\n\n- The window follows `DESIGN.md`, which already covers the pages @ICON-007's later tasks build.\n- Every setting listed above works and survives a restart, on a copy of a data folder.\n- A second launch reaches the running window, with and without a folder.\n- Every page follows the theme, and changing Windows' own mode is followed live.\n- Moving to portable and back works in a built copy.\n\n**Effort (`l`)**: several system integrations and the design for the whole app, but few pages.\n",
   "type": "feature",
-  "status": "review",
+  "status": "done",
   "priority": 5,
   "labels": [
     "agent-ready"
@@ -47,12 +47,20 @@
       "body": "**Correction on the data tested.** The earlier window tests only used small made-up settings. The data folder checked as unchanged then was the old one in AppData, which the installed portable copy doesn't use.\n\nTested since, on a temporary copy of the installed copy's own `Data` folder:\n\n- The release exe opens it, and Settings shows its theme and icon target. With the theme on Use Windows Setting, the window came up in Windows' current mode.\n- Moving to portable and back lost no file. Only `settings.json` was rewritten, with every value kept.\n- The window's saved place is kept.\n\nNo bug found, so no code changed.",
       "created_at": "2026-12-25T06:38:26Z",
       "updated_at": "2026-12-25T06:38:26Z"
+    },
+    {
+      "id": "ffd3c183-19c4-4e32-baba-e28687ef48c7",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "Fuzen tried the new window on 2026-12-25 (Windows theme switch, folder and picture drops, Choose Folder, Snap Layouts and dragging the title bar, Restart Explorer) and answered: \"Everything is working.\" Moved to Done on that answer.",
+      "created_at": "2026-12-25T07:28:38Z",
+      "updated_at": "2026-12-25T07:28:38Z"
     }
   ],
   "effort": "l",
   "template": "feature",
   "review_since": "2026-12-25T06:32:24Z",
   "created_at": "2026-12-25T03:00:59Z",
-  "updated_at": "2026-12-25T06:38:26Z",
-  "closed_at": null
+  "updated_at": "2026-12-25T07:28:38Z",
+  "closed_at": "2026-12-25T07:28:38Z"
 }

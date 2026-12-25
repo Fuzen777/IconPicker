@@ -20,7 +20,8 @@ pub use ico_file::{IcoImage, build_ico, read_ico_image_sizes, read_ico_images};
 pub(crate) use pictures::read_picture_size;
 pub(crate) use source::read_icon_sizes;
 pub use source::{
-    ICON_SIZES, IconSource, IconSourceError, IconSourceKind, IconSourceProblem, create_icon_file,
+    ICON_SIZES, IconSource, IconSourceError, IconSourceKind, IconSourceProblem,
+    SUPPORTED_EXTENSIONS, create_icon_file,
 };
 pub use svg_file::{SvgBox, SvgFile};
 pub use svg_renderer::{SvgColors, SvgRendering, analyze_colors, has_visible_pixels, render_svg};

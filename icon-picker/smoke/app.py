@@ -66,6 +66,8 @@ class App:
 
     def clean_up(self) -> None:
         self.stop()
+        # A folder with an icon is marked read-only, which would keep it here.
+        subprocess.run(["attrib", "-R", "-S", "-H", f"{self.work}\\*", "/S", "/D"], capture_output=True, check=False)
         # The web view's processes let go of their files a moment after they end.
         for _ in range(10):
             time.sleep(0.5)
@@ -86,3 +88,11 @@ def invoke(page: Page, command: str, **arguments):
     return page.evaluate(
         "([command, arguments]) => window.__TAURI_INTERNALS__.invoke(command, arguments)", [command, arguments]
     )
+
+
+def drag(page: Page, event: str, paths: list[Path], y: int = 300) -> None:
+    """What Tauri tells the page about a drag, without the mouse. `event` is enter, over, drop or leave."""
+    scale = page.evaluate("devicePixelRatio")
+    payload = {"paths": [str(path) for path in paths], "position": {"x": 300 * scale, "y": y * scale}}
+    target = {"kind": "Webview", "label": "main"}
+    invoke(page, "plugin:event|emit_to", target=target, event=f"tauri://drag-{event}", payload=payload)

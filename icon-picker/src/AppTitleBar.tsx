@@ -8,6 +8,8 @@ import { folderName } from "./files"
 import type { Page } from "./navigation"
 import { strings } from "./strings"
 
+export const TITLE_BAR_HEIGHT = 48
+
 const pages: { page: Page; icon: LucideIcon; label: string }[] = [
   { page: "home", icon: House, label: strings.navigation.home },
   { page: "myIcons", icon: Palette, label: strings.navigation.myIcons },
@@ -43,7 +45,7 @@ export function AppTitleBar(props: AppTitleBarProps) {
   const tab = (page: Page) => ({ isCurrent: page === props.page, onClick: () => props.onNavigate(page) })
   return (
     <TitleBar
-      height={48}
+      height={TITLE_BAR_HEIGHT}
       left={
         <div data-tauri-drag-region inert={props.isInert} className="flex h-full min-w-0 items-center gap-1 pl-3">
           <IconButton

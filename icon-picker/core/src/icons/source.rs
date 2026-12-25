@@ -19,6 +19,11 @@ use crate::search::split_file_name;
 /// The sizes every converted icon holds, largest first.
 pub const ICON_SIZES: [u32; 7] = [256, 128, 64, 48, 32, 24, 16];
 
+/// The files an icon can come from, for the window that asks for one.
+pub const SUPPORTED_EXTENSIONS: [&str; 12] = [
+    "ico", "exe", "dll", "png", "jpg", "jpeg", "bmp", "gif", "tif", "tiff", "webp", "svg",
+];
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
