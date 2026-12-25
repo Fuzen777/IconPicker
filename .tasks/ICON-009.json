@@ -21,12 +21,20 @@
       "body": "## Done\n\n- `core/src/storage`: settings, data location (AppData or portable), moving the data, built icon cache, recent icons.\n- `core/src/builder`: styles and recipes, glyphs, render cache, composer, built-in icons (read from the current app's `FluentIcons.zip`), My Icons.\n- `core/src/patching`: list of patched apps with their saved originals, anti-cheat detection.\n- `core/src/icons`: drawing to fill a square, and the standard or custom icon of a folder (the two tests left from ICON-008).\n- The listed tests are ported, with new ones for settings, the built icon cache, the data location, failed moves and discarded second patches.\n\n## Changed From ICON-008\n\nShrinking a picture now averages the exact area each pixel covers. The previous method was uneven when shrinking only a little, which showed on small built icons made from an .exe or .ico. This also applies to converted pictures and thumbnails.\n\n## Compared With the Current App's Core\n\n**Data**, on a copy of a real data folder plus icons, recents and patched exes added by both programs:\n\n- Both read the same content at each step: as it was, after the current core changed it, after Rust changed it, and after the current core changed it again. That covers settings, recipes, dates, file hashes, folder icons and patched exe states.\n- Moving the copy to another folder and back with the Rust code lost nothing.\n- The real folder's file names, sizes, dates and hashes were the same before and after.\n\n**Drawings**, 13 sources x 19 styles x 7 sizes (every shape, two outlines, Fill Shape with and without zoom and offset). A pixel counts as clearly different past 40 of 255:\n\n| Size | Mean difference (of 255) | Clearly different pixels, average | Worst icon |\n| --- | --- | --- | --- |\n| 256 | 0.32 | 0.07% | 1.8% |\n| 128 | 0.71 | 0.27% | 3.0% |\n| 64 | 1.19 | 0.28% | 5.4% |\n| 48 | 1.67 | 0.51% | 9.1% |\n| 32 | 2.43 | 0.80% | 10.6% |\n| 24 | 2.58 | 0.63% | 13.5% |\n| 16 | 3.56 | 1.19% | 21.1% |\n\n- Most differences are edge smoothing. The worst ones are Fill Shape at small sizes: the glyph's visible part is measured in whole pixels, so one faint edge pixel makes it slightly larger or smaller.\n- Median time to draw all seven sizes: 2.9 ms in Rust, 15.3 ms in the current core.\n\n## Checks\n\nFormat, clippy, all Rust tests and `npm run check` pass.\n\n## Not Covered\n\n- The restart that moves the data, with two real copies of the app: only its parts are tested, since the new window doesn't call it yet.\n- Opening the copy in the WinUI window itself: its core and its settings code read it, not the interface.\n- A move that fails because the disk is full or the power goes: failures were tested with a locked file.",
       "created_at": "2026-12-25T04:25:07Z",
       "updated_at": "2026-12-25T04:25:07Z"
+    },
+    {
+      "id": "66665b79-b007-49dd-817a-4ec0ef0237cf",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "**Turn-taking test repeated on a temporary copy of the installed copy's `Data` folder**. The notes above don't say which data folder was copied the first time, so this settles it.\n\n- The WinUI app's core and the Rust core changed the copy in turn, four turns each way, one run starting with each. After every turn both read the same settings, saved icons, recent icons and patched exes. Reading changed no file, and no file or setting was lost.\n- The patched exes were temporary copies of our own exe, added by the test.\n- The WinUI core also writes a few values it works out from a style, such as `ClampedScale`, which the Rust core leaves out. Updating a saved icon in Rust can write its `source.svg` in a slightly different form (no XML declaration). Neither changes what is read.\n\nNo bug found, so no code changed.",
+      "created_at": "2026-12-25T06:38:27Z",
+      "updated_at": "2026-12-25T06:38:27Z"
     }
   ],
   "effort": "l",
   "template": "feature",
   "review_since": "2026-12-25T04:25:07Z",
   "created_at": "2026-12-25T03:00:59Z",
-  "updated_at": "2026-12-25T04:25:07Z",
+  "updated_at": "2026-12-25T06:38:27Z",
   "closed_at": null
 }

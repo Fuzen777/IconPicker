@@ -39,12 +39,20 @@
       "body": "**Done**\n\n- Title bar with icon tabs, Back, Settings and the theme button; Home; Settings (Theme, Icon Target, Keep Data with the App, Restart Explorer, About).\n- Theme following Windows, window placement, a second launch handing its folder over, the elevated helper, the error log, the restart that moves the data.\n- The folder page is still the prototype's list, with the saved Icon Target now used.\n- Builds of this version keep their data in `%LocalAppData%\\Icon Picker Development`, or in the folder `ICON_PICKER_APP_DATA` names. The packaging task has to switch the name to `Icon Picker`.\n\n**Plain placeholders:** My Icons, Patched Apps, Home's libraries, and the Libraries and Right-Click Entry settings.\n\n**Tested**\n\n- Rust formatting, lint and tests; the UI's types, lint and tests.\n- On the release exe, `smoke/shell.py`: settings and placement surviving a restart, a second launch with, without and with a missing folder, both themes, the smallest window, moving to portable and back. The drag events were simulated.\n- On the release exe, `smoke/window.py --elevate`: paste, setting and removing an icon, a refused folder and the administrator retry.\n- On a debug build: a data move whose previous window never closes leaves the data in place and says so.\n\n**Not covered:** Windows' own light and dark switch (only the web view's mode was switched), a real mouse drag, really restarting Explorer, the Choose Folder window. `refresh_exe_icon` is ported but nothing uses it until exe icons are built.",
       "created_at": "2026-12-25T06:32:24Z",
       "updated_at": "2026-12-25T06:32:24Z"
+    },
+    {
+      "id": "003340d5-f23b-483f-9eb5-5c640ad59e59",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "**Correction on the data tested.** The earlier window tests only used small made-up settings. The data folder checked as unchanged then was the old one in AppData, which the installed portable copy doesn't use.\n\nTested since, on a temporary copy of the installed copy's own `Data` folder:\n\n- The release exe opens it, and Settings shows its theme and icon target. With the theme on Use Windows Setting, the window came up in Windows' current mode.\n- Moving to portable and back lost no file. Only `settings.json` was rewritten, with every value kept.\n- The window's saved place is kept.\n\nNo bug found, so no code changed.",
+      "created_at": "2026-12-25T06:38:26Z",
+      "updated_at": "2026-12-25T06:38:26Z"
     }
   ],
   "effort": "l",
   "template": "feature",
   "review_since": "2026-12-25T06:32:24Z",
   "created_at": "2026-12-25T03:00:59Z",
-  "updated_at": "2026-12-25T06:32:24Z",
+  "updated_at": "2026-12-25T06:38:26Z",
   "closed_at": null
 }
