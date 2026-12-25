@@ -1,23 +1,63 @@
-/** A recent icon's tile and the gap after it: the column beside the picker grows by whole tiles. */
-const STEP = 60
-/** What the column holds beside the tiles: its scrollbar and the room before the divider. */
-const OFFSET = 40
-export const DEFAULT_COLUMN_WIDTH = OFFSET + 5 * STEP
-const PICKER_MINIMUM = 300
+import { TILE_GAP, TILE_WIDTH } from "./tileGrid"
+
+/** A column that a divider resizes by whole tiles, beside one that fills the rest of the view. */
+export type ResizableColumn = {
+  side: "left" | "right"
+  /** A tile and the gap after it. */
+  step: number
+  /** What the column holds beside its tiles. */
+  offset: number
+  minimumTiles: number
+  defaultTiles: number
+  /** The room the other column keeps. */
+  roomBeside: number
+}
+
+/** Single's column, by whole recent icons. The offset is its scrollbar and the room before the divider. */
+export const singleColumn: ResizableColumn = {
+  side: "left",
+  step: 60,
+  offset: 40,
+  minimumTiles: 5,
+  defaultTiles: 5,
+  roomBeside: 300,
+}
+
+/** The card beside Batch's rows, by whole icons of its picker. The offset is its padding, border and scrollbar. */
+export const pickerPanel: ResizableColumn = {
+  side: "right",
+  step: TILE_WIDTH + TILE_GAP,
+  offset: 32,
+  minimumTiles: 1,
+  defaultTiles: 3,
+  roomBeside: 300,
+}
+
 export const DIVIDER_WIDTH = 16
 
-const snapped = (width: number, round: (tiles: number) => number) =>
-  Math.max(DEFAULT_COLUMN_WIDTH, OFFSET + round((width - OFFSET) / STEP) * STEP)
+const widthOf = ({ offset, step, minimumTiles }: ResizableColumn, tiles: number) =>
+  offset + Math.max(minimumTiles, tiles) * step
+
+const tilesIn = ({ offset, step }: ResizableColumn, width: number) => (width - offset) / step
+
+export const defaultWidth = (column: ResizableColumn) => widthOf(column, column.defaultTiles)
+export const narrowestWidth = (column: ResizableColumn) => widthOf(column, column.minimumTiles)
 
 /** The nearest width that ends after a whole tile. */
-export const nearestWidth = (width: number) => snapped(width, Math.round)
+export const nearestWidth = (column: ResizableColumn, width: number) =>
+  widthOf(column, Math.round(tilesIn(column, width)))
 
-/** The widest column that leaves the picker its room, in a view this wide. */
-export const widestIn = (viewWidth: number) => snapped(viewWidth - DIVIDER_WIDTH - PICKER_MINIMUM, Math.floor)
+/** The widest the column can be with the other one keeping its room, in a view this wide. */
+export const widestIn = (column: ResizableColumn, viewWidth: number) =>
+  widthOf(column, Math.floor(tilesIn(column, viewWidth - DIVIDER_WIDTH - column.roomBeside)))
 
-/** The width after an arrow key, or null for any other key. */
-export function widthAfterKey(width: number, key: string): number | null {
-  if (key === "ArrowLeft") return nearestWidth(width - STEP)
-  if (key === "ArrowRight") return nearestWidth(width + STEP)
+/** The width after the divider moved this far to the right. */
+export const widthAfterMove = (column: ResizableColumn, width: number, distance: number) =>
+  nearestWidth(column, column.side === "left" ? width + distance : width - distance)
+
+/** The width after an arrow key, which moves the divider its way, or null for any other key. */
+export function widthAfterKey(column: ResizableColumn, width: number, key: string): number | null {
+  if (key === "ArrowLeft") return widthAfterMove(column, width, -column.step)
+  if (key === "ArrowRight") return widthAfterMove(column, width, column.step)
   return null
 }

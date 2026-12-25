@@ -10,14 +10,17 @@ import {
   SunMoon,
   type LucideIcon,
 } from "lucide-react"
-import { moveData, restartExplorer } from "./api"
+import { moveData, removeLibrary, restartExplorer } from "./api"
 import type { AppTheme } from "./bindings/AppTheme"
 import type { IconTarget } from "./bindings/IconTarget"
 import type { SettingsView } from "./bindings/SettingsView"
 import { Button } from "./Button"
+import { Checkbox } from "./Checkbox"
 import type { DialogContent } from "./Dialog"
 import { messageOf } from "./errors"
+import { LibraryList } from "./LibraryList"
 import { strings } from "./strings"
+import { useLibraries } from "./useLibraries"
 
 const text = strings.settings
 
@@ -25,10 +28,12 @@ type SettingsPageProps = {
   settings: SettingsView
   onThemeChange: (theme: AppTheme) => void
   onIconTargetChange: (iconTarget: IconTarget) => void
+  /** Asks for a folder and adds it. */
+  onAddLibrary: () => Promise<void>
   ask: (content: DialogContent) => Promise<boolean>
 }
 
-export function SettingsPage({ settings, onThemeChange, onIconTargetChange, ask }: SettingsPageProps) {
+export function SettingsPage({ settings, onThemeChange, onIconTargetChange, onAddLibrary, ask }: SettingsPageProps) {
   const [isRestarting, setIsRestarting] = useState(false)
 
   const { isPortable, canBePortable, dataFolder, otherDataFolder } = settings
@@ -81,19 +86,15 @@ export function SettingsPage({ settings, onThemeChange, onIconTargetChange, ask 
           isClickable={canBePortable || isPortable}
         >
           {(names) => (
-            <input
+            <Checkbox
               {...names}
-              type="checkbox"
-              className="size-4 shrink-0 accent-signature-text outline-offset-2 focus-visible:outline-2 focus-visible:outline-signature-text disabled:opacity-50"
               checked={isPortable}
               disabled={!canBePortable && !isPortable}
               onChange={() => void move()}
             />
           )}
         </SettingCard>
-        <SettingCard icon={LibraryBig} name={text.libraries} description={text.librariesDescription}>
-          {() => <NotBuilt />}
-        </SettingCard>
+        <LibrariesCard onAdd={onAddLibrary} />
         <SettingCard icon={RotateCw} name={text.restartExplorer} description={text.restartExplorerDescription}>
           {(names) => (
             <Button
@@ -112,6 +113,49 @@ export function SettingsPage({ settings, onThemeChange, onIconTargetChange, ask 
   )
 }
 
+function LibrariesCard({ onAdd }: { onAdd: () => Promise<void> }) {
+  const [isAdding, setIsAdding] = useState(false)
+  const { libraries, reload } = useLibraries()
+
+  const add = async () => {
+    setIsAdding(true)
+    try {
+      await onAdd()
+      await reload()
+    } finally {
+      setIsAdding(false)
+    }
+  }
+
+  return (
+    <SettingCard
+      icon={LibraryBig}
+      name={text.libraries}
+      description={text.librariesDescription}
+      details={
+        libraries && (
+          <LibraryList
+            libraries={libraries}
+            action={strings.libraries.remove}
+            onAct={(library) => void removeLibrary(library).finally(reload)}
+          />
+        )
+      }
+    >
+      {(names) => (
+        <Button
+          variant="secondary"
+          aria-describedby={names["aria-describedby"]}
+          isLoading={isAdding}
+          onClick={() => void add()}
+        >
+          {strings.libraries.add}
+        </Button>
+      )}
+    </SettingCard>
+  )
+}
+
 const NotBuilt = () => <span className="shrink-0 text-xs text-fg-muted">{strings.notAvailable}</span>
 
 type ControlNames = { "aria-labelledby": string; "aria-describedby": string }
@@ -122,26 +166,34 @@ type SettingCardProps = {
   description: string
   /** Makes the whole card work its control, for a checkbox. */
   isClickable?: boolean
+  /** What shows under the setting, across the card. */
+  details?: ReactNode
   children?: (names: ControlNames) => ReactNode
 }
 
-function SettingCard({ icon: Icon, name, description, isClickable = false, children }: SettingCardProps) {
+function SettingCard({ icon: Icon, name, description, isClickable = false, details, children }: SettingCardProps) {
   const id = useId()
   const Card = isClickable ? "label" : "div"
   return (
     <Card
-      className={`flex items-center gap-3.5 rounded-xl border border-line bg-card px-4 py-3 ${isClickable ? "hover:bg-control" : ""}`}
+      className={`flex flex-col gap-3 rounded-xl border border-line bg-card px-4 py-3 ${isClickable ? "hover:bg-control" : ""}`}
     >
-      <Icon size={20} strokeWidth={1.75} aria-hidden className="shrink-0 text-fg-secondary" />
-      <div className="min-w-0 flex-1">
-        <div id={`${id}-name`} className="font-medium">
-          {name}
+      <div className="flex items-center gap-3.5">
+        <Icon size={20} strokeWidth={1.75} aria-hidden className="shrink-0 text-fg-secondary" />
+        <div className="min-w-0 flex-1">
+          <div id={`${id}-name`} className="font-medium">
+            {name}
+          </div>
+          <div id={`${id}-description`} className="text-xs wrap-anywhere text-fg-secondary">
+            {description}
+          </div>
         </div>
-        <div id={`${id}-description`} className="text-xs wrap-anywhere text-fg-secondary">
-          {description}
-        </div>
+        {children?.({
+          "aria-labelledby": `${id}-name`,
+          "aria-describedby": `${id}-description`,
+        })}
       </div>
-      {children?.({ "aria-labelledby": `${id}-name`, "aria-describedby": `${id}-description` })}
+      {details}
     </Card>
   )
 }

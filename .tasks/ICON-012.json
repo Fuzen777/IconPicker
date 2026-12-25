@@ -5,7 +5,7 @@
   "title": "Build Batch Mode, Deep Search and Libraries",
   "description": "## Goal\n\nGive icons to every subfolder at once, and rescan marked libraries.\n\n## Covers in FEATURES.md\n\n- Batch: all of it.\n- Libraries: all of it, including the list on Home and in Settings.\n- Icon Picker: Include Shortcuts, Drag and Drop and Paste where they concern \"Batch\" rows.\n\n## To Port, From `src/IconPicker.App`\n\n- `Views/BatchModeView.*`, `Controls/LibraryListControl.*`.\n- `ViewModels`: `BatchModeViewModel.cs`, `BatchRowViewModel.cs`, `LibrariesViewModel.cs`.\n- The library methods of `Services/SettingsStore.cs`, and the library parts of `Views/HomePage.*`, `Views/SettingsPage.*` and `Views/FolderPage.*`.\n\n## Tests to Port\n\nNone exist for the interface. The rows, search and ranking are tested in @ICON-008. Filters, starting ticks and what Select All does are plain logic: put them where they can be tested, and test them.\n\n## Already in the Prototype\n\nNothing specific. The picker, its grid and the results bar come from @ICON-011.\n\n## Notes From the Code\n\n- Rows appear at once, then fill in four folders at a time. Apply and Remove Icons work during the search, on the rows ticked so far.\n- Hidden rows keep their tick but are left out of Apply, Remove Icons and Select All.\n- A drive with Deep Search can give hundreds of rows: draw only those in view.\n- Rescan All shows every library in one list, grouped by library.\n- If this app's `DESIGN.md` doesn't answer a question of look or behaviour, ask instead of guessing.\n\n## Done When\n\n- Every line of the sections above works in a built copy on the library made by `tests/Make-TestLibrary.ps1`.\n- The rows, predictions and starting ticks match the current app's on that library, with and without Deep Search.\n- Cancelling, applying during a search and retrying refused folders are tried.\n- Scrolling a list of several hundred rows stays smooth while it fills in.\n\n**Effort (`l`)**: one page, but the most states to get right.\n",
   "type": "feature",
-  "status": "pending",
+  "status": "review",
   "priority": 5,
   "labels": [
     "agent-ready"
@@ -15,10 +15,22 @@
   "blocked_by": [
     "ICON-011"
   ],
-  "comments": [],
+  "comments": [
+    {
+      "id": "1cd65b8c-643c-459b-8d08-cf092449a2fb",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "**Done:** Batch with its rows, starting ticks, Select All, filters, side panel, Apply, Remove Icons, results, Retry as Admin and Deep Search. Libraries on a folder's page, on Home and in Settings. Rust version 0.0.4.\n\n**Tested**\n- 15 new Rust tests cover starting ticks, filters, Select All, cancelling and what Apply and Remove act on. The UI's row placement, row text and column widths have tests too. All 273 Rust and 27 UI tests pass, with formatting and lint.\n- `smoke/batch.py --elevate` drives the built window: a whole library applied and removed, a protected folder retried as administrator, a search cancelled, icons applied during a search, a drive, several libraries with one missing, a restart, light, dark and narrow. `window.py` and `shell.py` still pass.\n- 1,000 rows scroll at 144 frames per second, during the search too.\n- `compare rows`: rows, predictions, starting ticks and version folder warnings are the same as the WinUI core's on the test library, with and without Deep Search, and on real folders, only searched.\n\n**Choices the design didn't settle**\n- Each library's heading also shows its path, since two can have the same name.\n- With several libraries open, Deep Search sits beside the title.\n- Remove acts only on the rows ticked when its question was asked.\n- Cancelling before any folder is found says so instead of \"No Subfolders to Work On\".\n\n**Not covered:** a drop with the real mouse, Ctrl+V on a row, choosing a folder with Add Library, a drive's Deep Search run to its end in the window, and how Explorer shows the icons. All but the drive are in the linked check.",
+      "created_at": "2026-12-25T12:07:59Z",
+      "updated_at": "2026-12-25T12:07:59Z"
+    }
+  ],
   "effort": "l",
   "template": "feature",
+  "review_since": "2026-12-25T12:07:59Z",
+  "changelog_entry": "**Batch and Libraries** - The Rust version can give every subfolder its icon at once, search at any depth, and rescan your libraries from Home.",
+  "include_in_changelog": false,
   "created_at": "2026-12-25T03:01:00Z",
-  "updated_at": "2026-12-25T03:01:00Z",
+  "updated_at": "2026-12-25T12:07:59Z",
   "closed_at": null
 }

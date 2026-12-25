@@ -2,6 +2,9 @@ import type { AppTheme } from "./bindings/AppTheme"
 import type { IconBadge } from "./bindings/IconBadge"
 import type { IconSourceProblem } from "./bindings/IconSourceProblem"
 import type { IconTarget } from "./bindings/IconTarget"
+import type { RowFilters } from "./bindings/RowFilters"
+
+const folders = (count: number) => (count === 1 ? "1 folder" : `${count} folders`)
 
 /** Every piece of UI text. Labels are Title Case; sentences are sentence case (workspace DESIGN.md → Copy). */
 export const strings = {
@@ -10,6 +13,7 @@ export const strings = {
   ok: "OK",
   dismiss: "Dismiss",
   notAvailable: "Not Available Yet",
+  resizeHint: "Drag to Resize\nDouble-click to reset",
 
   navigation: {
     label: "Pages",
@@ -26,21 +30,82 @@ export const strings = {
       "Give a folder the icon of the game or app inside it, or any picture you like. Drop a folder anywhere in this window, or choose one.",
     dropHere: "Drop a Folder Here",
     chooseFolder: "Choose Folder",
-    libraries: "Libraries",
-    librariesNotBuilt: "Libraries aren't in this version yet.",
+  },
+
+  libraries: {
+    title: "Libraries",
+    none: "No libraries yet. Use the Library button on a folder's page to add one.",
+    notFound: "Not found",
+    rescan: "Rescan",
+    rescanAll: "Rescan All",
+    add: "Add Library",
+    remove: "Remove",
+    /** A button that acts on one library, for a screen reader. */
+    actionOn: (action: string, library: string) => `${action}: ${library}`,
   },
 
   folder: {
     openedThrough: (shortcut: string) => `Opened through the shortcut ${shortcut}, which shows the icon too`,
     library: "Library",
+    libraryHint: "Keep this folder in your libraries, to rescan it from Home in one click.",
+    allLibraries: (count: number) => `All Libraries (${count})`,
     changeFolder: "Change Folder",
     mode: "Mode",
     single: "Single",
     batch: "Batch",
     detecting: "Looking at the folder…",
-    batchNotBuilt: "Giving every subfolder an icon isn't in this version yet. Single gives this folder one.",
-    batchNotBuiltDrive: "Giving every subfolder an icon isn't in this version yet, and a drive can't take an icon itself.",
-    useSingle: "Use Single",
+    deepSearch: "Deep Search",
+    deepSearchHint: "Look for game and app folders at any depth, instead of taking the direct subfolders.",
+  },
+
+  batch: {
+    selectAll: "Select All",
+    selectAllHint:
+      "Unticks every folder shown when any is ticked, and otherwise ticks them all. Hidden folders keep their tick and are never applied.",
+    show: "Show",
+    filters: {
+      alreadySet: {
+        label: "Already Set",
+        hint: "Folders that already have a working icon. Turn off to hide them.",
+      },
+      onlyPictures: {
+        label: "Only Pictures",
+        hint: "Folders where every icon found is a picture or an SVG, with no .exe, .ico or shortcut icon. Turn off to hide them. A folder whose icon you picked by hand stays.",
+      },
+      noMatch: { label: "No Match", hint: "Folders where no icon was found. Turn off to hide them." },
+    } satisfies Record<keyof RowFilters, { label: string; hint: string }>,
+    progress: (searched: number, count: number) => `Searching: ${searched} of ${count}`,
+    findingRows: "Looking for game and app folders…",
+    findingFolders: "Looking for folders…",
+    rows: "Folders",
+    noRowsTitle: "No Subfolders to Work On",
+    noRows: "Nothing below this folder is worth searching. Try Deep Search, or switch to Single.",
+    noRowsDeep: "No game or app was found below this folder. Turn off Deep Search to list its direct subfolders.",
+    cancelledTitle: "Search Cancelled",
+    cancelled: "No folder was found yet. Turn Deep Search off and on to search again.",
+    allHiddenTitle: "Every Folder Is Hidden",
+    allHidden: "Turn a filter back on to list them.",
+    selectRow: "Select a folder to see every icon it can take, or to pick one with Browse.",
+    resize: "Resize the Icon Picker",
+    summary: (count: number, withIcon: number) =>
+      `${folders(count)} · ${withIcon} already ${withIcon === 1 ? "has" : "have"} an icon`,
+    hidden: (count: number) => ` · ${count} hidden`,
+    apply: (count: number) => `Apply (${count})`,
+    removeIcons: (count: number) => `Remove Icons (${count})`,
+    row: {
+      searching: "Searching…",
+      noIcon: "No icon found",
+      notSearched: "Not searched",
+      from: (origin: string) => `From ${origin}`,
+      shortcut: (name: string) => `${name} (Shortcut)`,
+      shortcutHint: (folder: string) => `A shortcut to ${folder}: the folder gets the icon, and the shortcut shows it.`,
+      iconSet: "Icon set",
+      iconRemoved: "Icon removed",
+      needsAdmin: "Needs admin rights",
+      failed: (reason: string) => `Failed: ${reason}`,
+      breaks:
+        "This link will break at the next update: the file sits in a version folder. Set Icon Target to Copy in Settings to avoid this.",
+    },
   },
 
   single: {
@@ -59,7 +124,6 @@ export const strings = {
     recentIcons: "Recent Icons",
     removeRecent: "Remove from Recent Icons",
     resize: "Resize the Columns",
-    resizeHint: "Drag to Resize\nDouble-click to reset",
     state: {
       none: "Standard folder icon.",
       copied: "Copied into the folder (folder-icon.ico).",
@@ -86,6 +150,8 @@ export const strings = {
     searching: "Searching…",
     stopped: "The search of this folder stopped when you picked an icon yourself.",
     noIcon: (files: string) => `No icon could be read from ${files}.`,
+    notSearchedTitle: "Not Searched",
+    notSearched: "The search was cancelled before this folder's end. Use Browse to pick any icon or picture.",
     noneTitle: "No Icons Found",
     none: "Nothing in this folder can give it an icon. Use Browse to pick any icon or picture.",
     showAll: (count: number) => `Show All (${count.toLocaleString("en")})`,
@@ -132,7 +198,8 @@ export const strings = {
     useAsIcon: "Use as Icon",
     openFolder: "Open in Icon Picker",
     nowhere: "Open a folder to use this file as an icon",
-    batch: "Switch to Single to use this file as an icon",
+    batch: "Drop this file on a folder to use it as its icon",
+    nothingSelected: "Select a folder first, to use this file as its icon",
     titleBar: "Drop this file under the title bar to use it as an icon",
     none: "Nothing there is a folder or an icon file",
     opening: "Opening…",
@@ -188,6 +255,11 @@ export const strings = {
     replacing: (folder: string) =>
       `The icons picked in ${folder} haven't been applied yet, and opening another folder replaces it.`,
     confirm: "Discard",
+  },
+  removeDialog: {
+    title: (count: number) => (count === 1 ? "Remove 1 Icon?" : `Remove ${count} Icons?`),
+    body: "The ticked folders get the standard folder icon back. Their other settings are kept, and so are icon files the app didn't make.",
+    confirm: "Remove",
   },
   restartExplorerDialog: {
     title: "Restart Explorer?",

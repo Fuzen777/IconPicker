@@ -11,6 +11,7 @@ import {
 import type { FolderView } from "./bindings/FolderView"
 import type { PickerView } from "./bindings/PickerView"
 import { Button, UnavailableButton } from "./Button"
+import { Checkbox } from "./Checkbox"
 import { IconGrid } from "./IconGrid"
 import { StatusMessage } from "./StatusMessage"
 import { strings } from "./strings"
@@ -41,18 +42,16 @@ export function IconPickerPanel({ picker, onChange }: IconPickerPanelProps) {
     module !== null ? text.inModule(module, count) : picker.isSearching ? text.found : text.foundCount(count)
 
   return (
-    <section aria-label={heading} className="flex min-w-0 flex-1 flex-col gap-2">
+    <section aria-label={heading} className="flex min-h-0 min-w-0 flex-1 flex-col gap-2">
       <div className="flex min-h-8 flex-wrap items-center gap-x-4 gap-y-1">
         <h2 className="min-w-0 flex-1 truncate font-semibold" data-tooltip={heading}>
           {heading}
         </h2>
         {module === null ? (
           <label className="flex h-8 items-center gap-2" data-tooltip={text.includeShortcutsHint}>
-            <input
-              type="checkbox"
+            <Checkbox
               checked={picker.includesShortcuts}
-              onChange={(event) => void onChange(includeShortcuts(id, event.target.checked))}
-              className="size-4 accent-signature-text outline-offset-2 focus-visible:outline-2 focus-visible:outline-signature-text"
+              onChange={(event) => void onChange(includeShortcuts(event.target.checked))}
             />
             {text.includeShortcuts}
           </label>
@@ -93,8 +92,8 @@ export function IconPickerPanel({ picker, onChange }: IconPickerPanelProps) {
         ) : (
           <div className="mx-auto flex h-full max-w-90 flex-col items-center justify-center gap-2 text-center">
             <ImageOff size={32} strokeWidth={1.5} aria-hidden className="text-fg-muted" />
-            <h3 className="font-semibold">{text.noneTitle}</h3>
-            <p className="text-fg-secondary">{text.none}</p>
+            <h3 className="font-semibold">{picker.isSearchCancelled ? text.notSearchedTitle : text.noneTitle}</h3>
+            <p className="text-fg-secondary">{picker.isSearchCancelled ? text.notSearched : text.none}</p>
           </div>
         )}
       </div>

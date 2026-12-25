@@ -10,10 +10,12 @@ use std::time::Instant;
 use icon_picker_core::applying::{
     ApplyJob, IconChange, IconTarget, apply_changes, apply_changes_elevated,
 };
+use icon_picker_core::batch::Batch;
 use icon_picker_core::builder::{
     BuiltIcon, BuiltInIconStyle, BuiltInLibrary, GlyphSource, IconShape, IconStyle, MyIconsStore,
     build_icon, compose_icon, shows_own_folder_icon,
 };
+use icon_picker_core::folders::{FolderIconKind, FolderIconState};
 use icon_picker_core::icons::{
     ICON_SIZES, IconSource, IconSourceKind, SvgColors, SvgFile, SvgRendering, analyze_colors,
     count_icons, create_icon_file, extract_icon_file, render_svg,
@@ -35,6 +37,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         ["svg", list, size, output] => draw_svgs(list, size.parse()?, output),
         ["modules", list, output] => hash_icons(list, output),
         ["folders", list, output] => search_folders(list, output),
+        ["rows", list, output] => describe_rows(list, output),
         ["icons", list, output] => create_icons(list, output),
         ["recipes", list, output] => draw_recipes(list, output),
         ["data", folder, output] => describe_data(Path::new(folder), output),
@@ -57,7 +60,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             println!("{outcomes:?}");
             Ok(())
         }
-        _ => Err("Usage: svg <list> <size> <output> | modules <list> <output> | folders <list> <output> | icons <list> <output> | recipes <list> <output> | data <folder> <output> | change <folder> <zip> <exe> | move <folder> <new folder> | apply <folder> <copy or link> <file> | remove <folder> | elevate <app> <jobs folder> <file> <folder>...".into()),
+        _ => Err("Usage: svg <list> <size> <output> | modules <list> <output> | folders <list> <output> | rows <list> <output> | icons <list> <output> | recipes <list> <output> | data <folder> <output> | change <folder> <zip> <exe> | move <folder> <new folder> | apply <folder> <copy or link> <file> | remove <folder> | elevate <app> <jobs folder> <file> <folder>...".into()),
     }
 }
 
@@ -192,6 +195,51 @@ fn search_folders(list: &str, output: &str) -> Result<(), Box<dyn Error>> {
             "{line}\t{}\t{mode_time:.1}\t{row_time:.1}\t{search_time:.1}",
             rows.len()
         )?;
+    }
+    Ok(())
+}
+
+/// Writes how Batch starts each row of the listed folders: the folder's own icon, whether it needs one, the icon predicted, the
+/// tick, and whether a link to that icon would break. A folder after `deep:` gets the deep search.
+fn describe_rows(list: &str, output: &str) -> Result<(), Box<dyn Error>> {
+    let mut file = BufWriter::new(File::create(output)?);
+    let progress = TaskProgress::default();
+    for line in fs::read_to_string(list)?.lines() {
+        let deep_folder = line.strip_prefix("deep:");
+        let folder = Path::new(deep_folder.unwrap_or(line));
+        let rows = match deep_folder {
+            Some(_) => deep_rows(folder, &progress)?,
+            None => direct_rows(folder),
+        };
+        let mut batch = Batch::default();
+        batch.set_rows(vec![(folder.to_path_buf(), rows)], true);
+        while let Some(search) = batch.start_next_search() {
+            let row = &search.row;
+            let state = match &row.shortcut {
+                Some(shortcut) => FolderIconState::read_through_shortcut(&row.folder, shortcut),
+                None => FolderIconState::read(&row.folder),
+            };
+            batch.set_icon(search.id, state.unwrap_or(FolderIconState::NO_ICON));
+            let found = find_candidates(&row.folder, &row.search_names, &search.progress);
+            batch.finish_search(search.id, found);
+        }
+        batch.finish_searches();
+        writeln!(file, "# {line}")?;
+        for row in batch.view(IconTarget::Link).rows {
+            let kind = row
+                .icon
+                .map_or(FolderIconKind::None, |icon| icon.state.kind);
+            writeln!(
+                file,
+                "{}\t{}\t{kind:?}\t{}\t{}\t{}\t{}",
+                row.name,
+                row.folder.display(),
+                !row.has_working_icon,
+                row.new_icon.map_or(String::new(), |icon| icon.origin),
+                row.is_ticked,
+                row.breaks_at_update,
+            )?;
+        }
     }
     Ok(())
 }

@@ -11,7 +11,6 @@ without one. `--drop` drags a file onto the window with the real mouse, once nob
 
 import ctypes
 import json
-import struct
 import subprocess
 import sys
 import threading
@@ -19,19 +18,16 @@ import time
 from ctypes import wintypes
 from pathlib import Path
 
-from playwright.sync_api import Locator, Page, sync_playwright
+from playwright.sync_api import Page, sync_playwright
 
-from app import App, drag, invoke, wait_until
+from app import App, drag, invoke, make_library, open_folder, title, wait_until
+from clipboard import CF_UNICODETEXT, paste, paste_files, read_clipboard_text
 
 TIME_LIMIT = 240
 DROP_TIME_LIMIT = 480
 
-CF_UNICODETEXT, CF_HDROP, GMEM_MOVEABLE = 13, 15, 2
 WM_SETTEXT, WM_CLOSE, WM_COMMAND, IDOK, IDCANCEL, GW_OWNER = 0x0C, 0x10, 0x111, 1, 2, 4
-user32, kernel32 = ctypes.WinDLL("user32"), ctypes.WinDLL("kernel32")
-kernel32.GlobalAlloc.restype = kernel32.GlobalLock.restype = user32.GetClipboardData.restype = ctypes.c_void_p
-kernel32.GlobalAlloc.argtypes = [wintypes.UINT, ctypes.c_size_t]
-kernel32.GlobalLock.argtypes = kernel32.GlobalUnlock.argtypes = [ctypes.c_void_p]
+user32 = ctypes.WinDLL("user32")
 EnumerateWindow = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
 user32.EnumWindows.argtypes = [EnumerateWindow, wintypes.LPARAM]
 user32.EnumChildWindows.argtypes = [wintypes.HWND, EnumerateWindow, wintypes.LPARAM]
@@ -41,57 +37,6 @@ user32.GetWindow.restype = wintypes.HWND
 user32.GetWindow.argtypes = [wintypes.HWND, wintypes.UINT]
 user32.IsWindowVisible.argtypes = [wintypes.HWND]
 user32.SendMessageW.argtypes = user32.PostMessageW.argtypes = [wintypes.HWND, wintypes.UINT, ctypes.c_size_t, ctypes.c_void_p]
-user32.SetClipboardData.argtypes = [wintypes.UINT, ctypes.c_void_p]
-
-
-def open_clipboard() -> None:
-    for _ in range(20):
-        if user32.OpenClipboard(None):
-            return
-        time.sleep(0.02)
-    raise RuntimeError("the clipboard is busy")
-
-
-def read_clipboard_text() -> str | None:
-    """The text on the clipboard, "" when it is empty, or None when something else is there."""
-    if user32.CountClipboardFormats() == 0:
-        return ""
-    if not user32.IsClipboardFormatAvailable(CF_UNICODETEXT) or user32.IsClipboardFormatAvailable(CF_HDROP):
-        return None
-    open_clipboard()
-    try:
-        return ctypes.wstring_at(kernel32.GlobalLock(user32.GetClipboardData(CF_UNICODETEXT)))
-    finally:
-        user32.CloseClipboard()
-
-
-def write_clipboard(clipboard_format: int, data: bytes) -> None:
-    open_clipboard()
-    try:
-        user32.EmptyClipboard()
-        if data:
-            memory = kernel32.GlobalAlloc(GMEM_MOVEABLE, len(data))
-            ctypes.memmove(kernel32.GlobalLock(memory), data, len(data))
-            kernel32.GlobalUnlock(memory)
-            user32.SetClipboardData(clipboard_format, memory)
-    finally:
-        user32.CloseClipboard()
-
-
-def paste(page: Page, clipboard_format: int, data: bytes, previous_text: str) -> None:
-    """Copies something and presses Ctrl+V, then puts the clipboard's text back."""
-    write_clipboard(clipboard_format, data)
-    try:
-        page.keyboard.press("Control+KeyV")
-        page.wait_for_timeout(300)
-    finally:
-        write_clipboard(CF_UNICODETEXT, f"{previous_text}\0".encode("utf-16-le") if previous_text else b"")
-
-
-def paste_files(page: Page, paths: list[Path], previous_text: str) -> None:
-    """As Explorer copies them."""
-    names = "".join(f"{path}\0" for path in paths) + "\0"
-    paste(page, CF_HDROP, struct.pack("<IiiII", 20, 0, 0, 0, 1) + names.encode("utf-16-le"), previous_text)
 
 
 def windows_of(enumerate_windows, *arguments) -> list[int]:
@@ -139,15 +84,6 @@ def answer_file_window(app: App, path: Path | None) -> bool:
 
 def heading(page: Page, text: str) -> None:
     page.wait_for_selector(f'h2 >> text="{text}"')
-
-
-def title(page: Page, folder: Path) -> Locator:
-    return page.get_by_role("heading", name=str(folder), exact=True)
-
-
-def open_folder(page: Page, folder: Path) -> None:
-    drag(page, "drop", [folder])
-    title(page, folder).wait_for()
 
 
 def open_single(page: Page, folder: Path) -> None:
@@ -392,21 +328,6 @@ class Checks:
         assert page.is_disabled("text=Apply")
         print("broken link: said, and a folder without icons says so")
 
-    def batch(self) -> None:
-        page = self.page
-        open_folder(page, self.library)
-        page.wait_for_selector("h2 >> text=Not Available Yet")
-        drag(page, "enter", [self.library / "GameC" / "cover.png"])
-        page.wait_for_selector("text=Switch to Single to use this file as an icon")
-        drag(page, "leave", [])
-        self.shoot("batch")
-        page.click("text=Use Single")
-        page.wait_for_selector("[role=option]")
-        open_folder(page, Path("C:\\"))
-        page.wait_for_selector("text=a drive can't take an icon itself")
-        assert page.is_disabled("main button >> text=Single")
-        print("batch: says it isn't built yet, and offers Single except for a drive")
-
     def refusal(self, elevate: bool) -> None:
         page, locked = self.page, self.library / "Locked"
         open_folder(page, locked)
@@ -510,11 +431,7 @@ def main() -> None:
     program, many_icons, elevate = Path(sys.argv[1]).resolve(), Path(sys.argv[2]), "--elevate" in sys.argv
     screenshots = Path(sys.argv[sys.argv.index("--screenshots") + 1]) if "--screenshots" in sys.argv else None
     app = App(program)
-    library = app.work / "Library" / "Games"
-    library.parent.mkdir()
-    script = Path(__file__).parents[2] / "tests" / "Make-TestLibrary.ps1"
-    command = ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(script), "-Path", str(library)]
-    subprocess.run(command, check=True, capture_output=True, timeout=60)
+    library = make_library(app)
     (library / "GameA" / "readme.txt").write_text("not an icon")
 
     limit = threading.Timer(TIME_LIMIT + (DROP_TIME_LIMIT if drop else 0), app.stop)
@@ -537,7 +454,6 @@ def main() -> None:
                 checks.dropping()
                 checks.shortcuts()
                 checks.folders_without_icons()
-                checks.batch()
                 checks.refusal(elevate)
                 checks.divider()
                 page.click("[aria-label=Close]", no_wait_after=True)

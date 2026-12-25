@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "batch-and-libraries-with-real-windows-actions",
+  "title": "Batch and Libraries With Real Windows Actions",
+  "steps": "Use the built Rust version on a test library (`tests\\Make-TestLibrary.ps1`), not on real folders.\n\n1. Drag an icon file from Explorer onto a row, then onto the panel on the right.\n2. Copy an icon file, select a row and press Ctrl+V.\n3. In Settings, use Add Library and choose a folder.\n4. Click Apply, then look at the library in Explorer.",
+  "expected": "1. The row or panel under the pointer lights up with \"Use as Icon\", and the file becomes that row's icon.\n2. The file becomes the selected row's icon.\n3. The library shows in Settings and on Home.\n4. The folders show their new icons.",
+  "tasks": [
+    "ICON-012"
+  ],
+  "runs": [
+    {
+      "id": "d3fffd98-5b45-4f8c-9b94-2d0cfb36f0eb",
+      "result": "partial",
+      "evidence": "smoke/batch.py: simulated drops on a row and on the panel work, libraries added with the Library button are listed, and Apply writes the icon files. Not run: a drop with the real mouse, Ctrl+V on a row (the clipboard held something that couldn't be put back), choosing a folder with Add Library, and how Explorer shows the result.",
+      "author": "Claude",
+      "author_type": "agent",
+      "ran_at": "2026-12-25T12:07:59Z"
+    }
+  ],
+  "created_at": "2026-12-25T12:07:59Z",
+  "updated_at": "2026-12-25T12:07:59Z"
+}

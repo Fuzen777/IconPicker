@@ -9,6 +9,7 @@ use ts_rs::TS;
 
 use super::files::{read_json, write_json};
 use crate::applying::IconTarget;
+use crate::search::sort_key;
 
 const FILE_NAME: &str = "settings.json";
 
@@ -134,6 +135,13 @@ impl SettingsStore {
             fs::create_dir_all(folder)?;
         }
         write_json(&self.path, &self.current)
+    }
+
+    /// The libraries by path, in the order they are listed.
+    pub fn sorted_libraries(&self) -> Vec<PathBuf> {
+        let mut libraries = self.current.libraries.clone();
+        libraries.sort_by_cached_key(|library| sort_key(&library.to_string_lossy()));
+        libraries
     }
 
     pub fn is_library(&self, folder: &Path) -> bool {

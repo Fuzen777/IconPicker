@@ -7,7 +7,7 @@ import time
 import urllib.request
 from pathlib import Path
 
-from playwright.sync_api import Page, Playwright
+from playwright.sync_api import Locator, Page, Playwright
 
 PORT = 9377
 
@@ -58,6 +58,8 @@ class App:
         page = browser.contexts[0].pages[0]
         page.set_default_timeout(10_000)
         page.wait_for_selector("nav")
+        # The page asks to hear of drags as it is first drawn, and a drop sent before that is lost.
+        page.wait_for_timeout(500)
         return page
 
     def stop(self) -> None:
@@ -90,9 +92,28 @@ def invoke(page: Page, command: str, **arguments):
     )
 
 
-def drag(page: Page, event: str, paths: list[Path], y: int = 300) -> None:
+def drag(page: Page, event: str, paths: list[Path], y: float = 300, x: float = 300) -> None:
     """What Tauri tells the page about a drag, without the mouse. `event` is enter, over, drop or leave."""
     scale = page.evaluate("devicePixelRatio")
-    payload = {"paths": [str(path) for path in paths], "position": {"x": 300 * scale, "y": y * scale}}
+    payload = {"paths": [str(path) for path in paths], "position": {"x": x * scale, "y": y * scale}}
     target = {"kind": "Webview", "label": "main"}
     invoke(page, "plugin:event|emit_to", target=target, event=f"tauri://drag-{event}", payload=payload)
+
+
+def title(page: Page, folder: Path) -> Locator:
+    return page.get_by_role("heading", name=str(folder), exact=True)
+
+
+def open_folder(page: Page, folder: Path) -> None:
+    drag(page, "drop", [folder])
+    title(page, folder).wait_for()
+
+
+def make_library(app: App) -> Path:
+    """The test library, in the app's temporary folder."""
+    library = app.work / "Library" / "Games"
+    library.parent.mkdir()
+    script = Path(__file__).parents[2] / "tests" / "Make-TestLibrary.ps1"
+    command = ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(script), "-Path", str(library)]
+    subprocess.run(command, check=True, capture_output=True, timeout=60)
+    return library

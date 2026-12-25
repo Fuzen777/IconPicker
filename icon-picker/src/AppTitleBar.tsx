@@ -4,7 +4,7 @@ import { AppWindow, ArrowLeft, Folder, House, Palette, Settings, type LucideIcon
 import appIcon from "../src-tauri/icons/icon.png"
 import type { AppTheme } from "./bindings/AppTheme"
 import { IconButton } from "./Button"
-import { folderName } from "./files"
+import { tabNameOf, tooltipOfFolders } from "./files"
 import type { Page } from "./navigation"
 import { strings } from "./strings"
 
@@ -29,7 +29,8 @@ const themes = { auto: "System", light: "Light", dark: "Dark" } as const
 
 type AppTitleBarProps = {
   page: Page
-  folder: string | null
+  /** What is open: a folder, or several libraries. */
+  folders: readonly string[] | null
   canGoBack: boolean
   theme: AppTheme
   /** While a dialog is open, only the window's own buttons work. */
@@ -41,7 +42,7 @@ type AppTitleBarProps = {
 
 export function AppTitleBar(props: AppTitleBarProps) {
   const isNarrow = useSyncExternalStore(watchNarrowWindow, () => narrowWindow.matches)
-  const hasIconsOnly = isNarrow && props.folder !== null
+  const hasIconsOnly = isNarrow && props.folders !== null
   const tab = (page: Page) => ({ isCurrent: page === props.page, onClick: () => props.onNavigate(page) })
   return (
     <TitleBar
@@ -69,8 +70,13 @@ export function AppTitleBar(props: AppTitleBarProps) {
                 {...tab(page)}
               />
             ))}
-            {props.folder !== null && (
-              <Tab icon={Folder} label={folderName(props.folder)} tooltip={props.folder} {...tab("folder")} />
+            {props.folders !== null && (
+              <Tab
+                icon={Folder}
+                label={tabNameOf(props.folders)}
+                tooltip={tooltipOfFolders(props.folders)}
+                {...tab("folder")}
+              />
             )}
           </nav>
         </div>

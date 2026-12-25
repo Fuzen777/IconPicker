@@ -1,6 +1,7 @@
+import type { ChangeOutcome } from "./bindings/ChangeOutcome"
 import type { ChangeReport } from "./bindings/ChangeReport"
 import type { ReportedChange } from "./bindings/ReportedChange"
-import type { Tone } from "./StatusMessage"
+import type { Tone } from "./tones"
 import { strings } from "./strings"
 
 const text = strings.report
@@ -34,7 +35,10 @@ export function describeReport(report: ChangeReport): ReportText {
   }
 }
 
-function failureOf({ name, outcome }: ReportedChange): string[] {
-  if (outcome.result !== "failed") return []
-  return [text.failure(name, outcome.problem === null ? outcome.message : text.problems[outcome.problem])]
-}
+type Failure = Extract<ChangeOutcome, { result: "failed" }>
+
+/** Why a change failed. */
+export const describeFailure = ({ problem, message }: Failure) => (problem === null ? message : text.problems[problem])
+
+const failureOf = ({ name, outcome }: ReportedChange) =>
+  outcome.result === "failed" ? [text.failure(name, describeFailure(outcome))] : []

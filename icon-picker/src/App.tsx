@@ -2,6 +2,7 @@ import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react"
 import { AppWindow, Palette } from "lucide-react"
 import {
   addIconFiles,
+  addLibrary,
   chooseFolder,
   isFolder,
   loadSettings,
@@ -9,15 +10,21 @@ import {
   onFolderChanged,
   onFolderRequested,
   openFolder,
+  openLibraries,
   readClipboard,
   saveIconTarget,
+  savePickerPanelWidth,
   saveSingleColumnWidth,
   saveTheme,
+  searchDeep,
+  selectRow,
   showWindow,
   sortPaths,
   switchMode,
+  type Point,
 } from "./api"
 import { AppTitleBar, TITLE_BAR_HEIGHT } from "./AppTitleBar"
+import type { BatchDropTarget } from "./BatchView"
 import type { DataMoveReport } from "./bindings/DataMoveReport"
 import type { FolderView } from "./bindings/FolderView"
 import type { IconFileSelection } from "./bindings/IconFileSelection"
@@ -26,7 +33,7 @@ import type { SettingsView } from "./bindings/SettingsView"
 import { Dialog, type DialogContent } from "./Dialog"
 import { noteError, watchErrors } from "./errors"
 import { FileDragOverlay, Notice } from "./FileDragOverlay"
-import { actionFor, type FileAction, type FilePlace } from "./files"
+import { actionFor, titleOf, type FileAction, type FilePlace } from "./files"
 import { FolderPage } from "./FolderPage"
 import { HomePage } from "./HomePage"
 import { goBack, goTo, goToNewFolder, startAt, type Page } from "./navigation"
@@ -38,6 +45,10 @@ import { useDialogs } from "./useDialogs"
 /** Windows' key code for V, the same wherever the layout puts the letter. */
 const V_KEY = 86
 const NOTICE_MILLISECONDS = 4000
+
+/** Where files would go, and the picker that would take them. */
+type FileTarget = { place: FilePlace; picker: number | null }
+const ELSEWHERE: FileTarget = { place: "elsewhere", picker: null }
 
 /** What the app knows before it draws anything. */
 export type Start = { settings: SettingsView; folder: FolderView | null; dataMove: DataMoveReport | null }
@@ -55,7 +66,7 @@ export function App({ start }: { start: Start }) {
   // The restart that moves the data was asked for in Settings, so it comes back there.
   const [navigation, setNavigation] = useState(startAt(start.dataMove === null ? "home" : "settings"))
   const [dragged, setDragged] = useState<IconFileSelection | null>(null)
-  const [isOverTitleBar, setIsOverTitleBar] = useState(false)
+  const [draggedOver, setDraggedOver] = useState(ELSEWHERE)
   const [notice, setNotice] = useState<string | null>(null)
   const [isOpening, setIsOpening] = useState(false)
   const { current: dialog, ask, close: closeDialog } = useDialogs(failedMove(start))
@@ -99,10 +110,7 @@ export function App({ start }: { start: Start }) {
     latest.current = folder
     setFolder(folder)
   }, [])
-  const receiveFrom = useCallback(
-    async (folder: Promise<FolderView | null>) => receive(await folder),
-    [receive],
-  )
+  const receiveFrom = useCallback(async (folder: Promise<FolderView | null>) => receive(await folder), [receive])
   useEffect(() => onFolderChanged(receive), [receive])
 
   // One at a time: each is about the folder the one before left open.
@@ -116,33 +124,39 @@ export function App({ start }: { start: Start }) {
     return turn
   }, [])
 
-  /** Gives whether to go on, once the icon picked in the open folder is applied or let go. */
+  /** Gives whether to go on, once what was done by hand in the open folder is applied or let go. */
   const canLeave = useCallback(
     async (body: (folder: string) => string) => {
       const open = latest.current
-      if (!open?.hasUnappliedPick) return true
+      if (!open?.hasUnappliedChanges) return true
       const { title, confirm } = strings.discardDialog
-      return ask({ title, body: body(open.folder), confirm, isDestructive: true })
+      return ask({ title, body: body(titleOf(open.folders)), confirm, isDestructive: true })
     },
     [ask],
   )
 
-  const open = useCallback(
-    (path: string) =>
-      inTurn(async () => {
-        const isThere = await isFolder(path)
-        if (isThere && !(await canLeave(strings.discardDialog.replacing))) return
-        const folder = isThere ? await openFolder(path) : null
-        if (folder) {
-          receive(folder)
-          setNavigation(goToNewFolder)
-        } else {
-          const { title, body } = strings.folderNotFoundDialog
-          void ask({ title, body: body(path) })
-        }
-      }),
-    [ask, canLeave, inTurn, receive],
+  /** Shows what `load` opens in place of the open folder, or says that `path` isn't there when that is nothing. */
+  const replaceFolder = useCallback(
+    async (path: string, load: () => Promise<FolderView | null>) => {
+      const isThere = await isFolder(path)
+      if (isThere && !(await canLeave(strings.discardDialog.replacing))) return
+      const folder = isThere ? await load() : null
+      if (folder) {
+        receive(folder)
+        setNavigation(goToNewFolder)
+      } else {
+        const { title, body } = strings.folderNotFoundDialog
+        void ask({ title, body: body(path) })
+      }
+    },
+    [ask, canLeave, receive],
   )
+
+  const open = useCallback(
+    (path: string) => inTurn(() => replaceFolder(path, () => openFolder(path))),
+    [inTurn, replaceFolder],
+  )
+  const rescan = (libraries: string[]) => inTurn(() => replaceFolder(libraries[0], () => openLibraries(libraries)))
 
   useEffect(() => onFolderRequested((path) => void open(path)), [open])
 
@@ -151,21 +165,43 @@ export function App({ start }: { start: Start }) {
       if (await canLeave(() => strings.discardDialog.switching)) await receiveFrom(switchMode(mode))
     })
 
-  // A folder whose mode isn't known yet takes nothing, like Batch.
-  const folderPlace: FilePlace = folder?.single ? "single" : folder?.mode === "batch" ? "batch" : "elsewhere"
-  const place = page === "folder" ? folderPlace : "elsewhere"
-  const placeOfDrop = (isOverTitleBar: boolean) => (isOverTitleBar && place !== "elsewhere" ? "titleBar" : place)
+  const changeDepth = (isDeep: boolean) =>
+    inTurn(async () => {
+      if (await canLeave(() => strings.discardDialog.switching)) await receiveFrom(searchDeep(isDeep))
+    })
 
-  const take = async (files: IconFileSelection, place: FilePlace) => {
+  /** Where files dropped at a point of the window go. A folder whose mode isn't known yet takes none. */
+  const targetAt = ({ x, y }: Point): FileTarget => {
+    if (page !== "folder" || (!folder?.single && !folder?.batch)) return ELSEWHERE
+    if (y < TITLE_BAR_HEIGHT) return { place: "titleBar", picker: null }
+    if (folder.single) return { place: "single", picker: folder.single.picker.id }
+    const element = document.elementFromPoint(x, y)
+    const row = element?.closest<HTMLElement>("[data-row]")?.dataset.row
+    if (row !== undefined) return { place: "row", picker: Number(row) }
+    const panel = element?.closest<HTMLElement>("[data-picker-panel]")?.dataset.pickerPanel
+    return panel === undefined ? { place: "batch", picker: null } : { place: "panel", picker: Number(panel) }
+  }
+
+  /** Where pasted files go: in Batch, to the selected row. */
+  const targetOfPaste = (): FileTarget => {
+    if (page !== "folder") return ELSEWHERE
+    if (folder?.single) return { place: "single", picker: folder.single.picker.id }
+    if (!folder?.batch) return ELSEWHERE
+    const { selected } = folder.batch
+    return selected ? { place: "panel", picker: selected.id } : { place: "nothingSelected", picker: null }
+  }
+
+  const take = async (files: IconFileSelection, { place, picker }: FileTarget) => {
     const action = actionFor(files, place)
     if (action === "openFolder") {
       await open(files.folder!)
     } else if (action === "useAsIcon") {
-      const { picker } = folder!.single!
       await inTurn(async () => {
         setIsOpening(true)
         try {
-          await receiveFrom(addIconFiles(picker.id, files.iconFiles))
+          // The row's icons show what was added.
+          if (place === "row") await receiveFrom(selectRow(picker!))
+          await receiveFrom(addIconFiles(picker!, files.iconFiles))
         } finally {
           setIsOpening(false)
         }
@@ -189,17 +225,23 @@ export function App({ start }: { start: Start }) {
     if (drag.current === current) setDragged(files)
   })
   const onDragLeave = useEffectEvent(endDrag)
-  const onDrop = useEffectEvent(async (paths: string[], y: number) => {
+  const onDragMove = useEffectEvent((point: Point) => {
+    const { place, picker } = targetAt(point)
+    setDraggedOver((target) => (target.place === place && target.picker === picker ? target : { place, picker }))
+  })
+  const onDrop = useEffectEvent(async (paths: string[], point: Point) => {
     endDrag()
-    if (!dialog) await take(await sortPaths(paths), placeOfDrop(y < TITLE_BAR_HEIGHT))
+    // Before the files are sorted: the rows can move meanwhile.
+    const target = targetAt(point)
+    if (!dialog) await take(await sortPaths(paths), target)
   })
   useEffect(
     () =>
       onFileDrag({
         onEnter: (paths) => void onDragEnter(paths),
-        onMove: (y) => setIsOverTitleBar(y < TITLE_BAR_HEIGHT),
+        onMove: (point) => onDragMove(point),
         onLeave: () => onDragLeave(),
-        onDrop: (paths, y) => void onDrop(paths, y),
+        onDrop: (paths, point) => void onDrop(paths, point),
       }),
     [],
   )
@@ -209,7 +251,8 @@ export function App({ start }: { start: Start }) {
     const isInTextBox = event.target instanceof HTMLInputElement && event.target.type !== "checkbox"
     if (!isPaste || event.repeat || isInTextBox || dialog) return
     event.preventDefault()
-    await take(await readClipboard(), place)
+    const target = targetOfPaste()
+    await take(await readClipboard(), target)
   })
   useEffect(() => {
     const listener = (event: KeyboardEvent) => void onKeyDown(event)
@@ -222,11 +265,23 @@ export function App({ start }: { start: Start }) {
     if (path !== null) await open(path)
   }
 
+  const addChosenLibrary = async () => {
+    const path = await chooseFolder()
+    if (path !== null) await addLibrary(path)
+  }
+
   const changeTheme = (theme: SettingsView["theme"]) => void change({ theme }, saveTheme(theme))
-  const dragAction: FileAction = dragged && !dialog ? actionFor(dragged, placeOfDrop(isOverTitleBar)) : "none"
+  const dragAction: FileAction = dragged && !dialog ? actionFor(dragged, draggedOver.place) : "none"
+  // A part of Batch shows it takes the files by itself.
+  const isOverPart = dragAction === "useAsIcon" && draggedOver.place !== "single"
+  const dropTarget: BatchDropTarget = !isOverPart
+    ? null
+    : draggedOver.place === "panel"
+      ? "panel"
+      : { row: draggedOver.picker! }
 
   const pages: Record<Page, () => React.ReactNode> = {
-    home: () => <HomePage onChooseFolder={choose} />,
+    home: () => <HomePage onChooseFolder={choose} onRescan={(libraries) => void rescan(libraries)} />,
     myIcons: () => (
       <PlaceholderPage icon={Palette} title={strings.navigation.myIcons} text={strings.notBuilt.myIcons} />
     ),
@@ -237,12 +292,19 @@ export function App({ start }: { start: Start }) {
       folder && (
         <FolderPage
           folder={folder}
+          dropTarget={dropTarget}
           columnWidth={settings.singleColumnWidth}
           onColumnWidthChange={(singleColumnWidth) =>
             void change({ singleColumnWidth }, saveSingleColumnWidth(singleColumnWidth))
           }
+          panelWidth={settings.pickerPanelWidth}
+          onPanelWidthChange={(pickerPanelWidth) =>
+            void change({ pickerPanelWidth }, savePickerPanelWidth(pickerPanelWidth))
+          }
           onChangeFolder={() => void choose()}
           onSwitchMode={(mode) => void changeMode(mode)}
+          onSearchDeep={(isDeep) => void changeDepth(isDeep)}
+          ask={ask}
           onChange={receiveFrom}
         />
       ),
@@ -251,6 +313,7 @@ export function App({ start }: { start: Start }) {
         settings={settings}
         onThemeChange={changeTheme}
         onIconTargetChange={(iconTarget) => void change({ iconTarget }, saveIconTarget(iconTarget))}
+        onAddLibrary={addChosenLibrary}
         ask={ask}
       />
     ),
@@ -260,7 +323,7 @@ export function App({ start }: { start: Start }) {
     <div className="relative flex h-full flex-col">
       <AppTitleBar
         page={page}
-        folder={folder?.folder ?? null}
+        folders={folder?.folders ?? null}
         canGoBack={navigation.previous.length > 0}
         theme={settings.theme}
         isInert={dialog !== undefined}
@@ -274,7 +337,7 @@ export function App({ start }: { start: Start }) {
       >
         {pages[page]()}
       </main>
-      {dragAction !== "none" ? (
+      {dragAction !== "none" && !isOverPart ? (
         <FileDragOverlay action={dragAction} />
       ) : isOpening ? (
         <Notice text={strings.files.opening} />

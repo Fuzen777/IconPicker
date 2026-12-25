@@ -1,7 +1,12 @@
-import { Folder, Layers, LibraryBig } from "lucide-react"
+import { Folder, LibraryBig } from "lucide-react"
+import { setLibrary } from "./api"
 import type { FolderView } from "./bindings/FolderView"
 import type { OpenMode } from "./bindings/OpenMode"
-import { Button, UnavailableButton } from "./Button"
+import { BatchView, type BatchDropTarget } from "./BatchView"
+import { Button, ToggleButton } from "./Button"
+import { Checkbox } from "./Checkbox"
+import type { DialogContent } from "./Dialog"
+import { titleOf, tooltipOfFolders } from "./files"
 import { Searching } from "./IconPickerPanel"
 import { SingleView } from "./SingleView"
 import { strings } from "./strings"
@@ -10,22 +15,36 @@ const text = strings.folder
 
 type FolderPageProps = {
   folder: FolderView
+  /** The part of Batch files are dragged over. */
+  dropTarget: BatchDropTarget
   columnWidth: number
   onColumnWidthChange: (width: number) => void
+  panelWidth: number
+  onPanelWidthChange: (width: number) => void
   onChangeFolder: () => void
   onSwitchMode: (mode: OpenMode) => void
+  onSearchDeep: (isDeep: boolean) => void
+  ask: (content: DialogContent) => Promise<boolean>
   /** Takes the folder as each action leaves it. */
   onChange: (folder: Promise<FolderView | null>) => Promise<void>
 }
 
-export function FolderPage({ folder, onChangeFolder, onSwitchMode, ...props }: FolderPageProps) {
+export function FolderPage(props: FolderPageProps) {
+  const { folder, onChange } = props
+  const isOneFolder = folder.folders.length === 1
+  const deepSearch = folder.mode === "batch" && (
+    <label className="flex h-8 shrink-0 items-center gap-2" data-tooltip={text.deepSearchHint}>
+      <Checkbox checked={folder.isDeep} onChange={(event) => props.onSearchDeep(event.target.checked)} />
+      {text.deepSearch}
+    </label>
+  )
   return (
     <div className="flex h-full flex-col gap-3 px-6 pt-4 pb-6">
-      <header className="flex items-center gap-3">
+      <header className="flex min-h-8 items-center gap-3">
         <Folder size={20} strokeWidth={1.75} aria-hidden className="shrink-0 text-fg-secondary" />
         <div className="min-w-0 flex-1">
-          <h1 className="truncate text-lg font-semibold" data-tooltip={folder.folder}>
-            {folder.folder}
+          <h1 className="truncate text-lg font-semibold" data-tooltip={tooltipOfFolders(folder.folders)}>
+            {titleOf(folder.folders)}
           </h1>
           {folder.shortcut !== null && (
             <p className="truncate text-xs text-fg-secondary" data-tooltip={folder.shortcut}>
@@ -33,18 +52,52 @@ export function FolderPage({ folder, onChangeFolder, onSwitchMode, ...props }: F
             </p>
           )}
         </div>
-        <UnavailableButton icon={LibraryBig} label={text.library} />
-        <Button variant="secondary" onClick={onChangeFolder}>
-          {text.changeFolder}
-        </Button>
+        {isOneFolder ? (
+          <>
+            <ToggleButton
+              icon={LibraryBig}
+              isOn={folder.isLibrary}
+              data-tooltip={text.libraryHint}
+              onClick={() => void onChange(setLibrary(!folder.isLibrary))}
+            >
+              {text.library}
+            </ToggleButton>
+            <Button variant="secondary" onClick={props.onChangeFolder}>
+              {text.changeFolder}
+            </Button>
+          </>
+        ) : (
+          deepSearch
+        )}
       </header>
-      <ModeSwitch folder={folder} onSwitch={onSwitchMode} />
-      {folder.mode === null ? (
-        <Searching text={text.detecting} />
-      ) : folder.single ? (
-        <SingleView key={folder.single.picker.id} folder={folder.folder} single={folder.single} {...props} />
+      {isOneFolder && (
+        <div className="flex min-h-8 items-center justify-between gap-4">
+          <ModeSwitch folder={folder} onSwitch={props.onSwitchMode} />
+          {deepSearch}
+        </div>
+      )}
+      {folder.single ? (
+        <SingleView
+          key={folder.single.picker.id}
+          folder={folder}
+          single={folder.single}
+          columnWidth={props.columnWidth}
+          onColumnWidthChange={props.onColumnWidthChange}
+          onChange={onChange}
+        />
+      ) : folder.batch ? (
+        <BatchView
+          key={folder.batch.id}
+          folder={folder}
+          batch={folder.batch}
+          dropTarget={props.dropTarget}
+          panelWidth={props.panelWidth}
+          onPanelWidthChange={props.onPanelWidthChange}
+          ask={props.ask}
+          onChange={onChange}
+        />
       ) : (
-        <BatchNotBuilt canBeSingle={folder.canBeSingle} onUseSingle={() => onSwitchMode("single")} />
+        <Searching text={text.detecting} />
       )}
     </div>
   )
@@ -70,23 +123,6 @@ function ModeSwitch({ folder, onSwitch }: { folder: FolderView; onSwitch: (mode:
           {label}
         </button>
       ))}
-    </div>
-  )
-}
-
-function BatchNotBuilt({ canBeSingle, onUseSingle }: { canBeSingle: boolean; onUseSingle: () => void }) {
-  return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-2 text-center">
-      <Layers size={32} strokeWidth={1.5} aria-hidden className="text-fg-muted" />
-      <h2 className="font-semibold">{strings.notAvailable}</h2>
-      <p className="text-fg-secondary">{canBeSingle ? text.batchNotBuilt : text.batchNotBuiltDrive}</p>
-      {canBeSingle && (
-        <div className="mt-2">
-          <Button variant="secondary" onClick={onUseSingle}>
-            {text.useSingle}
-          </Button>
-        </div>
-      )}
     </div>
   )
 }

@@ -9,6 +9,7 @@ using IconPicker.Core.Applying;
 using IconPicker.Core.Builder;
 using IconPicker.Core.Candidates;
 using IconPicker.Core.Detection;
+using IconPicker.Core.Folders;
 using IconPicker.Core.Icons;
 using IconPicker.Core.Library;
 using IconPicker.Core.Patching;
@@ -88,6 +89,27 @@ if (args is ["folders", var foldersPath, var searchPath])
             }
         }
         timeFile.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{line}\t{rows.Count}\t{modeTime:F1}\t{rowTime:F1}\t{searchTime:F1}"));
+    }
+    return 0;
+}
+if (args is ["rows", var librariesPath, var rowsPath])
+{
+    // As BatchRowViewModel starts a row, with "Include shortcuts" on.
+    using var rowFile = new StreamWriter(rowsPath);
+    foreach (var line in File.ReadLines(librariesPath))
+    {
+        var isDeep = line.StartsWith("deep:", StringComparison.Ordinal);
+        var folder = new DirectoryInfo(isDeep ? line[5..] : line);
+        rowFile.WriteLine($"# {line}");
+        foreach (var row in isDeep ? BatchRowSource.GetDeepRows(folder, CancellationToken.None) : BatchRowSource.GetDirectRows(folder))
+        {
+            var state = FolderIconState.Read(row.Folder, row.Shortcut?.FullName);
+            var prediction = (await CandidateFinder.FindAsync(row.Folder, row.SearchNames, CancellationToken.None)).FirstOrDefault();
+            var isTicked = state.NeedsIcon && prediction is not null;
+            var breaks = prediction is not null && IconTargetResolver.LinksIntoVersionFolder(row.Folder, prediction.Source, IconTarget.Link);
+            var title = row.Shortcut is null ? Path.GetRelativePath(folder.FullName, row.Folder.FullName) : row.Name;
+            rowFile.WriteLine($"{title}\t{row.Folder.FullName}\t{state.Kind}\t{(state.NeedsIcon ? "true" : "false")}\t{prediction?.RelativePath}\t{(isTicked ? "true" : "false")}\t{(breaks ? "true" : "false")}");
+        }
     }
     return 0;
 }
@@ -218,5 +240,5 @@ if (args is ["remove", var plainFolder])
     Console.WriteLine(outcomes[0].Result);
     return 0;
 }
-Console.Error.WriteLine("Usage: svg <list> <size> <output> | modules <list> <output> | folders <list> <output> | icons <list> <output> | recipes <list> <output> | data <folder> <output> | change <folder> <zip> <exe> | apply <folder> <copy or link> <file> | remove <folder>");
+Console.Error.WriteLine("Usage: svg <list> <size> <output> | modules <list> <output> | folders <list> <output> | rows <list> <output> | icons <list> <output> | recipes <list> <output> | data <folder> <output> | change <folder> <zip> <exe> | apply <folder> <copy or link> <file> | remove <folder>");
 return 1;

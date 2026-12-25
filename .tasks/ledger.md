@@ -6,5 +6,6 @@
 
 ### Features
 
+- **ICON-011** - Build Single Mode and the Icon Picker *(internal)*
 - **ICON-010** - Build the App Shell, Home and Settings *(internal)*
 - **ICON-006** - Prototype a Rust (Tauri 2) Version of Icon Picker *(internal)*

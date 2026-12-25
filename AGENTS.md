@@ -81,7 +81,10 @@ title: AGENTS
 - `src/api.ts` is the only UI file that calls Tauri, and `src/strings.ts` holds every UI text. The one text outside it is `failure.rs`'s, for when the app can't start.
 - Dialogs go through `useDialogs` in `App.tsx`, one at a time. While one is open, the rest of the window is `inert`, except the window buttons.
 - The open folder belongs to `Session` (`session.rs`), not to the page: another page leaves its search running and its picks as they were. Every command in `folder.rs` gives the whole folder as it is afterwards (`FolderView`), and work that goes on by itself sends it with `folder-changed`. Answers and events can cross, so each view has a growing `version` and the page keeps the highest.
-- `IconPicker` (`core/src/picker.rs`) and `IconPickerPanel.tsx` know nothing of Single: Batch gives each row a picker of its own. The page names icons and pickers by ID, never by path. An ID is never used twice, not even after a restart, since the web view keeps the pictures it drew by their ID.
+- `IconPicker` (`core/src/picker.rs`) and `IconPickerPanel.tsx` know nothing of the mode they are in: `Batch` (`core/src/batch.rs`) gives each row a picker of its own, and a row goes by its picker's ID. The page names icons and pickers by ID, never by path. An ID is never used twice, not even after a restart, since the web view keeps the pictures it drew by their ID.
+- Batch's ticks, filters and what Apply or Remove act on are decided in `batch.rs`, never in the page. The page gets only the rows shown. Remove acts on the rows ticked when its question was asked, not on those a search ticked meanwhile.
+- `RowList.tsx` draws only the rows near the view, so a row that isn't on screen isn't in the document. `api.ts` sends select, tick and filter commands one after the other: quick key presses could otherwise arrive in the wrong order.
+- The UI isn't formatted with Prettier's defaults: two spaces, no semicolons, and lines up to 120 characters.
 - A page or setting that isn't built says so in plain words. A button that leads to one is an `UnavailableButton`: dimmed, with "Not Available Yet" as its tooltip.
 
 <!-- koma:start -->

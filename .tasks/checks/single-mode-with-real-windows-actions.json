@@ -15,8 +15,16 @@
       "author": "Claude",
       "author_type": "agent",
       "ran_at": "2026-12-25T08:05:16Z"
+    },
+    {
+      "id": "507cce26-880f-47b9-941b-0a059a3bf12b",
+      "result": "partial",
+      "evidence": "Recorded by Claude from Fuzen's message of 2026-12-25, not run by Claude. Asked to try steps 1 to 3 (Browse with a picture, then an .exe or .dll holding several icons; dragging one picture, then several files; an applied icon showing in Explorer) with the question \"Do all three work?\", Fuzen answered: \"Yes, working.\" Partial because the question left out step 4 (dragging the divider) and the look in another file manager.",
+      "author": "Claude",
+      "author_type": "agent",
+      "ran_at": "2026-12-25T11:22:05Z"
     }
   ],
   "created_at": "2026-12-25T08:05:16Z",
-  "updated_at": "2026-12-25T08:05:16Z"
+  "updated_at": "2026-12-25T11:22:05Z"
 }

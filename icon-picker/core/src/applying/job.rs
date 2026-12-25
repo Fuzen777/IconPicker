@@ -38,6 +38,19 @@ pub enum IconChange {
     },
 }
 
+impl IconChange {
+    /// The folder whose icon changes, and the shortcut that shows it too. None for an exe's own icon.
+    pub fn folder(&self) -> Option<(&Path, Option<&Path>)> {
+        match self {
+            Self::SetFolderIcon {
+                folder, shortcut, ..
+            }
+            | Self::RemoveFolderIcon { folder, shortcut } => Some((folder, shortcut.as_deref())),
+            Self::ExeIcon { .. } => None,
+        }
+    }
+}
+
 /// What an elevated copy is asked to do.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]

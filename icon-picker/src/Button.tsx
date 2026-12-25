@@ -52,6 +52,28 @@ export function UnavailableButton({ icon: Icon, label }: { icon?: LucideIcon; la
   )
 }
 
+type ToggleButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
+  isOn: boolean
+  /** A pill is for a filter. */
+  shape?: "box" | "pill"
+  icon?: LucideIcon
+}
+
+/** An option that is on or off. */
+export function ToggleButton({ isOn, shape = "box", icon: Icon, children, ...properties }: ToggleButtonProps) {
+  return (
+    <button
+      type="button"
+      aria-pressed={isOn}
+      className={`flex shrink-0 items-center gap-2 border border-line px-3 text-fg-secondary ${FOCUS_RING} hover:border-accent hover:text-fg disabled:pointer-events-none disabled:opacity-50 aria-pressed:border-accent aria-pressed:bg-active aria-pressed:text-fg ${shape === "box" ? "h-8 rounded-lg bg-control font-medium" : "h-7 rounded-full"}`}
+      {...properties}
+    >
+      {Icon && <Icon size={16} aria-hidden />}
+      {children}
+    </button>
+  )
+}
+
 type IconButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "aria-label"> & { icon: LucideIcon; label: string }
 
 /** A 32 px icon box, named by its tooltip. */

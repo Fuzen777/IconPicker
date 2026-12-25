@@ -107,6 +107,16 @@ Every page keeps the arrangement of parts it has in the WinUI app, described in 
 - **Patched Apps**: one card per exe, its actions on the right and its warning, if any, under them.
 - **Settings**: one card per setting: an icon, the name with a line of explanation, and the control on the right.
 
+### Batch Rows
+
+- A row is 56 px high with an 8 px radius: its checkbox, the current icon, an arrow, the new icon, then its name over one line of 12 px text. Both icons are 32 px. A folder that keeps its own icon shows the new one at 40%, until it is ticked.
+- The line under the name says where the new icon comes from, that the row is being searched or has none, or what became of its last change, in the status color and with its icon.
+- The selected row takes Active Fill, a hovered one the Control fill. The space around the checkbox ticks the row; the rest of the row selects it. With the keyboard, arrows, Page Up and Down, Home and End select, and Space ticks.
+- A link that would break at the next update has the warning icon at the row's right end, with the reason as its tooltip.
+- Several libraries share one list. Each has a heading with its name and its path, since two can have the same name. The page then has no Single, Library or Change Folder, and Deep Search moves up beside the title.
+- Search progress (its count, a 4 px bar and Cancel) sits at the right of the filters, and is there only during a search.
+- Both dividers move by whole tiles: Single's by one recent icon, Batch's by one icon of the panel, which starts with three to a row and goes down to one.
+
 ### Controls
 
 - On/off switches become checkboxes: Deep Search, Right-Click Entry and Keep Data with the App (*as previewed*).
@@ -130,11 +140,11 @@ Tauri can't change the text beside the pointer, nor refuse a drop on part of the
 | Files | My Icons' list | The list gets the ring, with "Start a New Icon" |
 | Files | The builder | The builder gets the ring, with "Use as Icon" |
 | Files | Home, Patched Apps, Settings | No ring; a line at the bottom says "Open a folder or My Icons to use this file as an icon" |
-| Files | Batch, until it is built | No ring; the line says "Switch to Single to use this file as an icon" |
-| Files | The title bar, over Single | No ring; the line says "Drop this file under the title bar to use it as an icon" |
+| Files | Batch, anywhere else | No ring; the line says "Drop this file on a folder to use it as its icon" |
+| Files | The title bar, over Single or Batch | No ring; the line says "Drop this file under the title bar to use it as an icon" |
 | A folder | Anywhere | The whole window is covered by a veil (Page at 70%) with the ring, and "Open in Icon Picker" |
 
 - The ring is 2 px of Accent, drawn inside the target's edge, over the Control fill's hovered shade.
 - The label has the tooltip's fill, white semibold text, an 8 px radius, a shadow and an icon (`Download`, or `FolderOpen` for a folder). It never takes the pointer.
-- Until My Icons is built, the line at the bottom only says "Open a folder to use this file as an icon". The same line says when a paste or a drop holds nothing to use.
+- Until My Icons is built, the line at the bottom only says "Open a folder to use this file as an icon". The same line says when a paste or a drop holds nothing to use, and when files are pasted in Batch while no row is selected.
 - Only the target under the pointer lights up, and everything goes back as soon as the drag leaves or ends.

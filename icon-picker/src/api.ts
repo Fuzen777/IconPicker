@@ -6,7 +6,9 @@ import type { DataMoveReport } from "./bindings/DataMoveReport"
 import type { FolderView } from "./bindings/FolderView"
 import type { IconFileSelection } from "./bindings/IconFileSelection"
 import type { IconTarget } from "./bindings/IconTarget"
+import type { LibraryView } from "./bindings/LibraryView"
 import type { OpenMode } from "./bindings/OpenMode"
+import type { RowFilters } from "./bindings/RowFilters"
 import type { SettingsView } from "./bindings/SettingsView"
 
 // The only file that calls Tauri.
@@ -20,6 +22,7 @@ export const logError = (message: string) => invoke<string>("log_error", { messa
 export const loadSettings = () => invoke<SettingsView>("settings")
 export const saveTheme = (theme: AppTheme) => invoke<void>("save_theme", { theme })
 export const saveIconTarget = (iconTarget: IconTarget) => invoke<void>("save_icon_target", { iconTarget })
+export const savePickerPanelWidth = (width: number) => invoke<void>("save_picker_panel_width", { width })
 export const saveSingleColumnWidth = (width: number) => invoke<void>("save_single_column_width", { width })
 
 /** Closes the app and opens it again with its data moved. Comes back only when that couldn't start. */
@@ -46,7 +49,35 @@ export const isFolder = (path: string) => invoke<boolean>("is_folder", { path })
 /** Opens a folder, or the one a shortcut leads to. Null when it isn't there. What it holds comes with `onFolderChanged`. */
 export const openFolder = (path: string): Folder => invoke("open_folder", { path })
 
+/** Opens libraries in Batch as one list, without those that aren't there. Null when that leaves none. */
+export const openLibraries = (libraries: string[]): Folder => invoke("open_libraries", { libraries })
+
 export const switchMode = (mode: OpenMode): Folder => invoke("switch_mode", { mode })
+
+/** Turns Batch's search at any depth on or off, and starts over. */
+export const searchDeep = (isDeep: boolean): Folder => invoke("search_deep", { isDeep })
+
+/** Keeps the open folder in the libraries, or takes it out. */
+export const setLibrary = (isLibrary: boolean): Folder => invoke("set_library", { isLibrary })
+
+/** Stops Batch's search, and keeps what it found so far. */
+export const cancelSearch = (): Folder => invoke("cancel_search")
+
+let lastRowChange: Promise<unknown> = Promise.resolve()
+
+/** Changes Batch's rows one at a time: the app could otherwise do two quick ones the wrong way round. */
+function changeRows(command: string, values?: Record<string, unknown>): Folder {
+  const change = lastRowChange.then(() => invoke<FolderView | null>(command, values))
+  lastRowChange = change.catch(() => {})
+  return change
+}
+
+// A row goes by the ID of its picker.
+
+export const selectRow = (row: number) => changeRows("select_row", { row })
+export const tickRow = (row: number, isTicked: boolean) => changeRows("tick_row", { row, isTicked })
+export const toggleAllRows = () => changeRows("toggle_all_rows")
+export const filterRows = (filters: RowFilters) => changeRows("filter_rows", { filters })
 
 export const pickIcon = (picker: number, icon: number): Folder => invoke("pick_icon", { picker, icon })
 export const pickRecentIcon = (picker: number, icon: number): Folder => invoke("pick_recent_icon", { picker, icon })
@@ -63,22 +94,29 @@ export const browseForIcon = (picker: number, kindName: string): Folder =>
 export const leaveModule = (picker: number): Folder => invoke("leave_module", { picker })
 export const showAllIcons = (picker: number): Folder => invoke("show_all_icons", { picker })
 export const dismissFilesWithoutIcon = (picker: number): Folder => invoke("dismiss_files_without_icon", { picker })
-export const includeShortcuts = (picker: number, includesShortcuts: boolean): Folder =>
-  invoke("include_shortcuts", { picker, includesShortcuts })
+export const includeShortcuts = (includesShortcuts: boolean): Folder =>
+  invoke("include_shortcuts", { includesShortcuts })
 
-/** Gives the open folder the icon picked. */
-export const applyIcon = (): Folder => invoke("apply_icon")
+/** Gives the open folder the icon picked, or every ticked row its own. */
+export const applyIcons = (): Folder => invoke("apply_icons")
+/** Takes off the icons of these rows, those still ticked. */
+export const removeRowIcons = (rows: number[]): Folder => invoke("remove_row_icons", { rows })
 export const removeIcon = (): Folder => invoke("remove_icon")
 
 /** Makes the changes Windows refused again, in a short-lived elevated copy of the app. */
 export const retryAsAdmin = (): Folder => invoke("retry_as_admin")
-export const dismissReport = (picker: number): Folder => invoke("dismiss_report", { picker })
+export const dismissReport = (): Folder => invoke("dismiss_report")
 
 /** Follows what the app does to the open folder by itself, such as finding its icons. Gives a function that stops it. */
 export function onFolderChanged(receive: (folder: FolderView) => void): () => void {
   const listening = listen<FolderView>("folder-changed", ({ payload }) => receive(payload))
   return () => void listening.then((stop) => stop())
 }
+
+/** The folders rescanned often, and whether each is still there. */
+export const loadLibraries = () => invoke<LibraryView[]>("libraries")
+export const addLibrary = (folder: string) => invoke<void>("add_library", { folder })
+export const removeLibrary = (folder: string) => invoke<void>("remove_library", { folder })
 
 /** Sorts paths into a folder and icon files. */
 export const sortPaths = (paths: string[]) => invoke<IconFileSelection>("sort_paths", { paths })
@@ -101,12 +139,14 @@ export function onFolderRequested(open: (path: string) => void): () => void {
   return () => void listening.then((stop) => stop())
 }
 
+export type Point = { x: number; y: number }
+
 type FileDragHandlers = {
   onEnter: (paths: string[]) => void
-  /** Follows the pointer's height in the window, from the moment it enters. */
-  onMove: (y: number) => void
+  /** Follows the pointer in the window, from the moment it enters. */
+  onMove: (place: Point) => void
   onLeave: () => void
-  onDrop: (paths: string[], y: number) => void
+  onDrop: (paths: string[], place: Point) => void
 }
 
 /** Follows files dragged from Explorer over the window. Gives a function that stops it. */
@@ -114,10 +154,13 @@ export function onFileDrag({ onEnter, onMove, onLeave, onDrop }: FileDragHandler
   const listening = getCurrentWebview().onDragDropEvent(({ payload }) => {
     if (payload.type === "leave") return onLeave()
     // Tauri counts in the screen's pixels.
-    const y = payload.position.y / window.devicePixelRatio
-    if (payload.type === "drop") return onDrop(payload.paths, y)
+    const place = {
+      x: payload.position.x / window.devicePixelRatio,
+      y: payload.position.y / window.devicePixelRatio,
+    }
+    if (payload.type === "drop") return onDrop(payload.paths, place)
     if (payload.type === "enter") onEnter(payload.paths)
-    onMove(y)
+    onMove(place)
   })
   return () => void listening.then((stop) => stop())
 }

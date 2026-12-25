@@ -9,7 +9,11 @@ icons: Array<IconView>, count: number, choice: number | null, isSearching: boole
 /**
  * The search stopped before its end, for an icon picked by hand.
  */
-isSearchStopped: boolean, includesShortcuts: boolean, 
+isSearchStopped: boolean, 
+/**
+ * The folder wasn't searched to the end, for a search of several folders that was cancelled.
+ */
+isSearchCancelled: boolean, includesShortcuts: boolean, 
 /**
  * The file whose own icons show, instead of the folder's.
  */

@@ -6,6 +6,7 @@
 //! the UI's `src/bindings`.
 
 pub mod applying;
+pub mod batch;
 pub mod builder;
 pub mod folders;
 pub mod icons;

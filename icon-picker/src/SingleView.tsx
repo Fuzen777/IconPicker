@@ -1,11 +1,11 @@
-import { useCallback, useRef, useState } from "react"
+import { useCallback, useState } from "react"
 import { X } from "lucide-react"
-import { applyIcon, dismissReport, pickRecentIcon, removeIcon, removeRecentIcon, retryAsAdmin } from "./api"
+import { applyIcons, dismissReport, pickRecentIcon, removeIcon, removeRecentIcon, retryAsAdmin } from "./api"
 import type { FolderView } from "./bindings/FolderView"
 import type { IconView } from "./bindings/IconView"
 import type { SingleView as Single } from "./bindings/SingleView"
 import { Button, UnavailableButton } from "./Button"
-import { widestIn } from "./columnWidth"
+import { singleColumn } from "./columnWidth"
 import { ContextMenu, type OpenMenu } from "./ContextMenu"
 import { Divider } from "./Divider"
 import { IconPickerPanel } from "./IconPickerPanel"
@@ -14,12 +14,12 @@ import { describeNewIcon, describeState, tooltipOf } from "./iconText"
 import { describeReport } from "./report"
 import { StatusMessage } from "./StatusMessage"
 import { strings } from "./strings"
-import { useElementSize } from "./useElementSize"
+import { useColumnWidth } from "./useColumnWidth"
 
 const text = strings.single
 
 type SingleViewProps = {
-  folder: string
+  folder: FolderView
   single: Single
   columnWidth: number
   onColumnWidthChange: (width: number) => void
@@ -29,24 +29,21 @@ type SingleViewProps = {
 
 /** One folder's icon: the current and new ones, and the icons it can take. */
 export function SingleView({ folder, single, columnWidth, onColumnWidthChange, onChange }: SingleViewProps) {
-  const { icon, newIcon, picker, recentIcons, isBusy } = single
+  const { icon, newIcon, picker, recentIcons } = single
+  const { isBusy } = folder
   const [action, setAction] = useState<"apply" | "remove" | "retry">("apply")
-  const [draggedWidth, setDraggedWidth] = useState<number | null>(null)
-  const columns = useRef<HTMLDivElement>(null)
-  const { width: viewWidth } = useElementSize(columns)
-  // A narrow window makes the column narrower only for as long as it lasts.
-  const width = Math.min(draggedWidth ?? columnWidth, widestIn(viewWidth))
+  const { view, divider } = useColumnWidth(singleColumn, columnWidth, onColumnWidthChange)
 
   const run = (name: typeof action, change: Promise<FolderView | null>) => {
     setAction(name)
     void onChange(change)
   }
 
-  const report = single.report && describeReport(single.report)
+  const report = folder.report && describeReport(folder.report)
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
       {report && (
-        <StatusMessage {...report} onDismiss={() => void onChange(dismissReport(picker.id))}>
+        <StatusMessage {...report} onDismiss={() => void onChange(dismissReport())}>
           {report.canRetryAsAdmin && (
             <Button variant="secondary" disabled={isBusy} onClick={() => run("retry", retryAsAdmin())}>
               {strings.report.retryAsAdmin}
@@ -54,13 +51,16 @@ export function SingleView({ folder, single, columnWidth, onColumnWidthChange, o
           )}
         </StatusMessage>
       )}
-      <div ref={columns} className="flex min-h-0 flex-1">
-        <div className="flex shrink-0 flex-col gap-3 overflow-y-auto pr-2 pb-0.5 pl-0.5" style={{ width }}>
+      <div ref={view} className="flex min-h-0 flex-1">
+        <div
+          className="flex shrink-0 flex-col gap-3 overflow-y-auto pr-2 pb-0.5 pl-0.5"
+          style={{ width: divider.width }}
+        >
           <div className="grid grid-cols-2 gap-x-4">
             <Preview
               title={text.currentIcon}
               icon={icon?.id ?? null}
-              description={icon ? describeState(icon.state, folder) : ""}
+              description={icon ? describeState(icon.state, folder.folders[0]) : ""}
             />
             <Preview title={text.newIcon} icon={newIcon?.id ?? null} description={describeNewIcon(newIcon)} />
           </div>
@@ -70,7 +70,7 @@ export function SingleView({ folder, single, columnWidth, onColumnWidthChange, o
               variant="primary"
               disabled={newIcon === null || isBusy}
               isLoading={isBusy && action === "apply"}
-              onClick={() => run("apply", applyIcon())}
+              onClick={() => run("apply", applyIcons())}
             >
               {text.apply}
             </Button>
@@ -92,15 +92,7 @@ export function SingleView({ folder, single, columnWidth, onColumnWidthChange, o
             />
           )}
         </div>
-        <Divider
-          width={width}
-          viewWidth={viewWidth}
-          onResize={setDraggedWidth}
-          onResized={(width) => {
-            setDraggedWidth(null)
-            onColumnWidthChange(width)
-          }}
-        />
+        <Divider label={text.resize} {...divider} />
         <IconPickerPanel picker={picker} onChange={onChange} />
       </div>
     </div>

@@ -2,31 +2,48 @@
 //! that goes on by itself sends it with `folder-changed`.
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
+use std::time::Duration;
 
 use icon_picker_core::applying::ChangeOutcome;
+use icon_picker_core::batch::{Batch, RowFilters};
 use icon_picker_core::folders::FolderIconState;
 use icon_picker_core::icons::SUPPORTED_EXTENSIONS;
 use icon_picker_core::picker::{IconPicker, PickerIcon};
+use icon_picker_core::progress::TaskProgress;
 use icon_picker_core::search::{
-    FolderMode, detect_mode, find_candidates, inspect_file, is_app_folder,
+    BatchRow, FolderMode, deep_rows, detect_mode, direct_rows, find_candidates, inspect_file,
+    is_app_folder, is_drive_root,
 };
 use icon_picker_core::shell::read_folder_target;
 use rfd::FileDialog;
 use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
 
 use crate::data::AppData;
-use crate::session::{Change, FolderView, OpenMode, Search, Session};
+use crate::session::{Change, FolderView, OpenMode, Opened, Search, Session};
 use crate::{changes, in_background};
 
 const FOLDER_CHANGED: &str = "folder-changed";
+
+/// How many of Batch's folders are searched at once.
+const PARALLEL_SEARCHES: usize = 4;
+
+/// Batch's rows fill in together this often, rather than one by one: each time sends them all.
+const FILL_INTERVAL: Duration = Duration::from_millis(100);
 
 /// None when no folder is open.
 type View = Result<Option<FolderView>, String>;
 
 fn view(app: &AppHandle) -> Option<FolderView> {
-    let target = app.state::<AppData>().settings().current().icon_target;
-    app.state::<Session>().view(target)
+    let data = app.state::<AppData>();
+    let target = data.settings().current().icon_target;
+    let mut view = app.state::<Session>().view(target)?;
+    if let [folder] = view.folders.as_slice() {
+        view.is_library = data.settings().is_library(folder);
+    }
+    Some(view)
 }
 
 /// Sends the open folder to the page.
@@ -73,70 +90,157 @@ pub async fn is_folder(path: PathBuf) -> Result<bool, String> {
 #[tauri::command]
 pub async fn open_folder(app: AppHandle, path: PathBuf) -> View {
     in_background(move || {
-        if !app.state::<Session>().open(path) {
-            return None;
-        }
+        let opened = app.state::<Session>().open(path)?;
         let worker = app.clone();
-        thread::spawn(move || find_mode(&worker));
+        thread::spawn(move || find_mode(&worker, &opened));
         view(&app)
     })
     .await
 }
 
-fn find_mode(app: &AppHandle) {
-    let session = app.state::<Session>();
-    let Some((folder, is_from_shortcut)) = session.folder() else {
-        return;
-    };
-    let is_single = is_from_shortcut || detect_mode(&folder) == FolderMode::Single;
-    let mode = if is_single {
-        OpenMode::Single
-    } else {
-        OpenMode::Batch
-    };
-    show_mode(app, &folder, mode);
+/// Opens libraries in Batch, as one list, without those that aren't there. Gives none when that leaves none.
+#[tauri::command]
+pub async fn open_libraries(app: AppHandle, libraries: Vec<PathBuf>) -> View {
+    in_background(move || {
+        let Opened { id, folder, .. } = app.state::<Session>().open_libraries(libraries)?;
+        let is_deep = is_drive_root(&folder);
+        let worker = app.clone();
+        thread::spawn(move || show_mode(&worker, id, OpenMode::Batch, Some(is_deep)));
+        view(&app)
+    })
+    .await
 }
 
-/// Shows the folder in a mode, and searches it for Single.
-fn show_mode(app: &AppHandle, folder: &PathBuf, mode: OpenMode) {
-    let includes_shortcuts = app
-        .state::<AppData>()
-        .settings()
-        .current()
-        .include_shortcuts;
-    let search = app
-        .state::<Session>()
-        .show_mode(folder, mode, includes_shortcuts);
+fn find_mode(app: &AppHandle, opened: &Opened) {
+    // A shortcut is for one folder's icon.
+    let mode = if opened.is_from_shortcut {
+        FolderMode::Single
+    } else {
+        detect_mode(&opened.folder)
+    };
+    let (mode, is_deep) = match mode {
+        FolderMode::Single => (OpenMode::Single, false),
+        FolderMode::Batch { is_deep } => (OpenMode::Batch, is_deep),
+    };
+    show_mode(app, opened.id, mode, Some(is_deep));
+}
+
+/// Shows the open folder in a mode, and searches it.
+fn show_mode(app: &AppHandle, id: u64, mode: OpenMode, is_deep: Option<bool>) {
+    let includes_shortcuts = includes_shortcuts(app);
+    let session = app.state::<Session>();
+    let search = session.show_mode(id, mode, is_deep, includes_shortcuts);
     publish(app);
-    if let Some(search) = search {
-        run_search(app, &search);
+    match search {
+        Some(Search::Single {
+            picker,
+            folder,
+            shortcut,
+            progress,
+        }) => search_single(app, picker, &folder, shortcut.as_deref(), &progress),
+        Some(Search::Batch {
+            batch,
+            folders,
+            is_deep,
+            progress,
+        }) => search_batch(app, batch, folders, is_deep, &progress),
+        None => {}
     }
 }
 
-fn run_search(app: &AppHandle, search: &Search) {
+fn includes_shortcuts(app: &AppHandle) -> bool {
+    let data = app.state::<AppData>();
+    data.settings().current().include_shortcuts
+}
+
+fn search_single(
+    app: &AppHandle,
+    picker: u64,
+    folder: &Path,
+    shortcut: Option<&Path>,
+    progress: &TaskProgress,
+) {
     let session = app.state::<Session>();
-    let (picker, folder) = (search.picker, &search.folder);
-    refresh_icon(app, picker, folder, search.shortcut.as_deref());
+    session.set_icon(picker, read_icon(app, folder, shortcut));
     refresh_recent_icons(app);
     publish(app);
     session.set_has_patchable_exe(picker, is_app_folder(folder));
     let name = folder.file_name().unwrap_or_default().to_string_lossy();
-    let found = find_candidates(folder, &[name.into_owned()], &search.progress);
+    let found = find_candidates(folder, &[name.into_owned()], progress);
     session.finish_search(picker, found);
     publish(app);
 }
 
-fn refresh_icon(app: &AppHandle, picker: u64, folder: &Path, shortcut: Option<&Path>) {
+/// Finds a batch's rows, then searches them a few at a time.
+fn search_batch(
+    app: &AppHandle,
+    batch: u64,
+    folders: Vec<PathBuf>,
+    is_deep: bool,
+    progress: &TaskProgress,
+) {
+    let session = app.state::<Session>();
+    let rows_of = |folder: PathBuf| -> Option<(PathBuf, Vec<BatchRow>)> {
+        let rows = if is_deep {
+            deep_rows(&folder, progress).ok()?
+        } else {
+            direct_rows(&folder)
+        };
+        Some((folder, rows))
+    };
+    // Cancelled otherwise, or replaced by another folder.
+    let Some(found) = folders.into_iter().map(rows_of).collect() else {
+        return;
+    };
+    session.set_rows(batch, found, includes_shortcuts(app));
+    publish(app);
+    let is_fill_waiting = Arc::new(AtomicBool::new(false));
+    thread::scope(|scope| {
+        for _ in 0..PARALLEL_SEARCHES {
+            scope.spawn(|| search_rows(app, batch, &is_fill_waiting));
+        }
+    });
+    session.change_batch(batch, Batch::finish_searches);
+    publish(app);
+}
+
+/// Searches a batch's rows one after the other, until none is left to start.
+fn search_rows(app: &AppHandle, batch: u64, is_fill_waiting: &Arc<AtomicBool>) {
+    let session = app.state::<Session>();
+    while let Some(search) = session.start_next_search(batch) {
+        let row = &search.row;
+        let icon = read_icon(app, &row.folder, row.shortcut.as_deref());
+        session.change_batch(batch, |batch| batch.set_icon(search.id, icon));
+        let found = find_candidates(&row.folder, &row.search_names, &search.progress);
+        session.change_batch(batch, |batch| batch.finish_search(search.id, found));
+        publish_soon(app, is_fill_waiting);
+    }
+}
+
+/// Sends the open folder to the page in a moment, along with what else is found until then.
+fn publish_soon(app: &AppHandle, is_waiting: &Arc<AtomicBool>) {
+    if is_waiting.swap(true, Ordering::Relaxed) {
+        return;
+    }
+    let (app, is_waiting) = (app.clone(), Arc::clone(is_waiting));
+    thread::spawn(move || {
+        thread::sleep(FILL_INTERVAL);
+        is_waiting.store(false, Ordering::Relaxed);
+        publish(&app);
+    });
+}
+
+/// The icon a folder has, or a shortcut to it shows.
+fn read_icon(app: &AppHandle, folder: &Path, shortcut: Option<&Path>) -> FolderIconState {
     let state = match shortcut {
         Some(shortcut) => FolderIconState::read_through_shortcut(folder, shortcut),
         None => FolderIconState::read(folder),
     };
-    let state = state.unwrap_or_else(|error| {
+    state.unwrap_or_else(|error| {
         let log = &app.state::<AppData>().log;
         log.write(&format!("A folder's icon couldn't be read: {error}"));
         FolderIconState::NO_ICON
-    });
-    app.state::<Session>().set_icon(picker, state);
+    })
 }
 
 fn refresh_recent_icons(app: &AppHandle) {
@@ -148,13 +252,72 @@ fn refresh_recent_icons(app: &AppHandle) {
 
 #[tauri::command]
 pub async fn switch_mode(app: AppHandle, mode: OpenMode) -> View {
+    show_mode_soon(app, mode, None).await
+}
+
+/// Turns Batch's search at any depth on or off, and starts over.
+#[tauri::command]
+pub async fn search_deep(app: AppHandle, is_deep: bool) -> View {
+    show_mode_soon(app, OpenMode::Batch, Some(is_deep)).await
+}
+
+async fn show_mode_soon(app: AppHandle, mode: OpenMode, is_deep: Option<bool>) -> View {
     in_background(move || {
-        let (folder, _) = app.state::<Session>().folder()?;
+        let id = app.state::<Session>().open_id()?;
         let worker = app.clone();
-        thread::spawn(move || show_mode(&worker, &folder, mode));
+        thread::spawn(move || show_mode(&worker, id, mode, is_deep));
         view(&app)
     })
     .await
+}
+
+/// Keeps the open folder in the libraries, or takes it out.
+#[tauri::command]
+pub async fn set_library(app: AppHandle, is_library: bool) -> View {
+    in_background(move || {
+        if let Some(folder) = app.state::<Session>().folder() {
+            let data = app.state::<AppData>();
+            let mut settings = data.settings();
+            let result = if is_library {
+                settings.add_library(&folder)
+            } else {
+                settings.remove_library(&folder)
+            };
+            result.map_err(|error| error.to_string())?;
+        }
+        Ok(view(&app))
+    })
+    .await?
+}
+
+async fn change_batch(app: AppHandle, work: impl FnOnce(&mut Batch) + Send + 'static) -> View {
+    change(app, |app| app.state::<Session>().change_open_batch(work)).await
+}
+
+/// Stops Batch's search, and keeps what it found so far.
+#[tauri::command]
+pub async fn cancel_search(app: AppHandle) -> View {
+    change_batch(app, Batch::cancel).await
+}
+
+#[tauri::command]
+pub async fn select_row(app: AppHandle, row: Option<u64>) -> View {
+    change_batch(app, move |batch| batch.select(row)).await
+}
+
+#[tauri::command]
+pub async fn tick_row(app: AppHandle, row: u64, is_ticked: bool) -> View {
+    change_batch(app, move |batch| batch.tick(row, is_ticked)).await
+}
+
+#[tauri::command]
+pub async fn toggle_all_rows(app: AppHandle) -> View {
+    change_batch(app, Batch::toggle_all).await
+}
+
+#[tauri::command]
+pub async fn filter_rows(app: AppHandle, filters: RowFilters) -> View {
+    change_batch(app, move |batch| batch.set_filters(filters)).await
 }
 
 #[tauri::command]
@@ -261,7 +424,7 @@ pub async fn dismiss_files_without_icon(app: AppHandle, picker: u64) -> View {
 
 /// Lists the icons shortcuts show, or hides them, in every folder from now on.
 #[tauri::command]
-pub async fn include_shortcuts(app: AppHandle, picker: u64, includes_shortcuts: bool) -> View {
+pub async fn include_shortcuts(app: AppHandle, includes_shortcuts: bool) -> View {
     change(app, move |app| {
         let data = app.state::<AppData>();
         let result = data
@@ -271,22 +434,26 @@ pub async fn include_shortcuts(app: AppHandle, picker: u64, includes_shortcuts: 
             data.log
                 .write(&format!("Include Shortcuts wasn't saved: {error}"));
         }
-        app.state::<Session>().change_picker(picker, |picker| {
-            picker.include_shortcuts(includes_shortcuts);
-            false
-        });
+        app.state::<Session>().include_shortcuts(includes_shortcuts);
     })
     .await
 }
 
+/// Gives the folder the icon picked, or every ticked row its own.
 #[tauri::command]
-pub async fn apply_icon(app: AppHandle) -> View {
+pub async fn apply_icons(app: AppHandle) -> View {
     change(app, |app| make_change(app, Change::Apply)).await
 }
 
 #[tauri::command]
 pub async fn remove_icon(app: AppHandle) -> View {
     change(app, |app| make_change(app, Change::Remove)).await
+}
+
+/// Takes off the icons of these rows, those still ticked.
+#[tauri::command]
+pub async fn remove_row_icons(app: AppHandle, rows: Vec<u64>) -> View {
+    change(app, |app| make_change(app, Change::RemoveFrom(rows))).await
 }
 
 /// Makes the changes Windows refused in a short-lived elevated copy of the app.
@@ -296,11 +463,8 @@ pub async fn retry_as_admin(app: AppHandle) -> View {
 }
 
 #[tauri::command]
-pub async fn dismiss_report(app: AppHandle, picker: u64) -> View {
-    change(app, move |app| {
-        app.state::<Session>().dismiss_report(picker);
-    })
-    .await
+pub async fn dismiss_report(app: AppHandle) -> View {
+    change(app, |app| app.state::<Session>().dismiss_report()).await
 }
 
 fn make_change(app: &AppHandle, change: Change) {
@@ -317,20 +481,27 @@ fn make_change(app: &AppHandle, change: Change) {
         attempt.is_elevated,
         &data.jobs_folder(),
     );
-    let outcomes = outcomes.as_deref();
-    let is_set = outcomes
-        .unwrap_or_default()
-        .iter()
-        .any(|outcome| matches!(outcome, ChangeOutcome::Applied | ChangeOutcome::Unchanged));
-    if let Some(icon) = attempt.icon.as_ref().filter(|_| is_set)
-        && let Err(error) = icon.remember(&data.recent_icons)
-    {
-        // The folder has its icon all the same.
-        data.log
-            .write(&format!("An icon didn't join the recent ones: {error}"));
-    }
-    let shortcut = attempt.shortcut.as_deref();
-    refresh_icon(app, attempt.picker, &attempt.folder, shortcut);
+    let results = outcomes.map(|outcomes| {
+        let changes = attempt.changes.iter().zip(outcomes);
+        let results = changes.map(|(planned, outcome)| {
+            let is_set = matches!(outcome, ChangeOutcome::Applied | ChangeOutcome::Unchanged);
+            if let Some(icon) = &planned.icon
+                && is_set
+                && planned.joins_recent_icons
+                && let Err(error) = icon.remember(&data.recent_icons)
+            {
+                // The folder has its icon all the same.
+                data.log
+                    .write(&format!("An icon didn't join the recent ones: {error}"));
+            }
+            let folder = planned.change.folder();
+            let state = folder.map_or(FolderIconState::NO_ICON, |(folder, shortcut)| {
+                read_icon(app, folder, shortcut)
+            });
+            (outcome, state)
+        });
+        results.collect()
+    });
     refresh_recent_icons(app);
-    session.finish_change(&attempt, outcomes);
+    session.finish_change(&attempt, results);
 }

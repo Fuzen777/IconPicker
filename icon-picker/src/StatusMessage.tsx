@@ -1,15 +1,8 @@
 import type { ReactNode } from "react"
-import { CircleAlert, CircleCheck, TriangleAlert, X } from "lucide-react"
+import { X } from "lucide-react"
 import { IconButton } from "./Button"
 import { strings } from "./strings"
-
-const tones = {
-  success: { icon: CircleCheck, color: "text-success" },
-  warning: { icon: TriangleAlert, color: "text-warning" },
-  error: { icon: CircleAlert, color: "text-danger" },
-}
-
-export type Tone = keyof typeof tones
+import { toneLooks, type Tone } from "./tones"
 
 type StatusMessageProps = {
   tone: Tone
@@ -23,7 +16,7 @@ type StatusMessageProps = {
 
 /** An outcome or a warning, said where it happened. */
 export function StatusMessage({ tone, title, lines = [], children, onDismiss }: StatusMessageProps) {
-  const { icon: Icon, color } = tones[tone]
+  const { icon: Icon, color } = toneLooks[tone]
   return (
     <div
       role={tone === "error" ? "alert" : "status"}

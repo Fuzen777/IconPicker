@@ -6,7 +6,11 @@ export type SettingsView = { version: string, theme: AppTheme, iconTarget: IconT
 /**
  * The width of the column beside Single's picker.
  */
-singleColumnWidth: number, dataFolder: string, 
+singleColumnWidth: number, 
+/**
+ * The width of the panel beside Batch's rows.
+ */
+pickerPanelWidth: number, dataFolder: string, 
 /**
  * Where the data goes when `is_portable` changes.
  */

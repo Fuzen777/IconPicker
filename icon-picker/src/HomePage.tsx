@@ -1,10 +1,20 @@
 import { useState } from "react"
 import { FolderOpen } from "lucide-react"
 import { Button } from "./Button"
+import { LibraryList } from "./LibraryList"
 import { strings } from "./strings"
+import { useLibraries } from "./useLibraries"
 
-export function HomePage({ onChooseFolder }: { onChooseFolder: () => Promise<void> }) {
+type HomePageProps = {
+  onChooseFolder: () => Promise<void>
+  /** Opens libraries as one list. */
+  onRescan: (libraries: string[]) => void
+}
+
+export function HomePage({ onChooseFolder, onRescan }: HomePageProps) {
   const [isChoosing, setIsChoosing] = useState(false)
+  const { libraries } = useLibraries()
+  const found = libraries?.filter(({ isThere }) => isThere).map(({ folder }) => folder) ?? []
 
   const choose = async () => {
     setIsChoosing(true)
@@ -29,9 +39,21 @@ export function HomePage({ onChooseFolder }: { onChooseFolder: () => Promise<voi
             {strings.home.chooseFolder}
           </Button>
         </div>
-        <section className="flex flex-col gap-1">
-          <h2 className="font-semibold">{strings.home.libraries}</h2>
-          <p className="text-fg-muted">{strings.home.librariesNotBuilt}</p>
+        <section className="flex flex-col gap-2">
+          <div className="flex items-center justify-between">
+            <h2 className="font-semibold">{strings.libraries.title}</h2>
+            <Button variant="secondary" disabled={found.length === 0} onClick={() => onRescan(found)}>
+              {strings.libraries.rescanAll}
+            </Button>
+          </div>
+          {libraries && (
+            <LibraryList
+              libraries={libraries}
+              action={strings.libraries.rescan}
+              needsFolder
+              onAct={(library) => onRescan([library])}
+            />
+          )}
         </section>
       </div>
     </div>

@@ -29,15 +29,18 @@ pub fn will_link(folder: &Path, source: &IconSource, target: IconTarget) -> bool
 
 /// Whether the icon is linked into a version folder (`app-1.2.3`), which breaks at the app's next update.
 pub fn links_into_version_folder(folder: &Path, source: &IconSource, target: IconTarget) -> bool {
-    let link = link_path(folder, source, target);
-    link.as_deref()
+    let path = path_inside_folder(&source.path, folder);
+    let is_in_version_folder = path
+        .as_deref()
         .and_then(Path::parent)
         .is_some_and(|parent| {
             parent.components().any(|part| match part {
                 Component::Normal(name) => is_version_folder_name(&name.to_string_lossy()),
                 _ => false,
             })
-        })
+        });
+    // Last, since it opens the file.
+    is_in_version_folder && will_link(folder, source, target)
 }
 
 /// What to write for the folder's new icon.

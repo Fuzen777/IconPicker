@@ -6,6 +6,7 @@ use icon_picker_core::applying::{
     ApplyJob, ChangeOutcome, ElevatedRunError, IconChange, IconTarget, apply_changes,
     apply_changes_elevated,
 };
+use icon_picker_core::batch::PlannedChange;
 use icon_picker_core::progress::TaskProgress;
 use icon_picker_core::shell::ElevationError;
 use serde::Serialize;
@@ -39,14 +40,17 @@ pub struct ReportedChange {
 
 /// Makes the changes, and gives what became of each. None when Windows' prompt was declined.
 pub fn make(
-    changes: &[IconChange],
+    changes: &[PlannedChange],
     target: IconTarget,
     is_elevated: bool,
     jobs_folder: &Path,
 ) -> Option<Vec<ChangeOutcome>> {
     let job = ApplyJob {
         target,
-        changes: changes.to_vec(),
+        changes: changes
+            .iter()
+            .map(|planned| planned.change.clone())
+            .collect(),
     };
     if !is_elevated {
         return Some(apply_changes(&job, &TaskProgress::default()));
@@ -68,7 +72,7 @@ pub fn make(
 }
 
 pub fn report(
-    changes: &[IconChange],
+    changes: &[PlannedChange],
     outcomes: Option<&[ChangeOutcome]>,
     was_elevated: bool,
 ) -> ChangeReport {
@@ -79,9 +83,9 @@ pub fn report(
     ChangeReport::Done {
         was_elevated,
         changes: changes
-            .map(|(change, outcome)| ReportedChange {
-                name: name_of(change),
-                is_removal: matches!(change, IconChange::RemoveFolderIcon { .. }),
+            .map(|(planned, outcome)| ReportedChange {
+                name: name_of(&planned.change),
+                is_removal: matches!(planned.change, IconChange::RemoveFolderIcon { .. }),
                 outcome: outcome.clone(),
             })
             .collect(),

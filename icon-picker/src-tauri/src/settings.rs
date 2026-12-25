@@ -1,10 +1,11 @@
 //! The commands behind the Settings page.
 
+use std::io;
 use std::path::PathBuf;
 
 use icon_picker_core::applying::IconTarget;
 use icon_picker_core::shell;
-use icon_picker_core::storage::{AppTheme, DataLocation};
+use icon_picker_core::storage::{AppTheme, DataLocation, SettingsStore};
 use serde::Serialize;
 use tauri::{AppHandle, Manager, State};
 use ts_rs::TS;
@@ -21,6 +22,8 @@ pub struct SettingsView {
     pub icon_target: IconTarget,
     /// The width of the column beside Single's picker.
     pub single_column_width: f64,
+    /// The width of the panel beside Batch's rows.
+    pub picker_panel_width: f64,
     pub data_folder: PathBuf,
     /// Where the data goes when `is_portable` changes.
     pub other_data_folder: PathBuf,
@@ -39,6 +42,7 @@ pub async fn settings(app: AppHandle) -> Result<SettingsView, String> {
             theme: settings.theme,
             icon_target: settings.icon_target,
             single_column_width: settings.single_mode_column_width,
+            picker_panel_width: settings.picker_panel_width,
             data_folder: data.location.folder(),
             other_data_folder: data.location.other_folder(),
             is_portable: data.location.is_portable(),
@@ -75,6 +79,61 @@ pub fn save_single_column_width(data: State<'_, AppData>, width: f64) -> Result<
         .settings()
         .update(|settings| settings.single_mode_column_width = width);
     result.map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+pub fn save_picker_panel_width(data: State<'_, AppData>, width: f64) -> Result<(), String> {
+    let result = data
+        .settings()
+        .update(|settings| settings.picker_panel_width = width);
+    result.map_err(|error| error.to_string())
+}
+
+/// A folder rescanned often, such as a Steam library.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct LibraryView {
+    pub folder: PathBuf,
+    /// False for one that was moved, deleted or unplugged.
+    pub is_there: bool,
+}
+
+/// The libraries, by path. Looking whether each is there can take a moment.
+#[tauri::command]
+pub async fn libraries(app: AppHandle) -> Result<Vec<LibraryView>, String> {
+    in_background(move || {
+        let folders = app.state::<AppData>().settings().sorted_libraries();
+        let views = folders.into_iter().map(|folder| LibraryView {
+            is_there: folder.is_dir(),
+            folder,
+        });
+        views.collect()
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn add_library(app: AppHandle, folder: PathBuf) -> Result<(), String> {
+    change_libraries(app, move |settings| settings.add_library(&folder)).await
+}
+
+#[tauri::command]
+pub async fn remove_library(app: AppHandle, folder: PathBuf) -> Result<(), String> {
+    change_libraries(app, move |settings| settings.remove_library(&folder)).await
+}
+
+async fn change_libraries(
+    app: AppHandle,
+    change: impl FnOnce(&mut SettingsStore) -> io::Result<()> + Send + 'static,
+) -> Result<(), String> {
+    in_background(move || {
+        let result = change(&mut app.state::<AppData>().settings());
+        // The open folder's page says whether it is a library.
+        folder::publish(&app);
+        result.map_err(|error| error.to_string())
+    })
+    .await?
 }
 
 /// Closes the app and opens it again with its data moved next to it, or back to the user's folder.

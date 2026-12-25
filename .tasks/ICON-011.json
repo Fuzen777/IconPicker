@@ -5,7 +5,7 @@
   "title": "Build Single Mode and the Icon Picker",
   "description": "## Goal\n\nOpen a folder, see its ranked icons, pick one and apply it, as in the current app.\n\n## Covers in FEATURES.md\n\n- Opening a Folder: Mode Detection (the switch), Shortcuts to Folders, Folder Tab, Unapplied Picks.\n- Single: all of it.\n- Icon Picker: all of it except Icons, Customize and The Builder From a Folder, which come with the builder.\n- Writing Icons: the Version Folder Warning in the interface.\n\n## To Port, From `src/IconPicker.App`\n\n- `Views/FolderPage.*`, `Views/SingleModeView.*`, `Controls/IconPickerControl.*`, `Controls/TileTemplates.*`, `Controls/ColumnSizer.cs`.\n- `ViewModels`: `FolderViewModel.cs`, `SingleModeViewModel.cs`, `IconPickerViewModel.cs`, `CandidateViewModel.cs`, `RecentIconCandidates.cs`, `DisplayText.cs`, `StatusMessage.cs`, `IHasUnappliedChanges.cs`.\n- `Services`: `IconFileDrop.cs`, `IconFilePaste.cs`, `ThumbnailLoader.cs`, `RecentIconRecorder.cs`.\n\n## Tests to Port\n\nNone exist for the interface. The logic is tested in the core (@ICON-008, @ICON-009). Extend `smoke/window.py` and `smoke/drop.ps1` to cover this page.\n\n## Already in the Prototype\n\nA virtualized grid that scrolls smoothly, the thumbnail protocol and queue, drop and Ctrl+V, setting and removing an icon, and Retry as Administrator for one folder. Its listing is a stand-in to replace with the real search.\n\n## Notes From the Code\n\n- The open folder's state belongs to the app, not to its page: visiting another page leaves a search running and the picks as they were.\n- The page names a candidate by its place in the list, never by path. Keep that: the page then can't make the app read a file it wasn't offered.\n- Where a file is dropped matters. Tauri gives the pointer's position; the page finds the part under it. Follow what this app's `DESIGN.md`, written in @ICON-010, says about drag feedback.\n- A pick made during a search stops it, and results arriving at the same moment never replace the pick.\n- \"Batch\" isn't built yet: a folder detected as \"Batch\" says so and offers \"Single\".\n- Until the builder exists, Browse uses an SVG as it is, and Icons and Customize aren't shown.\n- If this app's `DESIGN.md` doesn't answer a question of look or behaviour, ask instead of guessing.\n\n## Done When\n\n- Every line of the sections above works in a built copy, on test folders.\n- Drop and Ctrl+V are tried with files, folders, shortcuts, several files at once and copied paths.\n- Several refused folders are retried through one elevated copy. Say in a comment whether Windows' prompt was shown and declined, since this wasn't covered in @ICON-006.\n- An applied icon is seen to appear in Explorer, which @ICON-006 didn't check either.\n- `smoke/window.py` passes.\n\n**Effort (`l`)**: the app's central page, with a lot of small behaviour.\n",
   "type": "feature",
-  "status": "review",
+  "status": "done",
   "priority": 5,
   "labels": [
     "agent-ready"
@@ -25,12 +25,20 @@
       "body": "**Done**\n\n- The folder page: header, Single and Batch switch, shortcuts to folders, asking before a pick is lost.\n- Single: current and new icon, Apply, Remove Icon, recent icons (right-click removes one), version folder warning, results with Retry as Admin, resizable divider.\n- The picker: ranked icons, Include Shortcuts, Browse, a file's own icons, Show All, drops and paste. Its logic is `core/src/picker.rs` and its panel `IconPickerPanel.tsx`; neither knows about Single, so Batch can give each row one.\n- Version 0.0.3.\n\n**Shown as Not Available Yet:** Library, Icons, Customize, Patch Exe Icon…, and the whole Batch page, which offers Single instead.\n\n**Tested on the release build**\n\n- `smoke/window.py --elevate` and `smoke/shell.py` pass, along with formatting, lint, and the Rust and UI tests.\n- Pasting: a folder, several files at once and a copied path, with the real clipboard (its text was put back). Drops: simulated events with files, a folder, shortcuts and several files.\n- Several refused folders: three were retried through one elevated copy with `compare elevate`, and all three got their icon. **Declining Windows' prompt wasn't tested** in the real window; only its message is.\n- Compared with the WinUI core in 8 cases (copy, link, picture, SVG, an existing `desktop.ini` in two encodings; set, set again, removed): same files, attributes and `desktop.ini`. Pictures give the same pixels in a differently compressed file. SVG edges differ, since the two apps draw SVGs with different libraries.\n- System32 (281 icons, only searched) scrolls at 143 to 144 frames per second.\n\n**Not covered**\n\n- Choosing a file in Browse: the script could only open and cancel the file window. The code after the choice has core tests, and the page for a file's icons was shown with a made-up state.\n- An applied icon in an Explorer window: the one opened for it couldn't be captured. Windows' shell API does give the applied icon for the folder.\n- A real mouse drag.\n\nThese three are in the check \"Single Mode With Real Windows Actions\".",
       "created_at": "2026-12-25T08:05:16Z",
       "updated_at": "2026-12-25T08:05:16Z"
+    },
+    {
+      "id": "d33397bf-ff94-41e3-baad-875d72117064",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "Fuzen tried Single on 2026-12-25: Browse with a picture and with an .exe or .dll holding several icons, dragging one picture then several files, and an applied icon showing in Explorer. Asked \"Do all three work?\", Fuzen answered: \"Yes, working.\" Moved to Done on that answer.",
+      "created_at": "2026-12-25T11:22:05Z",
+      "updated_at": "2026-12-25T11:22:05Z"
     }
   ],
   "effort": "l",
   "template": "feature",
   "review_since": "2026-12-25T08:05:16Z",
   "created_at": "2026-12-25T03:00:59Z",
-  "updated_at": "2026-12-25T08:05:16Z",
-  "closed_at": null
+  "updated_at": "2026-12-25T11:22:05Z",
+  "closed_at": "2026-12-25T11:22:05Z"
 }

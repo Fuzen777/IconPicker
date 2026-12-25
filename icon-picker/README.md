@@ -2,7 +2,7 @@
 
 The next version of Icon Picker, moving from WinUI to Rust and Tauri 2 (Koma `ICON-007`). It isn't the app people install yet: that one is in `../src`.
 
-Built so far: the window with its tabs, Home, Settings, and Single with its icon picker. Not built yet: Batch, My Icons and the builder, Patched Apps and changing an exe's icon, the libraries and the right-click entry. A button that leads to one of them is dimmed and says Not Available Yet.
+Built so far: the window with its tabs, Home, Settings, Single and Batch with their icon picker, and the libraries. Not built yet: My Icons and the builder, Patched Apps and changing an exe's icon, and the right-click entry. A button that leads to one of them is dimmed and says Not Available Yet.
 
 ## Layout
 
@@ -39,7 +39,9 @@ Every build keeps its settings in `%LocalAppData%\Icon Picker Development`, apar
 
 `python smoke/window.py <the built exe> <a folder with many icons>` makes a test library and drives Single through it: Ctrl+V, simulated drops, picks, Browse, shortcuts, applying and removing, recent icons and the divider surviving a restart, a refused folder, and scrolling. The folder with many icons is only searched. `--elevate` also runs the administrator retry, and `--drop` drags a file onto the window with the real mouse once the PC has been idle for 45 seconds. The real drop hasn't run yet: the PC was in use each time. `--screenshots <folder>` saves pictures.
 
-Both need Python with Playwright. They run a copy of the exe with its own data, in a temporary folder beside it, and every folder they change is in there. Close the app first: a copy already open would take their launches.
+`python smoke/batch.py <the built exe>` drives Batch and the libraries: starting ticks, filters, drops and Ctrl+V on rows, a whole library applied and removed, a search cancelled or applied before its end, a list of 1,000 folders, a drive, and several libraries as one list. Before each change it checks that every folder listed is in its temporary folder. `--elevate` and `--screenshots <folder>` do the same as above, and `--search <folder>`, as often as needed, also searches a real folder without changing it.
+
+All need Python with Playwright and run one at a time. They run a copy of the exe with its own data, in a temporary folder beside it, and every folder they change is in there. Close the app first: a copy already open would take their launches.
 
 ## Comparison With the Current App
 
@@ -54,6 +56,7 @@ Both programs also take:
 
 - `modules <list> <output>`, which writes a hash of every icon in the listed `.exe` and `.dll` files.
 - `folders <list> <output>`, which writes each listed folder's mode, rows and ranked candidates to `<output>.txt`, and the time each took to `<output>.tsv`. A folder written as `deep:<path>` gets the deep search. Nothing in the folders changes.
+- `rows <list> <output>`, which writes how Batch starts each row of the listed folders: the folder's icon, the icon predicted, the tick and the version folder warning. `deep:<path>` works here too.
 - `icons <list> <output>`, which writes the `.ico` each listed file gives a folder to the `<output>` folder.
 - `recipes <list> <output>`, which draws built icons at every size to `<output>.rgba`. Each line of the list is a file, a tab, then a style as `recipe.json` holds it.
 - `data <folder> <output>`, which writes everything a data folder holds.
@@ -65,6 +68,6 @@ The Rust program's `elevate <app> <jobs folder> <file> <folder>...` gives severa
 
 Only give `change` a copy of a data folder and of an exe. To check that both apps read each other's files, change the copy with one program, then run `data` with both and compare. The current app also writes values it works out from a style, such as `ClampedScale`, which can be ignored. The Rust program's `move <folder> <new folder>` moves a copy as going portable does.
 
-The text outputs of `modules` and `folders` can be compared as they are. Run each program twice before reading the times: the first one to open a folder waits for the disk.
+The text outputs of `modules`, `folders` and `rows` can be compared as they are. Run each program twice before reading the times: the first one to open a folder waits for the disk.
 
 A drawing counts as different from Edge's when more than 2% of its pixels match neither Edge's pixel nor anything between that pixel's neighbors.

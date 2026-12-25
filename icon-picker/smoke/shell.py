@@ -104,7 +104,7 @@ def main() -> None:
 
             app.start(f'"{game}"')
             page = app.connect(playwright)
-            page.click("text=Use Single")
+            page.click("main button >> text=Single")
             page.wait_for_selector("[role=option]")
             assert page.inner_text("nav [aria-current]") == "Some Game"
             assert background(page) == "rgb(243, 243, 243)" and place() == before, (place(), before)
@@ -148,7 +148,7 @@ def main() -> None:
             shoot(page, "drag-folder-dark")
             drag(page, "drop", [game])
             page.wait_for_selector("nav [aria-current] >> text=Some Game")
-            page.click("text=Use Single")
+            page.click("main button >> text=Single")
             page.wait_for_selector("[role=option]")
             drag(page, "enter", [other / "logo.svg"])
             page.wait_for_selector("text=Use as Icon")

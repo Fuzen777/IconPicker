@@ -11,7 +11,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use serde::Serialize;
 use ts_rs::TS;
 
-use crate::folders::path_inside_folder;
+use crate::folders::{FolderIconState, path_inside_folder};
 use crate::icons::{
     IconSource, IconSourceError, IconSourceKind, create_icon_file, read_icon_sizes,
 };
@@ -30,6 +30,25 @@ pub fn next_id() -> u64 {
         AtomicU64::new(now.map_or(1, |elapsed| elapsed.as_micros() as u64))
     });
     NEXT.fetch_add(1, Ordering::Relaxed)
+}
+
+/// The icon a folder has, whose picture is addressed by its ID.
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct CurrentIcon {
+    #[ts(type = "number")]
+    pub id: u64,
+    pub state: FolderIconState,
+}
+
+impl CurrentIcon {
+    pub fn new(state: FolderIconState) -> Self {
+        Self {
+            id: next_id(),
+            state,
+        }
+    }
 }
 
 /// An icon that can be picked. The UI names it by its ID, never by path.
@@ -257,6 +276,8 @@ pub struct PickerView {
     pub is_searching: bool,
     /// The search stopped before its end, for an icon picked by hand.
     pub is_search_stopped: bool,
+    /// The folder wasn't searched to the end, for a search of several folders that was cancelled.
+    pub is_search_cancelled: bool,
     pub includes_shortcuts: bool,
     /// The file whose own icons show, instead of the folder's.
     pub module: Option<String>,
@@ -279,6 +300,7 @@ pub struct IconPicker {
     has_user_choice: bool,
     is_searching: bool,
     is_search_stopped: bool,
+    is_search_cancelled: bool,
     includes_shortcuts: bool,
     shows_all: bool,
     files_without_icon: Vec<String>,
@@ -296,6 +318,7 @@ impl IconPicker {
             has_user_choice: false,
             is_searching: true,
             is_search_stopped: false,
+            is_search_cancelled: false,
             includes_shortcuts,
             shows_all: false,
             files_without_icon: Vec::new(),
@@ -345,6 +368,23 @@ impl IconPicker {
     pub fn stop_search(&mut self) {
         self.is_searching = false;
         self.is_search_stopped = true;
+    }
+
+    /// The search was cancelled along with others, and not for this folder's sake.
+    pub fn cancel_search(&mut self) {
+        self.is_searching = false;
+        self.is_search_cancelled = true;
+    }
+
+    /// Whether anything can be predicted: an icon hidden with the shortcuts doesn't count.
+    pub fn has_icons(&self) -> bool {
+        self.icons.iter().any(|icon| self.passes_filter(icon))
+    }
+
+    /// Whether every icon that can be predicted is a picture or an SVG, which usually means no app inside.
+    pub fn has_only_pictures(&self) -> bool {
+        let mut icons = self.icons.iter().filter(|icon| self.passes_filter(icon));
+        self.has_icons() && icons.all(|icon| icon.source().kind.is_converted())
     }
 
     /// Picks an icon by hand. Gives whether the pick changed.
@@ -446,6 +486,7 @@ impl IconPicker {
             choice: self.choice.as_ref().map(|icon| icon.id),
             is_searching: self.is_searching,
             is_search_stopped: self.is_search_stopped,
+            is_search_cancelled: self.is_search_cancelled,
             includes_shortcuts: self.includes_shortcuts,
             module: self.module.as_ref().map(|module| module.name.clone()),
             files_without_icon: self.files_without_icon.clone(),
