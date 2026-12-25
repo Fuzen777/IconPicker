@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "id": "ICON-018",
+  "aliases": [],
+  "title": "Use Made-Up Names in Tests, Docs and Notes",
+  "description": "## Goal\n\nExamples in tests, code comments, docs and Koma notes use made-up names, and test results are written in neutral words.\n\n## Done When\n\n- Every commit of main uses them, with the same test coverage and no change in the app's behavior.\n- The Rust and C# core tests, format and lint pass.\n- Commit ids mentioned in Koma and the docs resolve again.",
+  "type": "feature",
+  "status": "review",
+  "priority": 5,
+  "labels": [],
+  "order": 1000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [
+    {
+      "id": "85829f25-9d7c-4bba-8e39-375c8bfb01ac",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "**Done**\n\n- Examples in tests, code comments, docs and notes use made-up names of the same length and shape, in every commit of main and at the six version tags. Test results are in neutral words.\n- Main and the tags were replaced on GitHub, so commit ids from before this task no longer match. The ids in ICON-001 and ICON-003 are updated.\n- Authors, dates, order and file lists of all 51 commits are unchanged. The app's behavior and version are too.\n\n**Checks**: 273 Rust and 283 C# tests pass, with formatting and lint. The six releases and their files are unchanged, and no release was built again.",
+      "created_at": "2026-12-25T19:01:08Z",
+      "updated_at": "2026-12-25T19:01:08Z"
+    }
+  ],
+  "effort": "m",
+  "template": "feature",
+  "review_since": "2026-12-25T19:01:08Z",
+  "include_in_changelog": false,
+  "created_at": "2026-12-25T12:20:43Z",
+  "updated_at": "2026-12-25T19:01:08Z",
+  "closed_at": null
+}
