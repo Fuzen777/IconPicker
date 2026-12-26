@@ -2,8 +2,54 @@
   "schema_version": 1,
   "id": "exe-icon-patching-with-real-windows-actions",
   "title": "Exe Icon Patching With Real Windows Actions",
-  "steps": "Use the built `IconPickerPrototype.exe` (Cargo's `target\\release`), only on a copy of an app's folder.\n\n1. Copy a small app's folder somewhere else, open the copy in Single, pick another icon, press Patch Exe Icon…, tick the full copy and patch.\n2. Look at the copied exe in Explorer, then start it and look at its window and taskbar button.\n3. Close it, open Patched Apps, press Open Folder, then Restore Original.",
-  "expected": "1. The dialog says what patching means for this exe, then a message says it is patched.\n2. The exe shows the new icon, after Restart Explorer at most, and the app still starts.\n3. The folder opens in the file manager, and the exe has its own icon again.",
+  "sections": {
+    "main": [
+      {
+        "header": "Patch & Launch (Copied App Folder Only)",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "Copy a small app's folder to a test location, open the copy in Single using the built IconPickerPrototype.exe (Cargo's target\\release), pick another icon, click Patch Exe Icon…, tick the full copy option, and patch.",
+            "expected": "The dialog explains what patching means for this exe, then a message confirms it is patched."
+          },
+          {
+            "id": "m-2",
+            "text": "Inspect the copied exe in Explorer, then start it and check its window and taskbar button.",
+            "expected": "The exe shows the new icon (after Restart Explorer at most) and the app still starts normally."
+          }
+        ]
+      },
+      {
+        "header": "Restore Original",
+        "items": [
+          {
+            "id": "m-3",
+            "text": "Close the copied app, open Patched Apps, and click Restore Original.",
+            "expected": "The exe has its original icon again."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "Patched Apps Actions",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "In Patched Apps, click Open Folder before restoring.",
+            "expected": "The copied app's folder opens in the file manager."
+          },
+          {
+            "id": "s-2",
+            "text": "If Explorer cached the old icon after patching, use Restart Explorer and verify the patched icon refreshes.",
+            "expected": "Explorer refreshes to show the new icon cleanly."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
+  "expected": "",
   "tasks": [
     "ICON-014"
   ],
@@ -15,8 +61,58 @@
       "author": "Claude",
       "author_type": "agent",
       "ran_at": "2026-12-25T20:50:47Z"
+    },
+    {
+      "id": "c1bc2d3b-40aa-4d10-a66e-de2c20234c3f",
+      "result": "passed",
+      "evidence": "",
+      "author": "Fuzen",
+      "author_type": "human",
+      "ran_at": "2026-12-26T00:36:04Z",
+      "item_results": [
+        {
+          "item_id": "m-1",
+          "tier": "main",
+          "header": "Patch & Launch (Copied App Folder Only)",
+          "text": "Copy a small app's folder to a test location, open the copy in Single using the built IconPickerPrototype.exe (Cargo's target\\release), pick another icon, click Patch Exe Icon…, tick the full copy option, and patch.",
+          "expected": "The dialog explains what patching means for this exe, then a message confirms it is patched.",
+          "status": "passed"
+        },
+        {
+          "item_id": "m-2",
+          "tier": "main",
+          "header": "Patch & Launch (Copied App Folder Only)",
+          "text": "Inspect the copied exe in Explorer, then start it and check its window and taskbar button.",
+          "expected": "The exe shows the new icon (after Restart Explorer at most) and the app still starts normally.",
+          "status": "passed"
+        },
+        {
+          "item_id": "m-3",
+          "tier": "main",
+          "header": "Restore Original",
+          "text": "Close the copied app, open Patched Apps, and click Restore Original.",
+          "expected": "The exe has its original icon again.",
+          "status": "passed"
+        },
+        {
+          "item_id": "s-1",
+          "tier": "sub",
+          "header": "Patched Apps Actions",
+          "text": "In Patched Apps, click Open Folder before restoring.",
+          "expected": "The copied app's folder opens in the file manager.",
+          "status": "passed"
+        },
+        {
+          "item_id": "s-2",
+          "tier": "sub",
+          "header": "Patched Apps Actions",
+          "text": "If Explorer cached the old icon after patching, use Restart Explorer and verify the patched icon refreshes.",
+          "expected": "Explorer refreshes to show the new icon cleanly.",
+          "status": "passed"
+        }
+      ]
     }
   ],
   "created_at": "2026-12-25T20:50:47Z",
-  "updated_at": "2026-12-25T20:50:47Z"
+  "updated_at": "2026-12-26T00:36:04Z"
 }

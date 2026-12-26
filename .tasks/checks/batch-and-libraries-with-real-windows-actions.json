@@ -2,8 +2,54 @@
   "schema_version": 1,
   "id": "batch-and-libraries-with-real-windows-actions",
   "title": "Batch and Libraries With Real Windows Actions",
-  "steps": "Use the built Rust version on a test library (`tests\\Make-TestLibrary.ps1`), not on real folders.\n\n1. Drag an icon file from Explorer onto a row, then onto the panel on the right.\n2. Copy an icon file, select a row and press Ctrl+V.\n3. In Settings, use Add Library and choose a folder.\n4. Click Apply, then look at the library in Explorer.",
-  "expected": "1. The row or panel under the pointer lights up with \"Use as Icon\", and the file becomes that row's icon.\n2. The file becomes the selected row's icon.\n3. The library shows in Settings and on Home.\n4. The folders show their new icons.",
+  "sections": {
+    "main": [
+      {
+        "header": "Batch Drag & Apply",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "Open a test library (tests\\Make-TestLibrary.ps1 — not real folders) in the built Rust app, then drag an icon file from Explorer onto a batch row.",
+            "expected": "The row lights up with \"Use as Icon\" and the dropped file becomes that row's icon."
+          },
+          {
+            "id": "m-2",
+            "text": "Click Apply and inspect the test library folders in Explorer.",
+            "expected": "The folders show their new icons in Explorer."
+          }
+        ]
+      },
+      {
+        "header": "Libraries",
+        "items": [
+          {
+            "id": "m-3",
+            "text": "In Settings, click Add Library and choose a test folder.",
+            "expected": "The library appears in Settings and on Home."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "Alternative Icon Inputs",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "Drag an icon file from Explorer onto the icon picker panel on the right.",
+            "expected": "The panel lights up with \"Use as Icon\" and the file becomes the selected row's icon."
+          },
+          {
+            "id": "s-2",
+            "text": "Copy an icon file in Explorer, select a batch row, and press Ctrl+V.",
+            "expected": "The pasted file becomes the selected row's icon."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
+  "expected": "",
   "tasks": [
     "ICON-012"
   ],
@@ -15,8 +61,58 @@
       "author": "Claude",
       "author_type": "agent",
       "ran_at": "2026-12-25T12:07:59Z"
+    },
+    {
+      "id": "e322f5fb-9a12-401e-ac01-14ddfef7a6e3",
+      "result": "passed",
+      "evidence": "",
+      "author": "Fuzen",
+      "author_type": "human",
+      "ran_at": "2026-12-26T00:22:41Z",
+      "item_results": [
+        {
+          "item_id": "m-1",
+          "tier": "main",
+          "header": "Batch Drag & Apply",
+          "text": "Open a test library (tests\\Make-TestLibrary.ps1 — not real folders) in the built Rust app, then drag an icon file from Explorer onto a batch row.",
+          "expected": "The row lights up with \"Use as Icon\" and the dropped file becomes that row's icon.",
+          "status": "passed"
+        },
+        {
+          "item_id": "m-2",
+          "tier": "main",
+          "header": "Batch Drag & Apply",
+          "text": "Click Apply and inspect the test library folders in Explorer.",
+          "expected": "The folders show their new icons in Explorer.",
+          "status": "passed"
+        },
+        {
+          "item_id": "m-3",
+          "tier": "main",
+          "header": "Libraries",
+          "text": "In Settings, click Add Library and choose a test folder.",
+          "expected": "The library appears in Settings and on Home.",
+          "status": "passed"
+        },
+        {
+          "item_id": "s-1",
+          "tier": "sub",
+          "header": "Alternative Icon Inputs",
+          "text": "Drag an icon file from Explorer onto the icon picker panel on the right.",
+          "expected": "The panel lights up with \"Use as Icon\" and the file becomes the selected row's icon.",
+          "status": "passed"
+        },
+        {
+          "item_id": "s-2",
+          "tier": "sub",
+          "header": "Alternative Icon Inputs",
+          "text": "Copy an icon file in Explorer, select a batch row, and press Ctrl+V.",
+          "expected": "The pasted file becomes the selected row's icon.",
+          "status": "passed"
+        }
+      ]
     }
   ],
   "created_at": "2026-12-25T12:07:59Z",
-  "updated_at": "2026-12-25T12:07:59Z"
+  "updated_at": "2026-12-26T00:22:41Z"
 }

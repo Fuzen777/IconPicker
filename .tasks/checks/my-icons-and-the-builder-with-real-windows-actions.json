@@ -2,8 +2,64 @@
   "schema_version": 1,
   "id": "my-icons-and-the-builder-with-real-windows-actions",
   "title": "My Icons and the Builder With Real Windows Actions",
-  "steps": "Use the built `IconPickerPrototype.exe` (Cargo's `target\\release`), with test folders.\n\n1. On My Icons, drag an SVG or a picture from Explorer onto the list, then another onto the builder.\n2. In the builder, press Browse and choose a picture.\n3. Turn on Fill Shape, then drag the picture in the preview and zoom it with the wheel.\n4. Save the icon, press Copy Icon, then paste into a picture editor and into an Explorer folder.\n5. Open a test folder, press Icons, use the saved icon and apply it.",
-  "expected": "1. The list says \"Start a New Icon\", the builder \"Use as Icon\", and each does it.\n2. The picture is in the preview at once.\n3. The preview follows the mouse without stutter.\n4. The editor gets the picture, the folder gets the .ico file.\n5. The folder shows the icon, after F5 at most.",
+  "sections": {
+    "main": [
+      {
+        "header": "My Icons & Builder",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "Open the built IconPickerPrototype.exe (Cargo's target\\release) on My Icons and drag an SVG or picture from Explorer onto the saved-icons list.",
+            "expected": "The list shows \"Start a New Icon\" while dragging and starts a new icon from the file."
+          },
+          {
+            "id": "m-2",
+            "text": "In the builder, click Browse and choose a picture.",
+            "expected": "The picture appears in the preview at once."
+          },
+          {
+            "id": "m-3",
+            "text": "Turn on Fill Shape, then drag the picture in the preview and zoom it with the mouse wheel.",
+            "expected": "The preview follows the mouse and wheel smoothly without stutter."
+          }
+        ]
+      },
+      {
+        "header": "Save & Apply to a Folder",
+        "items": [
+          {
+            "id": "m-4",
+            "text": "Save the icon, open a test folder, click Icons, pick the saved icon, and apply it.",
+            "expected": "The folder shows the saved icon in Explorer (after F5 at most)."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "Builder Drop & Clipboard Copy",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "Drag another SVG or picture from Explorer directly onto the builder.",
+            "expected": "The builder shows \"Use as Icon\" while dragging and loads the file into the builder."
+          },
+          {
+            "id": "s-2",
+            "text": "Click Copy Icon and paste into a picture editor.",
+            "expected": "The editor receives the icon image."
+          },
+          {
+            "id": "s-3",
+            "text": "With Copy Icon on the clipboard, paste into an Explorer folder.",
+            "expected": "The folder receives the .ico file."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
+  "expected": "",
   "tasks": [
     "ICON-013"
   ],
@@ -15,8 +71,74 @@
       "author": "Claude",
       "author_type": "agent",
       "ran_at": "2026-12-25T20:05:44Z"
+    },
+    {
+      "id": "7f1aa14c-2d11-4fef-965c-d662c36405ef",
+      "result": "passed",
+      "evidence": "",
+      "author": "Fuzen",
+      "author_type": "human",
+      "ran_at": "2026-12-26T00:39:05Z",
+      "item_results": [
+        {
+          "item_id": "m-1",
+          "tier": "main",
+          "header": "My Icons & Builder",
+          "text": "Open the built IconPickerPrototype.exe (Cargo's target\\release) on My Icons and drag an SVG or picture from Explorer onto the saved-icons list.",
+          "expected": "The list shows \"Start a New Icon\" while dragging and starts a new icon from the file.",
+          "status": "passed"
+        },
+        {
+          "item_id": "m-2",
+          "tier": "main",
+          "header": "My Icons & Builder",
+          "text": "In the builder, click Browse and choose a picture.",
+          "expected": "The picture appears in the preview at once.",
+          "status": "passed"
+        },
+        {
+          "item_id": "m-3",
+          "tier": "main",
+          "header": "My Icons & Builder",
+          "text": "Turn on Fill Shape, then drag the picture in the preview and zoom it with the mouse wheel.",
+          "expected": "The preview follows the mouse and wheel smoothly without stutter.",
+          "status": "passed"
+        },
+        {
+          "item_id": "m-4",
+          "tier": "main",
+          "header": "Save & Apply to a Folder",
+          "text": "Save the icon, open a test folder, click Icons, pick the saved icon, and apply it.",
+          "expected": "The folder shows the saved icon in Explorer (after F5 at most).",
+          "status": "passed"
+        },
+        {
+          "item_id": "s-1",
+          "tier": "sub",
+          "header": "Builder Drop & Clipboard Copy",
+          "text": "Drag another SVG or picture from Explorer directly onto the builder.",
+          "expected": "The builder shows \"Use as Icon\" while dragging and loads the file into the builder.",
+          "status": "untested"
+        },
+        {
+          "item_id": "s-2",
+          "tier": "sub",
+          "header": "Builder Drop & Clipboard Copy",
+          "text": "Click Copy Icon and paste into a picture editor.",
+          "expected": "The editor receives the icon image.",
+          "status": "untested"
+        },
+        {
+          "item_id": "s-3",
+          "tier": "sub",
+          "header": "Builder Drop & Clipboard Copy",
+          "text": "With Copy Icon on the clipboard, paste into an Explorer folder.",
+          "expected": "The folder receives the .ico file.",
+          "status": "untested"
+        }
+      ]
     }
   ],
   "created_at": "2026-12-25T20:05:44Z",
-  "updated_at": "2026-12-25T20:05:44Z"
+  "updated_at": "2026-12-26T00:39:05Z"
 }
