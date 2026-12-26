@@ -5,7 +5,7 @@
   "title": "Use Made-Up Names in Tests, Docs and Notes",
   "description": "## Goal\n\nExamples in tests, code comments, docs and Koma notes use made-up names, and test results are written in neutral words.\n\n## Done When\n\n- Every commit of main uses them, with the same test coverage and no change in the app's behavior.\n- The Rust and C# core tests, format and lint pass.\n- Commit ids mentioned in Koma and the docs resolve again.",
   "type": "feature",
-  "status": "review",
+  "status": "done",
   "priority": 5,
   "labels": [],
   "order": 1000.0,
@@ -26,6 +26,6 @@
   "review_since": "2026-12-25T19:01:08Z",
   "include_in_changelog": false,
   "created_at": "2026-12-25T12:20:43Z",
-  "updated_at": "2026-12-25T19:01:08Z",
-  "closed_at": null
+  "updated_at": "2026-12-26T00:39:31Z",
+  "closed_at": "2026-12-26T00:39:31Z"
 }

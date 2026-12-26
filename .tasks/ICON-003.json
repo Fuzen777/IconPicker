@@ -5,7 +5,7 @@
   "title": "Reversible Exe Icon Patching",
   "description": "Icon Picker can replace the icon embedded in an app's .exe, and undo it.\n\n## Requirements\n\n1. Before patching, back up the original .exe in Icon Picker's data folder, and keep a registry of patched apps (path, original hash, patched hash, backup, date, icon used).\n2. **Restore Original** puts the backup back.\n3. Refuse to patch while the app is running.\n4. Elevate only when needed (e.g. Program Files), through the existing short-lived elevated helper.\n5. Warn before patching a signed exe (the signature breaks; antivirus/SmartScreen may react).\n6. Refresh the Windows icon cache afterwards.\n\n## Notes\n\n- Shortcuts are left out on purpose: Fuzen wants the exe itself changed.\n- Detecting app updates that overwrite a patch is the separate Watcher task.\n- Design questions to settle with Fuzen before building.",
   "type": "feature",
-  "status": "review",
+  "status": "done",
   "priority": 6,
   "labels": [],
   "order": 1000.0,
@@ -42,6 +42,6 @@
   "review_since": "2026-12-16T01:34:12Z",
   "changelog_entry": "Patch Exe Icon writes the picked icon into an app's own exe, with its original saved so Patched Apps can restore it.",
   "created_at": "2026-12-16T01:07:19Z",
-  "updated_at": "2026-12-16T01:34:12Z",
-  "closed_at": null
+  "updated_at": "2026-12-26T00:39:13Z",
+  "closed_at": "2026-12-26T00:39:13Z"
 }

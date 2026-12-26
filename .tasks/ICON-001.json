@@ -5,7 +5,7 @@
   "title": "Improve Icon Creation from Image",
   "description": "## Current\n\nAn image is always over its box, so a squircle or circle outline won’t change the shape of an image. We also can’t add an outline to a shape.\n\n## Proposed\n",
   "type": "improvement",
-  "status": "review",
+  "status": "done",
   "priority": 5,
   "labels": [],
   "order": 1000.0,
@@ -57,6 +57,6 @@
   "review_since": "2026-12-15T21:13:18Z",
   "changelog_entry": "Builder: Fill Shape clips a picture or glyph to a square, rounded square or circle, with a Zoom slider, and shapes can take an outline in their own color.",
   "created_at": "2026-12-15T20:58:46Z",
-  "updated_at": "2026-12-15T21:59:44Z",
-  "closed_at": null
+  "updated_at": "2026-12-26T00:39:49Z",
+  "closed_at": "2026-12-26T00:39:49Z"
 }

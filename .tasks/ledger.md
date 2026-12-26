@@ -6,9 +6,17 @@
 
 ### Features
 
+- **ICON-008** - Port Folder Search, Shortcuts and Picture Formats to the Rust Core *(internal)*
+- **ICON-009** - Port Settings, Saved Icons and the Icon Composer to the Rust Core *(internal)*
+- **ICON-018** - Use Made-Up Names in Tests, Docs and Notes *(internal)*
+- **ICON-003** - Patch Exe Icon writes the picked icon into an app's own exe, with its original saved so Patched Apps can restore it.
 - **ICON-013** - **My Icons** - Build, save and edit your own icons in the new version, on their own page or straight from a folder. *(internal)*
 - **ICON-014** - **Exe Icons** - Give an app's exe the picked icon from Single, then restore it, reapply it after an update or forget it in Patched Apps.
 - **ICON-012** - **Batch and Libraries** - The Rust version can give every subfolder its icon at once, search at any depth, and rescan your libraries from Home. *(internal)*
 - **ICON-011** - Build Single Mode and the Icon Picker *(internal)*
 - **ICON-010** - Build the App Shell, Home and Settings *(internal)*
 - **ICON-006** - Prototype a Rust (Tauri 2) Version of Icon Picker *(internal)*
+
+### Improved
+
+- **ICON-001** - Builder: Fill Shape clips a picture or glyph to a square, rounded square or circle, with a Zoom slider, and shapes can take an outline in their own color.
