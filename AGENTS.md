@@ -74,7 +74,7 @@ title: AGENTS
 
 ### Rust Version
 
-- **Its data is its own.** Until it replaces the WinUI app, every build keeps its data in `%LocalAppData%\Icon Picker Development` (`APP_DATA_FOLDER_NAME` in `core/src/storage/location.rs`), never in `Icon Picker`, which holds the released app's. The packaging task switches the name. The `ICON_PICKER_APP_DATA` environment variable names another folder: tests and trials set it, so they never touch the data of whoever runs them. A `Data` folder next to the exe wins over both, as it does in the WinUI app.
+- **Its data is its own.** The product's name in `tauri.conf.json` names the data folder, the window and the right-click entry. A plain build is "Icon Picker Development", so it never touches the released app's `%LocalAppData%\Icon Picker`. Only `Scripts\Package-App.ps1` builds "Icon Picker", with `tauri.release.conf.json`: never run such a build in its own place on a PC that uses the app. The `ICON_PICKER_APP_DATA` environment variable names another folder: tests and trials set it, so they never touch the data of whoever runs them. A `Data` folder next to the exe wins over both, as it does in the WinUI app.
 - The web view's own files go in the data folder's `WebView`. They are never moved: the restart that moves the data deletes them first, waiting for the previous window's web view to let go of them.
 - `src-tauri/src/lib.rs` starts in this order: an elevated copy does its one job and exits; the restart that moves data moves it; the single-instance plugin hands a second launch over; then the window is made, hidden, and the page shows it once drawn (`show_window`, or after 4 seconds if the page never does).
 - A second launch leaves its folder in `RequestedFolder` and emits `folder-requested`. The page takes it with `take_requested_folder`, once at start and at each event, so a folder asked for while the page loads isn't lost.
@@ -90,7 +90,10 @@ title: AGENTS
 - The UI isn't formatted with Prettier's defaults: two spaces, no semicolons, and lines up to 120 characters.
 - Exe icons: `core/src/patching/changes.rs` makes each change whole (save the original, patch, record), and `src-tauri/src/exes.rs` runs one at a time, through the elevated copy when Windows refuses. After one, the pictures drawn from that exe get new IDs (`redraw`). Records and backups are read and written by both apps. When applying again fails, the app keeps the record, where the WinUI one forgets the exe.
 - Never test patching on an exe in its own place, only on copies in a temporary folder.
-- A setting that isn't built says "Not Available Yet" in place of its control.
+- The right-click entry (`core/src/shell/right_click_entry.rs`) goes under the key `ICON_PICKER_CLASSES_KEY` names, when set. Tests always set it. A terminal inside a packaged app has a private copy of the registry, so the smoke tests read and write it through WMI.
+- `core/src/copy_kind.rs` tells an installed copy (`uninstall.exe` beside it) from a portable one (`.portable.txt`), and clears away the WinUI app a copy replaced. The app doesn't look for updates: a component shared by several apps will.
+- A 0.x version is published as a normal release, not a pre-release: GitHub's latest release skips those, and the updates planned later will read it.
+- `windows/hooks.nsh` keeps the installer out of the data folder and has the app take its right-click entry away when it is uninstalled. `smoke/packages.py` tests it all with a product of its own.
 
 <!-- koma:start -->
 ## Issue Tracking (Koma)

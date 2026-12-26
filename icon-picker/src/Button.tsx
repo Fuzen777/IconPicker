@@ -73,3 +73,8 @@ export function IconButton({ icon: Icon, label, ...properties }: IconButtonProps
     </button>
   )
 }
+
+/** Marks something new. What it means goes in its control's label. */
+export const NewDot = ({ className }: { className: string }) => (
+  <span aria-hidden className={`size-2 rounded-full bg-signature-text ${className}`} />
+)

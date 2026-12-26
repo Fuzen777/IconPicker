@@ -1,8 +1,11 @@
 {
   "name": "Icon Picker",
   "versionFiles": [
-    { "path": "Directory.Build.props", "kind": "msbuild-props" }
+    { "path": "icon-picker/package.json", "kind": "package-json" },
+    { "path": "icon-picker/package-lock.json", "kind": "package-lock" },
+    { "path": "icon-picker/Cargo.toml", "kind": "cargo-toml", "workspace": true }
   ],
+  "cargoLock": "icon-picker/Cargo.toml",
   "build": { "command": "Scripts\\Icon Picker - Build-Portable.cmd", "shell": "cmd" },
   "publish": { "kind": "github-workflow", "workflow": "release.yml" }
 }

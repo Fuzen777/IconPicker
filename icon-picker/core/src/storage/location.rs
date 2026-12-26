@@ -17,9 +17,6 @@ use super::mover::{WEB_VIEW_FOLDER_NAME, delete_folder, move_data};
 use crate::launch::DataMoveRequest;
 use crate::processes;
 
-/// Not the released app's `Icon Picker`, whose data this version must leave alone until it replaces it (Koma ICON-007).
-const APP_DATA_FOLDER_NAME: &str = "Icon Picker Development";
-
 /// Names a folder to use instead, so a test never touches the data of whoever runs it.
 const APP_DATA_VARIABLE: &str = "ICON_PICKER_APP_DATA";
 
@@ -45,13 +42,14 @@ pub struct DataLocation {
 }
 
 impl DataLocation {
-    /// The location this app uses.
-    pub fn of_this_app() -> io::Result<Self> {
+    /// The location the app called `app_name` uses. A development build has another name than the released app, whose data it
+    /// must leave alone.
+    pub fn of_this_app(app_name: &str) -> io::Result<Self> {
         let program = std::env::current_exe()?;
         let program_folder = program.parent().unwrap_or(&program);
         let app_data_folder = match std::env::var_os(APP_DATA_VARIABLE) {
             Some(folder) => folder.into(),
-            None => local_app_data()?.join(APP_DATA_FOLDER_NAME),
+            None => local_app_data()?.join(app_name),
         };
         Ok(Self::new(app_data_folder, find_app_root(program_folder)))
     }
@@ -67,6 +65,11 @@ impl DataLocation {
 
     pub fn is_portable(&self) -> bool {
         self.is_portable
+    }
+
+    /// The folder the app was unzipped or installed to.
+    pub fn app_root(&self) -> &Path {
+        &self.app_root
     }
 
     /// The folder holding the data.

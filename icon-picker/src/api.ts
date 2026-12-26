@@ -20,6 +20,7 @@ import type { OpenMode } from "./bindings/OpenMode"
 import type { PatchChoices } from "./bindings/PatchChoices"
 import type { PatchedAppChange } from "./bindings/PatchedAppChange"
 import type { PatchedAppView } from "./bindings/PatchedAppView"
+import type { RightClickEntryState } from "./bindings/RightClickEntryState"
 import type { RowFilters } from "./bindings/RowFilters"
 import type { SavedIconView } from "./bindings/SavedIconView"
 import type { SettingsView } from "./bindings/SettingsView"
@@ -38,6 +39,16 @@ export const saveIconTarget = (iconTarget: IconTarget) => invoke<void>("save_ico
 export const saveMyIconsListWidth = (width: number) => invoke<void>("save_my_icons_list_width", { width })
 export const savePickerPanelWidth = (width: number) => invoke<void>("save_picker_panel_width", { width })
 export const saveSingleColumnWidth = (width: number) => invoke<void>("save_single_column_width", { width })
+
+/** Adds the right-click entry or points it at this copy, or takes it away. Gives how it is then. */
+export const saveRightClickEntry = (isOn: boolean) =>
+  invoke<RightClickEntryState>("save_right_click_entry", { isOn })
+
+/** Remembers that this version's changes were seen. */
+export const seeWhatsNew = () => invoke<void>("see_whats_new")
+export const saveShowsWhatsNew = (shows: boolean) => invoke<void>("save_shows_whats_new", { shows })
+
+export const openWebPage = (address: string) => invoke<void>("open_web_page", { address })
 
 /** Closes the app and opens it again with its data moved. Comes back only when that couldn't start. */
 export const moveData = (toPortable: boolean) => invoke<void>("move_data", { toPortable })

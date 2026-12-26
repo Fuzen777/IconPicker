@@ -1,0 +1,9 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Icon Picker",
+  "mainBinaryName": "IconPicker",
+  "identifier": "io.github.fuzen777.icon-picker",
+  "bundle": {
+    "active": true
+  }
+}

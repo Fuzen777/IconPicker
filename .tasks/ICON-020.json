@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "id": "ICON-020",
+  "aliases": [],
+  "title": "Add the Shared Updater",
+  "description": "## Goal\n\nLet installed and portable copies of the Rust app find, download and install new versions, with the updater component shared by several apps.\n\n## Behavior\n\n- Portable copies update themselves too, replacing only the program and never the `Data` folder.\n- Unsaved icons and picks that weren't applied are asked about before the app restarts.\n- What's New already opens after an update; the shared `DESIGN.md` describes how an update is offered.\n\n## Out of Scope\n\n- Building an updater of Icon Picker's own.\n\n## Notes\n\n- `core/src/copy_kind.rs` tells an installed copy (`uninstall.exe` beside it) from a portable one (`.portable.txt`).\n- 0.x versions are already published as normal releases, so an updater reading GitHub's latest release finds them.\n- The installer's hooks leave the right-click entry alone when the installer runs with `/UPDATE`.\n- The first version with the updater has to be installed by hand.\n",
+  "type": "feature",
+  "status": "parked",
+  "priority": 5,
+  "labels": [
+    "later"
+  ],
+  "order": 1000.0,
+  "parent": "ICON-007",
+  "blocked_by": [],
+  "related": [
+    "ICON-015"
+  ],
+  "comments": [
+    {
+      "id": "f5608a4e-8549-4284-a503-6343a635c616",
+      "author": "agent",
+      "author_type": "agent",
+      "body": "**Deferred**\n\n- **Why Deferred:** The updater component shared by several apps isn't built yet.\n- **Trigger:** The shared updater component exists.",
+      "created_at": "2026-12-26T01:16:02Z",
+      "updated_at": "2026-12-26T01:16:02Z"
+    }
+  ],
+  "template": "feature",
+  "created_at": "2026-12-26T01:15:43Z",
+  "updated_at": "2026-12-26T01:16:02Z",
+  "closed_at": null
+}

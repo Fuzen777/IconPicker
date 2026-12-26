@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "id": "installer-and-right-click-entry-with-real-windows-actions",
+  "title": "Installer and Right-Click Entry With Real Windows Actions",
+  "sections": {
+    "main": [
+      {
+        "header": "Right-Click Entry",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "Open the built IconPickerDevelopment.exe (Cargo's target\\release) and turn on Right-Click Entry in Settings. Right-click a test folder, the empty space inside it, and a drive (Show More Options on Windows 11), and choose \"Pick Folder Icon… (Icon Picker Development)\".",
+            "expected": "Icon Picker Development opens on that folder or drive each time. The released app's own entry is still there and opens the released app."
+          },
+          {
+            "id": "m-2",
+            "text": "Turn Right-Click Entry off again in the development app.",
+            "expected": "Only the released app's entry is left."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "Installer Pages",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "Make a test installer with `python smoke/packages.py <a folder outside the repository>`, then run its setup.exe by hand and go through its pages.",
+            "expected": "No administrator prompt. The folder offered is Icon Picker Test in %LocalAppData%\\Programs."
+          },
+          {
+            "id": "s-2",
+            "text": "Uninstall Icon Picker Test from Windows' Settings.",
+            "expected": "There is no box about deleting the app's data, and the app and its shortcuts are gone."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
+  "expected": "",
+  "tasks": [
+    "ICON-015"
+  ],
+  "runs": [
+    {
+      "id": "ce21696c-1c3a-46ad-91bb-6d4d4789fcc4",
+      "result": "partial",
+      "evidence": "smoke/shell.py and smoke/packages.py pass: the entry's own command opens a folder and a drive with the app open and closed, and silent installs, a reinstall and uninstalls keep the data. Not run: clicking the entry in Explorer's own menu, and the installer's and uninstaller's pages.",
+      "author": "Claude",
+      "author_type": "agent",
+      "ran_at": "2026-12-26T01:38:48Z"
+    }
+  ],
+  "created_at": "2026-12-26T01:38:48Z",
+  "updated_at": "2026-12-26T01:44:10Z"
+}

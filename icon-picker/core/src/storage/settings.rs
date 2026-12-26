@@ -13,6 +13,9 @@ use crate::search::sort_key;
 
 const FILE_NAME: &str = "settings.json";
 
+/// The last version that didn't save which one it was.
+const LAST_UNNAMED_VERSION: &str = "0.4.0";
+
 /// Where and how big the window was, in physical pixels.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "PascalCase", default)]
@@ -81,6 +84,10 @@ pub struct AppSettings {
     /// The last colors used on built icons (#RRGGBB), newest first.
     pub recent_colors: Vec<String>,
     pub window_placement: Option<WindowPlacement>,
+    /// The version whose changes were last seen in What's New. The WinUI app doesn't know it, and drops it.
+    pub last_seen_version: Option<String>,
+    /// Whether What's New opens by itself after an update.
+    pub shows_whats_new: bool,
 }
 
 impl Default for AppSettings {
@@ -96,6 +103,8 @@ impl Default for AppSettings {
             app_folder_icon_path: None,
             recent_colors: Vec::new(),
             window_placement: None,
+            last_seen_version: None,
+            shows_whats_new: true,
         }
     }
 }
@@ -105,6 +114,8 @@ impl Default for AppSettings {
 pub struct SettingsStore {
     path: PathBuf,
     current: AppSettings,
+    /// There were no settings yet, so the app was never used here.
+    is_new: bool,
 }
 
 impl SettingsStore {
@@ -112,16 +123,24 @@ impl SettingsStore {
     /// the defaults are used.
     pub fn load(data_folder: &Path) -> io::Result<Self> {
         let path = data_folder.join(FILE_NAME);
+        let mut is_new = false;
         let current = match read_json(&path) {
             Ok(settings) => settings,
-            Err(error) if error.kind() == io::ErrorKind::NotFound => AppSettings::default(),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                is_new = true;
+                AppSettings::default()
+            }
             Err(error) if error.kind() == io::ErrorKind::InvalidData => {
                 fs::copy(&path, data_folder.join(format!("{FILE_NAME}.bak")))?;
                 AppSettings::default()
             }
             Err(error) => return Err(error),
         };
-        Ok(Self { path, current })
+        Ok(Self {
+            path,
+            current,
+            is_new,
+        })
     }
 
     pub fn current(&self) -> &AppSettings {
@@ -135,6 +154,17 @@ impl SettingsStore {
             fs::create_dir_all(folder)?;
         }
         write_json(&self.path, &self.current)
+    }
+
+    /// The version updated from, while its successor's changes haven't been seen. None the first time the app runs.
+    pub fn version_updated_from(&mut self, own_version: &str) -> Option<String> {
+        if self.is_new && self.current.last_seen_version.is_none() {
+            // Saved with the next change: starting alone leaves no file.
+            self.current.last_seen_version = Some(own_version.to_owned());
+        }
+        let last = self.current.last_seen_version.as_deref();
+        let last = last.unwrap_or(LAST_UNNAMED_VERSION);
+        (last != own_version).then(|| last.to_owned())
     }
 
     /// The libraries by path, in the order they are listed.
@@ -178,6 +208,32 @@ fn is_same_folder(first: &Path, second: &Path) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn version_updated_from_is_known_until_its_changes_are_seen() {
+        let folder = tempfile::tempdir().unwrap();
+        let load = || SettingsStore::load(folder.path()).unwrap();
+        // The first run ever has nothing to tell.
+        let mut settings = load();
+        assert_eq!(settings.version_updated_from("0.5.0"), None);
+        settings.update(|_| {}).unwrap();
+        assert_eq!(load().version_updated_from("0.5.0"), None);
+
+        let mut settings = load();
+        let previous = Some("0.5.0".to_owned());
+        assert_eq!(settings.version_updated_from("0.6.0"), previous);
+        settings.update(|_| {}).unwrap();
+        assert_eq!(load().version_updated_from("0.6.0"), previous);
+        settings
+            .update(|settings| settings.last_seen_version = Some("0.6.0".to_owned()))
+            .unwrap();
+        assert_eq!(load().version_updated_from("0.6.0"), None);
+
+        // The WinUI app's settings say no version.
+        fs::write(folder.path().join(FILE_NAME), "{}").unwrap();
+        let previous = load().version_updated_from("0.6.0");
+        assert_eq!(previous.as_deref(), Some("0.4.0"));
+    }
 
     #[test]
     fn window_on_an_unplugged_screen_is_noticed() {

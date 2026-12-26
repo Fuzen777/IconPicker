@@ -2,7 +2,7 @@
   "schema_version": 1,
   "name": "Icon Picker",
   "prefix": "ICON",
-  "next_id": 19,
+  "next_id": 21,
   "default_template": null,
   "types": [
     {

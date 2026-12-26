@@ -17,11 +17,13 @@ use std::sync::{Mutex, PoisonError};
 use std::thread;
 
 use icon_picker_core::applying::{IconFileSelection, run_job_file};
+use icon_picker_core::copy_kind::CopyKind;
+use icon_picker_core::folders::remove_icon;
 use icon_picker_core::launch::{LaunchRequest, folder_of_second_launch};
-use icon_picker_core::shell::{ClipboardPaths, is_elevated, read_clipboard_paths};
+use icon_picker_core::shell::{ClipboardPaths, RightClickEntry, is_elevated, read_clipboard_paths};
 use icon_picker_core::storage::DataLocation;
 use rfd::FileDialog;
-use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow};
+use tauri::{AppHandle, Config, Context, Emitter, Manager, State, WebviewWindow};
 
 use builder::Builders;
 use data::{AppData, DataMoveReport};
@@ -32,12 +34,21 @@ use window::WindowState;
 /// Tells the page that a launch asked for a folder, which it then takes with `take_requested_folder`.
 const FOLDER_REQUESTED: &str = "folder-requested";
 
+/// What `--before-uninstall` answers when it took a right-click entry away. The installer's hooks know it too.
+const ENTRY_WAS_ON: u8 = 10;
+
 /// The folder the command line asked for, this launch's or a later one's, until the page takes it.
 #[derive(Default)]
 struct RequestedFolder(Mutex<Option<PathBuf>>);
 
 /// How the restart that moved the data went, when this is that restart.
 struct DataMove(Option<DataMoveReport>);
+
+/// The app's own name, which also names its data folder and its right-click entry. A development build has another.
+fn app_name(config: &Config) -> &str {
+    let name = config.product_name.as_deref();
+    name.expect("tauri.conf.json names the app")
+}
 
 /// Runs a blocking piece of work away from the window's thread.
 async fn in_background<T: Send + 'static>(
@@ -124,24 +135,61 @@ pub fn run() -> ExitCode {
             Err(_) => ExitCode::FAILURE,
         };
     }
-    open_window(request).unwrap_or_else(|error| failure::fail(&error.to_string()))
+    let context = tauri::generate_context!();
+    let result = match request {
+        LaunchRequest::BeforeUninstall => clean_up_outside(app_name(context.config())),
+        LaunchRequest::TurnOnRightClickEntry => {
+            turn_on_right_click_entry(app_name(context.config()))
+        }
+        request => open_window(request, context),
+    };
+    result.unwrap_or_else(|error| failure::fail(&error.to_string()))
 }
 
-fn open_window(request: LaunchRequest) -> Result<ExitCode, Box<dyn std::error::Error>> {
-    let mut location = DataLocation::of_this_app()?;
+/// Takes away the right-click entry, and the icon the app gave its own folder, which would keep the folder there.
+fn clean_up_outside(app_name: &str) -> Result<ExitCode, Box<dyn std::error::Error>> {
+    let location = DataLocation::of_this_app(app_name)?;
+    let app_root = location.app_root();
+    if CopyKind::of(app_root) == CopyKind::Installed {
+        remove_icon(app_root)?;
+    }
+    let was_on = RightClickEntry::of_this_app(app_name, app_root)?.turn_off_own()?;
+    Ok(if was_on {
+        ENTRY_WAS_ON.into()
+    } else {
+        ExitCode::SUCCESS
+    })
+}
+
+fn turn_on_right_click_entry(app_name: &str) -> Result<ExitCode, Box<dyn std::error::Error>> {
+    let location = DataLocation::of_this_app(app_name)?;
+    RightClickEntry::of_this_app(app_name, location.app_root())?.turn_on()?;
+    Ok(ExitCode::SUCCESS)
+}
+
+fn open_window(
+    request: LaunchRequest,
+    context: Context,
+) -> Result<ExitCode, Box<dyn std::error::Error>> {
+    let app_name = app_name(context.config());
+    let mut location = DataLocation::of_this_app(app_name)?;
     let mut data_move = None;
     let mut folder = None;
     match request {
         LaunchRequest::MoveData(request) => {
-            let (moved, report) = data::move_for_restart(location, request)?;
+            let (moved, report) = data::move_for_restart(location, request, app_name)?;
             location = moved;
             data_move = Some(report);
         }
         LaunchRequest::OpenFolder(path) => folder = Some(path),
-        LaunchRequest::Home | LaunchRequest::RunElevatedJob(_) => {}
+        LaunchRequest::Home
+        | LaunchRequest::RunElevatedJob(_)
+        | LaunchRequest::BeforeUninstall
+        | LaunchRequest::TurnOnRightClickEntry => {}
     }
-    let data = AppData::open(location)?;
+    let data = AppData::open(location, app_name)?;
     failure::watch_panics(data.log.clone());
+    data.repair_right_click_entry();
 
     tauri::Builder::default()
         // First, so a second launch goes no further than handing its folder over.
@@ -232,18 +280,22 @@ fn open_window(request: LaunchRequest) -> Result<ExitCode, Box<dyn std::error::E
             settings::add_library,
             settings::libraries,
             settings::move_data,
+            settings::open_web_page,
             settings::remove_library,
             settings::restart_explorer,
             settings::save_icon_target,
             settings::save_my_icons_list_width,
             settings::save_picker_panel_width,
+            settings::save_right_click_entry,
+            settings::save_shows_whats_new,
             settings::save_single_column_width,
             settings::save_theme,
+            settings::see_whats_new,
             settings::settings,
             show_window,
             sort_paths,
             take_requested_folder,
         ])
-        .run(tauri::generate_context!())?;
+        .run(context)?;
     Ok(ExitCode::SUCCESS)
 }

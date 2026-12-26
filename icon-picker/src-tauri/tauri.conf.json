@@ -1,9 +1,9 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Icon Picker Prototype",
-  "mainBinaryName": "IconPickerPrototype",
+  "productName": "Icon Picker Development",
+  "mainBinaryName": "IconPickerDevelopment",
   "version": "../package.json",
-  "identifier": "io.github.fuzen777.icon-picker-prototype",
+  "identifier": "io.github.fuzen777.icon-picker-development",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:1430",
@@ -14,7 +14,6 @@
     "windows": [
       {
         "label": "main",
-        "title": "Icon Picker (Development)",
         "create": false,
         "visible": false,
         "width": 1120,
@@ -31,6 +30,19 @@
   },
   "bundle": {
     "active": false,
-    "icon": ["icons/icon.png", "icons/icon.ico"]
+    "targets": ["nsis"],
+    "icon": ["icons/icon.png", "icons/icon.ico"],
+    "publisher": "Fuzen777",
+    "copyright": "Copyright (c) 2026 Fuzen777",
+    "homepage": "https://github.com/Fuzen777/IconPicker",
+    "shortDescription": "Gives folders a custom icon picked from the icons and images inside them.",
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "installerIcon": "icons/icon.ico",
+        "installerHooks": "./windows/hooks.nsh"
+      },
+      "webviewInstallMode": { "type": "downloadBootstrapper" }
+    }
   }
 }

@@ -75,6 +75,12 @@
   color-scheme: dark;
 }
 
+/* What's New covers the window under its title bar, and stays under a dialog, as every dialog of the app's own. */
+.fui-backdrop {
+  top: var(--fui-title-bar-height);
+  z-index: 10;
+}
+
 /* The shared theme button, as the title bar's other icon buttons (IconButton). */
 .fui-theme-button {
   width: 32px;

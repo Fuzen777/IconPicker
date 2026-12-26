@@ -4,7 +4,7 @@ use std::io;
 use std::path::PathBuf;
 
 use icon_picker_core::applying::IconTarget;
-use icon_picker_core::shell;
+use icon_picker_core::shell::{self, RightClickEntryState};
 use icon_picker_core::storage::{AppTheme, DataLocation, SettingsStore};
 use serde::Serialize;
 use tauri::{AppHandle, Manager, State};
@@ -32,15 +32,22 @@ pub struct SettingsView {
     pub is_portable: bool,
     /// False when the app's own folder can't be written to, as in Program Files.
     pub can_be_portable: bool,
+    pub right_click_entry: RightClickEntryState,
+    /// The version updated from, until What's New was seen.
+    pub updated_from: Option<String>,
+    /// Whether What's New opens by itself after an update.
+    pub shows_whats_new: bool,
 }
 
 #[tauri::command]
 pub async fn settings(app: AppHandle) -> Result<SettingsView, String> {
     in_background(move || {
         let data = app.state::<AppData>();
+        let version = app.package_info().version.to_string();
+        let updated_from = data.settings().version_updated_from(&version);
         let settings = data.settings().current().clone();
-        SettingsView {
-            version: app.package_info().version.to_string(),
+        Ok(SettingsView {
+            version,
             theme: settings.theme,
             icon_target: settings.icon_target,
             single_column_width: settings.single_mode_column_width,
@@ -50,9 +57,32 @@ pub async fn settings(app: AppHandle) -> Result<SettingsView, String> {
             other_data_folder: data.location.other_folder(),
             is_portable: data.location.is_portable(),
             can_be_portable: data.location.can_be_portable(),
-        }
+            right_click_entry: data.right_click_entry.state()?,
+            updated_from,
+            shows_whats_new: settings.shows_whats_new,
+        })
     })
-    .await
+    .await?
+    .map_err(|error: io::Error| error.to_string())
+}
+
+/// Adds the right-click entry or points it at this copy, or takes it away. Gives how it is then.
+#[tauri::command]
+pub async fn save_right_click_entry(
+    app: AppHandle,
+    is_on: bool,
+) -> Result<RightClickEntryState, String> {
+    in_background(move || {
+        let entry = &app.state::<AppData>().right_click_entry;
+        if is_on {
+            entry.turn_on()?;
+        } else {
+            entry.turn_off()?;
+        }
+        entry.state()
+    })
+    .await?
+    .map_err(|error: io::Error| error.to_string())
 }
 
 #[tauri::command]
@@ -160,6 +190,30 @@ pub fn move_data(app: AppHandle, to_portable: bool) -> Result<(), String> {
 #[tauri::command]
 pub async fn restart_explorer() -> Result<(), String> {
     in_background(shell::restart_explorer)
+        .await?
+        .map_err(|error| error.to_string())
+}
+
+/// Remembers that this version's changes were seen.
+#[tauri::command]
+pub fn see_whats_new(app: AppHandle, data: State<'_, AppData>) -> Result<(), String> {
+    let version = app.package_info().version.to_string();
+    data.settings()
+        .update(|settings| settings.last_seen_version = Some(version))
+        .map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+pub fn save_shows_whats_new(data: State<'_, AppData>, shows: bool) -> Result<(), String> {
+    data.settings()
+        .update(|settings| settings.shows_whats_new = shows)
+        .map_err(|error| error.to_string())
+}
+
+/// Opens a link of the changelog's in the browser.
+#[tauri::command]
+pub async fn open_web_page(address: String) -> Result<(), String> {
+    in_background(move || shell::open_web_page(&address))
         .await?
         .map_err(|error| error.to_string())
 }

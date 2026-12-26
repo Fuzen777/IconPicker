@@ -116,3 +116,12 @@
 - **Its own folder icon**: the first time a release copy starts in a folder, that folder gets the app's icon, unless it already has one. Once per location, so an icon removed or replaced by hand stays that way; a folder Windows won't let it write to (such as Program Files) is left as it is.
 - **Scripts\Install.cmd** publishes the app to `%LocalAppData%\Programs\Icon Picker` and adds a Start menu shortcut; run it again to update.
 - **Scripts\Uninstall.cmd** removes the right-click entry, the shortcut and the install folder; settings, saved icons (moved back to `%LocalAppData%` when kept next to the app) and the icons given to folders are kept.
+
+### Next Version
+
+Built in the Rust version (`icon-picker`), and not released yet:
+
+- **Installer**: `IconPicker-<version>-setup.exe` installs for the current user in `%LocalAppData%\Programs\Icon Picker`, without administrator rights, with Start menu and desktop shortcuts. It never installs into the folder that holds the settings. Uninstalling removes the app, its shortcuts and its own right-click entry, and keeps settings and saved icons.
+- **Portable zip**: `IconPicker-<version>-portable.zip`, an `Icon Picker` folder to extract anywhere. Extracted over v0.4.0, it replaces it, removes the old `lib` folder at its first start and keeps `Data`.
+- **Right-click entry after an update**: an entry that opened the version replaced, or a copy that is gone, opens this one from its next start. One that opens another copy still there is left alone.
+- **What's New**: opens once after an update, with what changed since the version before. Settings can turn that off, and opens every version's changes at any time.

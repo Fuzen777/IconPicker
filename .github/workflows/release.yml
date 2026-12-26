@@ -1,13 +1,13 @@
-# Builds Icon Picker on GitHub's Windows machines and publishes it.
+# Builds Icon Picker (the Rust app in icon-picker) on GitHub's Windows machines and publishes it: the installer and the portable zip.
 # - Trigger via the shared /release skill (`gh workflow run release.yml --ref main -f tag=vX.Y.Z`) to build, test, and publish a GitHub release from that tag.
-# - Running it by hand without a tag (Actions > Release > Run workflow) checks and builds the zip without publishing: the zip is kept with the run.
+# - Running it by hand without a tag (Actions > Release > Run workflow) checks and builds without publishing: the files are kept with the run.
 name: Release
 
 on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Existing release tag to publish (e.g. v0.4.0). Leave empty for a dry-run build from main without publishing."
+        description: "Existing release tag to publish (e.g. v0.5.0). Leave empty for a dry-run build from main without publishing."
         required: false
         type: string
 
@@ -22,9 +22,25 @@ jobs:
         with:
           ref: ${{ inputs.tag || github.ref }}
 
+      # For the WinUI app's checks, until the Rust one replaces it.
       - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: 10.0.x
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: icon-picker/package-lock.json
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: icon-picker
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Read the version
         id: version
@@ -32,28 +48,43 @@ jobs:
         env:
           INPUT_TAG: ${{ inputs.tag }}
         run: |
-          $version = dotnet msbuild src/IconPicker.App/IconPicker.App.csproj -getProperty:Version
-          "version=$version" >> $env:GITHUB_OUTPUT
-          if ($env:INPUT_TAG -and $env:INPUT_TAG -ne "v$version") {
-            throw "The tag $env:INPUT_TAG doesn't match the version $version in Directory.Build.props."
+          $version = (Get-Content icon-picker/package.json -Raw | ConvertFrom-Json).version
+          if ([version] $version -le [version] '0.4.0') {
+            throw "Version $version is not above 0.4.0, the last release of the app this one replaces."
           }
+          if ($env:INPUT_TAG -and $env:INPUT_TAG -ne "v$version") {
+            throw "The tag $env:INPUT_TAG doesn't match the version $version in icon-picker/package.json."
+          }
+          "version=$version" >> $env:GITHUB_OUTPUT
+
+      - name: Install the UI's packages
+        working-directory: icon-picker
+        run: npm ci
 
       - name: Build, test and check formatting
         shell: cmd
         run: Scripts\Check.cmd
 
-      - name: Make the zip
-        shell: cmd
-        run: Scripts\Package.cmd
+      # The Rust tests rewrite src/bindings from the Rust types; they must match what's committed.
+      - name: Check the TypeScript bindings are committed
+        shell: pwsh
+        run: |
+          $changed = git status --porcelain -- icon-picker/src/bindings
+          if ($changed) { throw "The bindings differ from what's committed: commit the regenerated ones. $changed" }
 
-      - name: Keep the zip with the run
+      - name: Make the installer and the portable zip
+        shell: pwsh
+        run: Scripts/Package-App.ps1 -OutputFolder artifacts/release
+
+      - name: Keep the files with the run
         if: ${{ inputs.tag == '' }}
         uses: actions/upload-artifact@v4
         with:
-          name: IconPicker-${{ steps.version.outputs.version }}-win-x64
-          path: artifacts/release/IconPicker-*-win-x64.zip*
+          name: IconPicker-${{ steps.version.outputs.version }}
+          path: artifacts/release/*
           if-no-files-found: error
 
+      # Not a pre-release, even for 0.x: GitHub's latest release skips those.
       - name: Publish the release
         if: ${{ inputs.tag != '' }}
         shell: pwsh
@@ -62,33 +93,28 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
           INPUT_TAG: ${{ inputs.tag }}
         run: |
-          $zip = "artifacts/release/IconPicker-$env:VERSION-win-x64.zip"
-          $downloadNotes = (Get-Content .github/release-notes.md -Raw).Replace('<version>', $env:VERSION).Trim()
-          $changelogSection = ''
-          if (Test-Path CHANGELOG.md) {
-            $lines = Get-Content CHANGELOG.md -Encoding utf8
-            $start = [Array]::FindIndex([string[]] $lines, [Predicate[string]] { param($line) $line -match "^##\s+$([regex]::Escape($env:VERSION))(\s|$)" })
-            if ($start -ge 0) {
-              $section = foreach ($line in $lines[($start + 1)..($lines.Count - 1)]) {
-                if ($line -match '^## ') { break }
-                $line
-              }
-              $changelogSection = (($section -join "`n").Trim()) -replace '(?m)^###\s', '## '
-            }
+          $files = foreach ($name in "IconPicker-$env:VERSION-setup.exe", "IconPicker-$env:VERSION-portable.zip") {
+            "artifacts/release/$name", "artifacts/release/$name.sha256"
           }
-          $combined = if ($changelogSection) { "$changelogSection`n`n$downloadNotes`n" } else { "$downloadNotes`n" }
-          $notesFile = "artifacts/release/notes.md"
-          [System.IO.File]::WriteAllText($notesFile, $combined, [System.Text.UTF8Encoding]::new($false))
+          $downloadNotes = (Get-Content .github/release-notes.md -Raw).Replace('<version>', $env:VERSION).Trim()
+          $lines = Get-Content CHANGELOG.md
+          $start = [Array]::FindIndex([string[]] $lines, [Predicate[string]] { param($line) $line -match "^##\s+$([regex]::Escape($env:VERSION))(\s|$)" })
+          $changes = ''
+          if ($start -ge 0) {
+            $section = foreach ($line in $lines | Select-Object -Skip ($start + 1)) {
+              if ($line -match '^## ') { break }
+              $line
+            }
+            $changes = ($section -join "`n").Trim() -replace '(?m)^###\s', '## '
+          }
+          $notesFile = Join-Path $env:RUNNER_TEMP 'notes.md'
+          Set-Content $notesFile (($changes, $downloadNotes | Where-Object { $_ }) -join "`n`n")
 
           gh release view $env:INPUT_TAG *> $null
           if ($LASTEXITCODE -eq 0) {
-            gh release upload $env:INPUT_TAG $zip "$zip.sha256" --clobber
-            if ($LASTEXITCODE -ne 0) { throw "Uploading release assets failed." }
-            $editArgs = @($env:INPUT_TAG, '--notes-file', $notesFile)
-            gh release edit @editArgs
+            gh release upload $env:INPUT_TAG @files --clobber
+            if ($LASTEXITCODE -ne 0) { throw 'Uploading the files failed.' }
+            gh release edit $env:INPUT_TAG --notes-file $notesFile
           } else {
-            $arguments = @($env:INPUT_TAG, $zip, "$zip.sha256", '--verify-tag', '--title', "Icon Picker $env:VERSION", '--notes-file', $notesFile)
-            # 0.x versions are marked as pre-releases.
-            if ($env:VERSION.StartsWith('0.')) { $arguments += '--prerelease' }
-            gh release create @arguments
+            gh release create $env:INPUT_TAG @files --verify-tag --title "Icon Picker $env:VERSION" --notes-file $notesFile
           }

@@ -6,6 +6,7 @@ import {
   Link,
   MousePointerClick,
   RotateCw,
+  Sparkles,
   SunMoon,
   type LucideIcon,
 } from "lucide-react"
@@ -13,7 +14,7 @@ import { moveData, removeLibrary } from "./api"
 import type { AppTheme } from "./bindings/AppTheme"
 import type { IconTarget } from "./bindings/IconTarget"
 import type { SettingsView } from "./bindings/SettingsView"
-import { Button } from "./Button"
+import { Button, NewDot } from "./Button"
 import { Checkbox } from "./Checkbox"
 import type { DialogContent } from "./Dialog"
 import { messageOf } from "./errors"
@@ -35,13 +36,30 @@ type SettingsPageProps = {
   settings: SettingsView
   onThemeChange: (theme: AppTheme) => void
   onIconTargetChange: (iconTarget: IconTarget) => void
+  onRightClickEntryChange: (isOn: boolean) => void
+  onShowsWhatsNewChange: (shows: boolean) => void
   /** Asks for a folder and adds it. */
   onAddLibrary: () => Promise<void>
   ask: (content: DialogContent) => Promise<boolean>
+  /** The last update's changes weren't seen yet. */
+  hasUnseenChanges: boolean
+  onShowWhatsNew: () => void
 }
 
-export function SettingsPage({ settings, onThemeChange, onIconTargetChange, onAddLibrary, ask }: SettingsPageProps) {
+export function SettingsPage({
+  settings,
+  onThemeChange,
+  onIconTargetChange,
+  onRightClickEntryChange,
+  onShowsWhatsNewChange,
+  onAddLibrary,
+  ask,
+  hasUnseenChanges,
+  onShowWhatsNew,
+}: SettingsPageProps) {
   const { isRestarting, restart } = useRestartExplorer(ask)
+
+  const { rightClickEntry } = settings
 
   const { isPortable, canBePortable, dataFolder, otherDataFolder } = settings
   const portableDescription = isPortable
@@ -87,8 +105,34 @@ export function SettingsPage({ settings, onThemeChange, onIconTargetChange, onAd
             />
           )}
         </SettingCard>
-        <SettingCard icon={MousePointerClick} name={text.rightClickEntry} description={text.rightClickEntryDescription}>
-          {() => <NotBuilt />}
+        <SettingCard
+          icon={MousePointerClick}
+          name={text.rightClickEntry}
+          description={
+            rightClickEntry.state === "elsewhere"
+              ? text.rightClickEntryElsewhere(rightClickEntry.program)
+              : text.rightClickEntryDescription
+          }
+          isClickable
+        >
+          {(names) => (
+            <>
+              {rightClickEntry.state === "elsewhere" && (
+                <Button
+                  variant="secondary"
+                  aria-describedby={names["aria-describedby"]}
+                  onClick={() => onRightClickEntryChange(true)}
+                >
+                  {text.useThisCopy}
+                </Button>
+              )}
+              <Checkbox
+                {...names}
+                checked={rightClickEntry.state !== "off"}
+                onChange={(event) => onRightClickEntryChange(event.target.checked)}
+              />
+            </>
+          )}
         </SettingCard>
         <SettingCard
           icon={HardDrive}
@@ -118,7 +162,38 @@ export function SettingsPage({ settings, onThemeChange, onIconTargetChange, onAd
             </Button>
           )}
         </SettingCard>
-        <SettingCard icon={Info} name={strings.appName} description={text.version(settings.version)} />
+        <SettingCard
+          icon={Sparkles}
+          name={text.showWhatsNew}
+          description={text.showWhatsNewDescription}
+          isClickable
+        >
+          {(names) => (
+            <Checkbox
+              {...names}
+              checked={settings.showsWhatsNew}
+              onChange={(event) => onShowsWhatsNewChange(event.target.checked)}
+            />
+          )}
+        </SettingCard>
+        <SettingCard
+          icon={Info}
+          name={strings.appName}
+          description={text.version(settings.version)}
+        >
+          {() => (
+            <>
+              <Button
+                variant="secondary"
+                aria-label={hasUnseenChanges ? text.whatsNewUnseen : undefined}
+                onClick={onShowWhatsNew}
+              >
+                {text.whatsNew}
+                {hasUnseenChanges && <NewDot className="" />}
+              </Button>
+            </>
+          )}
+        </SettingCard>
       </div>
     </div>
   )
@@ -166,8 +241,6 @@ function LibrariesCard({ onAdd }: { onAdd: () => Promise<void> }) {
     </SettingCard>
   )
 }
-
-const NotBuilt = () => <span className="shrink-0 text-xs text-fg-muted">{strings.notAvailable}</span>
 
 type ControlNames = { "aria-labelledby": string; "aria-describedby": string }
 

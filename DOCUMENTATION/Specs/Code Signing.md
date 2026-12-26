@@ -3,6 +3,11 @@
 > [!note]
 > The release workflow and `Scripts\Package.cmd` are built, without the signing step (October 2026). Signing itself, `CODE-SIGNING.md` and the SignPath set-up remain.
 
+> [!warning]
+> The Rust version changes what this spec says (December 2026), to update when signing is taken up:
+> - The files to sign are `IconPicker.exe` and the installer, `IconPicker-<version>-setup.exe`. There is no `IconPicker.dll` and no bundled Windows App SDK, which settles that open question.
+> - `Scripts\Package-App.ps1` has to sign the exe before it goes into the installer and the zip, then sign the installer, before it writes their hashes.
+
 > [!abstract]
 > Sign Icon Picker's releases for free through the SignPath Foundation, so Windows stops warning people who download it ("Windows protected your PC", "Unknown publisher"). Releases are then built by GitHub Actions from the public repository, sent to SignPath for signing, approved by hand, and published with the signed files. The first release ships unsigned; this spec covers what comes after.
 

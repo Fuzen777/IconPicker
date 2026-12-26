@@ -20,7 +20,7 @@ from pathlib import Path
 
 from playwright.sync_api import Page, sync_playwright
 
-from app import App, drag, invoke, make_library, open_folder, title, wait_until
+from app import TITLE, App, drag, invoke, make_library, open_folder, title, wait_until
 from clipboard import CF_UNICODETEXT, paste, paste_files, read_clipboard_text
 
 TIME_LIMIT = 240
@@ -206,7 +206,7 @@ class Checks:
         open_folder(page, self.library / "GameB")
         page.wait_for_selector("h2 >> text=/^Icons Found \\(/")
         page.click("section:has(h2:text('Recent Icons')) button")
-        assert names(page)[:2] == ["cover.png", "GameB.exe"], names(page)
+        wait_until(lambda: names(page)[:2] == ["cover.png", "GameB.exe"], "the recent icon to come first")
         page.click("[role=option] >> text=GameB.exe")
         page.click("text=Apply")
         page.wait_for_selector("text=Icon set")
@@ -419,7 +419,7 @@ def check_drop(page: Page, library: Path) -> None:
         .observe(document.body, { childList: true, subtree: true });
     }""")
     dropped = str(library / "Vectors" / "logo.svg")
-    command = ["powershell", "-NoProfile", "-STA", "-ExecutionPolicy", "Bypass", "-File", str(script), "Icon Picker (Development)", dropped]
+    command = ["powershell", "-NoProfile", "-STA", "-ExecutionPolicy", "Bypass", "-File", str(script), TITLE, dropped]
     result = subprocess.run(command, capture_output=True, text=True, timeout=DROP_TIME_LIMIT)
     print("drop:", result.stdout.strip() or result.stderr.strip())
     if result.stdout.startswith("dropped"):

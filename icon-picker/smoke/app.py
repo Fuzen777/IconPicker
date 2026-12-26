@@ -11,6 +11,9 @@ from pathlib import Path
 from playwright.sync_api import Locator, Page, Playwright
 
 PORT = 9377
+TITLE = "Icon Picker Development"
+# Where a right-click entry goes, in place of the one Explorer reads.
+PLACES = ("Directory", r"Directory\Background", "Drive")
 
 
 def powershell(command: str) -> str:
@@ -26,14 +29,18 @@ class App:
         self.program = self.work / "App" / program.name
         self.program.parent.mkdir()
         shutil.copy(program, self.program)
-        self.data = self.work / "AppData"
+        # None leaves the app the folder named after it.
+        self.data: Path | None = self.work / "AppData"
+        self.classes_key = f"Software\\Icon Picker {self.work.name}"
 
-    def start(self, argument: str = "", debugged: bool = True) -> None:
+    def start(self, argument: str = "", debugged: bool = True, command: str | None = None) -> None:
         """Started by Windows rather than from here: a terminal inside a packaged app hides what it writes to AppData from
-        the elevated copy, which runs outside the package."""
+        the elevated copy, which runs outside the package. `command` runs in place of the app, with the same surroundings."""
         command_file = self.work / "start.cmd"
         debugging = f"@set WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port={PORT}\n" if debugged else ""
-        command_file.write_text(f'{debugging}@set ICON_PICKER_APP_DATA={self.data}\n@"{self.program}" {argument}\n')
+        data = f"@set ICON_PICKER_APP_DATA={self.data}\n" if self.data else ""
+        command = f'"{self.program}" {argument}' if command is None else command.replace("%", "%%")
+        command_file.write_text(f"{debugging}{data}@set ICON_PICKER_CLASSES_KEY={self.classes_key}\n@{command}\n")
         powershell(
             "$startup = New-CimInstance -ClassName Win32_ProcessStartup -ClientOnly -Property @{ShowWindow=[uint16]0}; "
             "Invoke-CimMethod Win32_Process Create -Arguments "
@@ -43,6 +50,18 @@ class App:
     def process_ids(self) -> list[int]:
         query = f"Get-CimInstance Win32_Process -Filter \"Name='{self.program.name}'\" | ? ExecutablePath -eq '{self.program}' | % ProcessId"
         return [int(line) for line in powershell(query).splitlines()]
+
+    def entry_commands(self, name: str) -> list[str | None]:
+        """What the right-click entry of that name runs on a folder, inside one and on a drive."""
+        return read_registry([rf"{self.classes_key}\{place}\shell\{name}\command" for place in PLACES])
+
+    def write_entry(self, name: str, program: Path) -> None:
+        calls = [
+            f"reg CreateKey @{{sSubKeyName='{key}'}} | Out-Null; "
+            f"reg SetStringValue @{{sSubKeyName='{key}'; sValueName=''; sValue='\"{program}\" \"%V\"'}} | Out-Null"
+            for key in (rf"{self.classes_key}\{place}\shell\{name}\command" for place in PLACES)
+        ]
+        registry("; ".join(calls))
 
     def wait_for_exit(self) -> None:
         wait_until(lambda: not self.process_ids(), "the app to exit")
@@ -69,6 +88,7 @@ class App:
 
     def clean_up(self) -> None:
         self.stop()
+        delete_registry_key(self.classes_key)
         # A folder with an icon is marked read-only, which would keep it here.
         subprocess.run(["attrib", "-R", "-S", "-H", f"{self.work}\\*", "/S", "/D"], capture_output=True, check=False)
         # The web view's processes let go of their files a moment after they end.
@@ -77,6 +97,30 @@ class App:
             shutil.rmtree(self.work, ignore_errors=True)
             if not self.work.exists():
                 break
+
+
+def registry(calls: str) -> str:
+    """Runs calls of `reg`, which works on the user's registry through Windows' own service: a terminal inside a packaged app
+    has a private copy of it, which the app under test doesn't see."""
+    return powershell(
+        "$user = [uint32]2147483649; function reg($method, $values) { Invoke-CimMethod -Namespace root/default "
+        f"-ClassName StdRegProv -MethodName $method -Arguments ($values + @{{hDefKey=$user}}) }}; {calls}"
+    )
+
+
+def read_registry(keys: list[str], name: str = "") -> list[str | None]:
+    """A text of each key, or None where it isn't there."""
+    listed = ",".join(f"'{key}'" for key in keys)
+    calls = f"foreach ($key in {listed}) {{ '=' + (reg GetStringValue @{{sSubKeyName=$key; sValueName='{name}'}}).sValue }}"
+    return [line[1:] or None for line in registry(calls).splitlines()]
+
+
+def delete_registry_key(key: str) -> None:
+    assert "Icon Picker " in key and "Icon Picker Development" not in key, f"{key} isn't a test's"
+    registry(
+        "function remove($key) { foreach ($name in (reg EnumKey @{sSubKeyName=$key}).sNames) { remove \"$key\\$name\" }; "
+        f"reg DeleteKey @{{sSubKeyName=$key}} | Out-Null }}; remove '{key}'"
+    )
 
 
 def wait_until(is_done, what: str, seconds: float = 20) -> None:
@@ -126,7 +170,7 @@ def make_narrow(page: Page) -> None:
     user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))
     user32.FindWindowW.restype = ctypes.c_void_p
     user32.SetWindowPos.argtypes = [ctypes.c_void_p, ctypes.c_void_p, *[ctypes.c_int] * 4, ctypes.c_uint]
-    window = user32.FindWindowW(None, "Icon Picker (Development)")
+    window = user32.FindWindowW(None, TITLE)
     scale = page.evaluate("devicePixelRatio")
     user32.SetWindowPos(window, None, 140, 120, round(760 * scale), round(540 * scale), 0x14)
     wait_until(lambda: page.evaluate("innerWidth") < 920, "the narrow window")

@@ -95,14 +95,14 @@ fn copy_folder(source: &Path, destination: &Path) -> io::Result<()> {
 }
 
 /// Renamed first, so a deletion that fails halfway leaves no folder under the old name for the app to read from.
-fn remove_folder(folder: &Path) -> io::Result<()> {
+pub(crate) fn remove_folder(folder: &Path) -> io::Result<()> {
     if !folder.is_dir() {
         return Ok(());
     }
     let removing = with_suffix(folder, ".removing");
     delete_folder(&removing)?;
     fs::rename(folder, &removing)?;
-    // The data is already in its new place; a leftover is cleared the next time a move runs.
+    // What replaces it is already in place; a leftover is cleared the next time this runs.
     let _ = delete_folder(&removing);
     Ok(())
 }

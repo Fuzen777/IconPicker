@@ -7,10 +7,13 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::SystemTime;
 
 use icon_picker_core::builder::{BuiltInLibrary, MyIconsStore, SavedIcon};
+use icon_picker_core::copy_kind::{CopyKind, delete_previous_version};
+use icon_picker_core::folders::{FolderIconState, IconWritePlan, set_icon};
 use icon_picker_core::icons::{IconSource, IconSourceKind};
 use icon_picker_core::launch::DataMoveRequest;
 use icon_picker_core::patching::{PatchedApp, PatchedAppStore};
 use icon_picker_core::picker::next_id;
+use icon_picker_core::shell::RightClickEntry;
 use icon_picker_core::storage::{
     BuiltIconCache, DataLocation, DataMoveError, ErrorLog, JOBS_FOLDER_NAME, RecentIconStore,
     SettingsStore, WEB_VIEW_FOLDER_NAME,
@@ -20,6 +23,8 @@ use ts_rs::TS;
 
 /// Microsoft's Fluent icons, which the app holds in itself.
 static BUILT_IN_ICONS: &[u8] = include_bytes!("../../../src/IconPicker.App/Assets/FluentIcons.zip");
+
+static APP_ICON: &[u8] = include_bytes!("../icons/icon.ico");
 
 /// What the page knows the pictures of a list by.
 #[derive(Default)]
@@ -120,11 +125,12 @@ pub struct AppData {
     pub patched_apps: PatchedApps,
     pub built_icons: BuiltIconCache,
     pub built_in_icons: BuiltInLibrary,
+    pub right_click_entry: RightClickEntry,
     settings: Mutex<SettingsStore>,
 }
 
 impl AppData {
-    pub fn open(location: DataLocation) -> io::Result<Self> {
+    pub fn open(location: DataLocation, app_name: &str) -> io::Result<Self> {
         let folder = location.folder();
         let recent_icons = RecentIconStore::new(&folder);
         // Now, while none of them can be picked yet.
@@ -142,6 +148,7 @@ impl AppData {
             },
             built_icons: BuiltIconCache::new(&folder),
             built_in_icons: BuiltInLibrary::new(BUILT_IN_ICONS),
+            right_click_entry: RightClickEntry::of_this_app(app_name, location.app_root())?,
             log: ErrorLog::new(&folder),
             settings: Mutex::new(SettingsStore::load(&folder)?),
             location,
@@ -153,11 +160,46 @@ impl AppData {
         self.settings.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// Deletes the built icons nobody waits for any more, and gives each saved icon's folder its own icon in Explorer. It can take
-    /// a moment, and nothing depends on it.
+    /// Points the right-click entry here when it opens the version this one replaced. First, since that version is then
+    /// cleared away.
+    pub fn repair_right_click_entry(&self) {
+        if let Err(error) = self.right_click_entry.repair() {
+            self.log
+                .write(&format!("The right-click entry wasn't checked: {error}"));
+        }
+    }
+
+    /// Deletes the older version this one replaced and the built icons nobody waits for any more, and gives the app's
+    /// folder and each saved icon's their own icon in Explorer. It can take a moment, and nothing depends on it.
     pub fn tidy(&self) {
+        let leftovers = std::env::current_exe()
+            .and_then(|program| delete_previous_version(&program, self.location.app_root()));
+        if let Err(error) = leftovers {
+            self.log
+                .write(&format!("An older version wasn't cleared away: {error}"));
+        }
+        if let Err(error) = self.give_app_folder_its_icon() {
+            self.log
+                .write(&format!("The app's folder didn't get its icon: {error}"));
+        }
         self.built_icons.delete_old_icons();
         self.my_icons.store().ensure_own_folder_icons();
+    }
+
+    /// Gives the folder the app was unzipped or installed to the app's icon, unless it has one. Once per place, so an icon
+    /// taken off by hand stays off.
+    fn give_app_folder_its_icon(&self) -> io::Result<()> {
+        let folder = self.location.app_root();
+        let is_done = self.settings().current().app_folder_icon_path.as_deref() == Some(folder);
+        if is_done || CopyKind::of(folder) == CopyKind::Other {
+            return Ok(());
+        }
+        self.settings()
+            .update(|settings| settings.app_folder_icon_path = Some(folder.to_path_buf()))?;
+        if FolderIconState::read(folder)?.needs_icon() {
+            set_icon(folder, &IconWritePlan::Copy(APP_ICON.to_vec()))?;
+        }
+        Ok(())
     }
 
     pub fn jobs_folder(&self) -> PathBuf {
@@ -187,9 +229,10 @@ pub enum DataMoveReport {
 pub fn move_for_restart(
     location: DataLocation,
     request: DataMoveRequest,
+    app_name: &str,
 ) -> io::Result<(DataLocation, DataMoveReport)> {
     let result = location.move_for_restart(request);
-    let location = DataLocation::of_this_app()?;
+    let location = DataLocation::of_this_app(app_name)?;
     let report = match result {
         Ok(()) => DataMoveReport::Moved,
         Err(error) => {

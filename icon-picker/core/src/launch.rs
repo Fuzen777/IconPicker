@@ -7,6 +7,11 @@ use windows_sys::Win32::System::Environment::GetCommandLineW;
 /// Followed by a job file's path, makes the app run the job and exit without a window.
 pub const JOB_SWITCH: &str = "--apply-elevated";
 
+/// Run by the uninstaller: takes away what the app put outside its folder, without a window.
+const BEFORE_UNINSTALL_SWITCH: &str = "--before-uninstall";
+/// Run by the installer when it took the place of a copy that had the right-click entry on.
+const TURN_ON_ENTRY_SWITCH: &str = "--turn-on-right-click-entry";
+
 const DATA_MOVE_SWITCH: &str = "--move-data";
 const PORTABLE_TARGET: &str = "portable";
 const APP_DATA_TARGET: &str = "appdata";
@@ -40,6 +45,8 @@ pub enum LaunchRequest {
     /// Started as the elevated helper, with the job file to run.
     RunElevatedJob(PathBuf),
     MoveData(DataMoveRequest),
+    BeforeUninstall,
+    TurnOnRightClickEntry,
 }
 
 impl LaunchRequest {
@@ -67,6 +74,10 @@ impl LaunchRequest {
             arguments.next().map(|job| Self::RunElevatedJob(job.into()))
         } else if first.eq_ignore_ascii_case(DATA_MOVE_SWITCH) {
             parse_data_move(arguments.next(), arguments.next()).map(Self::MoveData)
+        } else if first.eq_ignore_ascii_case(BEFORE_UNINSTALL_SWITCH) {
+            Some(Self::BeforeUninstall)
+        } else if first.eq_ignore_ascii_case(TURN_ON_ENTRY_SWITCH) {
+            Some(Self::TurnOnRightClickEntry)
         } else {
             normalize_folder_path(first).map(Self::OpenFolder)
         };
@@ -192,6 +203,16 @@ mod tests {
         );
         let without_job = "IconPicker.exe --apply-elevated";
         assert_eq!(LaunchRequest::parse(without_job), LaunchRequest::Home);
+    }
+
+    #[test]
+    fn installer_switches_are_read() {
+        let parse = |arguments: &str| LaunchRequest::parse(&format!("IconPicker.exe {arguments}"));
+        assert_eq!(parse("--before-uninstall"), LaunchRequest::BeforeUninstall);
+        assert_eq!(
+            parse("--turn-on-right-click-entry"),
+            LaunchRequest::TurnOnRightClickEntry
+        );
     }
 
     #[test]

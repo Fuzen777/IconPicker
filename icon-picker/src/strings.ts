@@ -14,7 +14,6 @@ export const strings = {
   cancel: "Cancel",
   ok: "OK",
   dismiss: "Dismiss",
-  notAvailable: "Not Available Yet",
   resizeHint: "Drag to Resize\nDouble-click to reset",
 
   navigation: {
@@ -378,6 +377,8 @@ export const strings = {
       "When the icon comes from an .exe or .ico inside the folder. A copy survives updates that rename or move the file; a link adds no file. Pictures and files from elsewhere are always copied.",
     iconTargets: { copy: "Copy into the Folder", link: "Link to the File" } satisfies Record<IconTarget, string>,
     rightClickEntry: "Right-Click Entry",
+    useThisCopy: "Use This Copy",
+    rightClickEntryElsewhere: (program: string) => `The entry opens another copy of Icon Picker: ${program}`,
     rightClickEntryDescription:
       "Adds \"Pick Folder Icon…\" when right-clicking a folder, the empty space inside one, or a drive. On Windows 11 it sits under \"Show more options\".",
     portable: "Keep Data with the App (Portable)",
@@ -394,6 +395,10 @@ export const strings = {
       "Makes Explorer redraw folder icons it has cached. Open Explorer windows close.",
     restart: "Restart",
     version: (version: string) => `Version ${version}`,
+    whatsNew: "What's New",
+    whatsNewUnseen: "What's New, Not Seen Yet",
+    showWhatsNew: "Show What's New After Updating",
+    showWhatsNewDescription: "Opens the list of changes once, the first time a new version starts.",
   },
 
   moveDialog: {

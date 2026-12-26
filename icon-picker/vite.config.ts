@@ -16,6 +16,8 @@ export default defineConfig(() => ({
   server: {
     port: 1430,
     strictPort: true,
+    // What's New reads the repository's CHANGELOG.md, one folder up.
+    fs: { allow: [".."] },
     host: host || false,
     hmr: host
       ? {

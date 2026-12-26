@@ -41,6 +41,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
         .expect("tauri.conf.json describes the window")
         .clone();
     let window = WebviewWindowBuilder::from_config(app, &config)?
+        .title(crate::app_name(app.config()))
         .data_directory(data.web_view_folder())
         .theme(to_window_theme(theme))
         .build()?;

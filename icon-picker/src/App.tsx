@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react"
+import { WhatsNewFallbackToast } from "@fuzen/ui/react"
 import {
   addIconFiles,
   addLibrary,
@@ -17,9 +18,12 @@ import {
   saveIconTarget,
   saveMyIconsListWidth,
   savePickerPanelWidth,
+  saveRightClickEntry,
+  saveShowsWhatsNew,
   saveSingleColumnWidth,
   saveTheme,
   searchDeep,
+  seeWhatsNew,
   selectRow,
   showWindow,
   sortPaths,
@@ -33,6 +37,7 @@ import type { FolderView } from "./bindings/FolderView"
 import type { IconFileSelection } from "./bindings/IconFileSelection"
 import type { OpenMode } from "./bindings/OpenMode"
 import type { SettingsView } from "./bindings/SettingsView"
+import { changesSince } from "./changelog"
 import type { DialogContent } from "./Dialog"
 import { noteError, watchErrors } from "./errors"
 import { FileDragOverlay, Notice } from "./FileDragOverlay"
@@ -50,6 +55,7 @@ import { useBuilder } from "./useBuilder"
 import { useDialogs } from "./useDialogs"
 import { useMyIcons } from "./useMyIcons"
 import { usePatchedApps } from "./usePatchedApps"
+import { WhatsNew, type WhatsNewView } from "./WhatsNew"
 
 /** Windows' key code for V, the same wherever the layout puts the letter. */
 const V_KEY = 86
@@ -89,7 +95,14 @@ export function App({ start }: { start: Start }) {
   const patchedApps = usePatchedApps({ ask })
   const folderBuilder = useBuilder("folder")
   const [building, setBuilding] = useState<Building | null>(null)
-  const isCovered = dialog !== undefined || building !== null
+  const hasUnseenChanges = changesSince(settings.updatedFrom, settings.version).length > 0
+  const [whatsNew, setWhatsNew] = useState<WhatsNewView | null>(
+    hasUnseenChanges && settings.showsWhatsNew ? "changes" : null,
+  )
+  const [isToastDismissed, setIsToastDismissed] = useState(false)
+  /** Files can't be dropped or pasted. */
+  const isBlocked = dialog !== undefined || whatsNew !== null
+  const isCovered = isBlocked || building !== null
 
   useEffect(() => void showWindow(), [])
 
@@ -110,6 +123,20 @@ export function App({ start }: { start: Start }) {
     const timer = setTimeout(() => setNotice(null), NOTICE_MILLISECONDS)
     return () => clearTimeout(timer)
   }, [notice])
+
+  const seeChanges = useCallback(async () => {
+    await seeWhatsNew()
+    setSettings((settings) => ({ ...settings, updatedFrom: null }))
+  }, [])
+  // A version with nothing to tell counts as seen.
+  const hasNothingToTell = settings.updatedFrom !== null && !hasUnseenChanges
+  useEffect(() => {
+    if (hasNothingToTell) void seeWhatsNew()
+  }, [hasNothingToTell])
+  const closeWhatsNew = () => {
+    setWhatsNew(null)
+    if (hasUnseenChanges) void seeChanges()
+  }
 
   /** Shows a changed setting at once and saves it, going back to the saved ones when that fails. */
   const change = async (changed: Partial<SettingsView>, saving: Promise<void>) => {
@@ -288,7 +315,7 @@ export function App({ start }: { start: Start }) {
     setDragged(null)
   }
   const onDragEnter = useEffectEvent(async (paths: string[]) => {
-    if (dialog) return
+    if (isBlocked) return
     endDrag()
     const current = drag.current
     const files = await sortPaths(paths)
@@ -303,7 +330,7 @@ export function App({ start }: { start: Start }) {
     endDrag()
     // Before the files are sorted: the rows can move meanwhile.
     const target = targetAt(point)
-    if (!dialog) await take(await sortPaths(paths), target)
+    if (!isBlocked) await take(await sortPaths(paths), target)
   })
   useEffect(
     () =>
@@ -319,7 +346,7 @@ export function App({ start }: { start: Start }) {
   const onKeyDown = useEffectEvent(async (event: KeyboardEvent) => {
     const isPaste = event.ctrlKey && !event.altKey && !event.shiftKey && event.keyCode === V_KEY
     const isInTextBox = event.target instanceof HTMLInputElement && !TEXTLESS_INPUTS.includes(event.target.type)
-    if (!isPaste || event.repeat || isInTextBox || dialog) return
+    if (!isPaste || event.repeat || isInTextBox || isBlocked) return
     event.preventDefault()
     const target = targetOfPaste()
     await take(await readClipboard(), target)
@@ -341,7 +368,11 @@ export function App({ start }: { start: Start }) {
   }
 
   const changeTheme = (theme: SettingsView["theme"]) => void change({ theme }, saveTheme(theme))
-  const dragAction: FileAction = dragged && !dialog ? actionFor(dragged, draggedOver.place) : "none"
+  const changeRightClickEntry = async (isOn: boolean) => {
+    const rightClickEntry = await saveRightClickEntry(isOn)
+    setSettings((settings) => ({ ...settings, rightClickEntry }))
+  }
+  const dragAction: FileAction = dragged && !isBlocked ? actionFor(dragged, draggedOver.place) : "none"
   // A part of a page shows it takes the files by itself.
   const isOverPart = (dragAction === "useAsIcon" && draggedOver.place !== "single") || dragAction === "startIcon"
   const draggedPlace = isOverPart ? draggedOver.place : null
@@ -388,8 +419,12 @@ export function App({ start }: { start: Start }) {
         settings={settings}
         onThemeChange={changeTheme}
         onIconTargetChange={(iconTarget) => void change({ iconTarget }, saveIconTarget(iconTarget))}
+        onRightClickEntryChange={(isOn) => void changeRightClickEntry(isOn)}
+        onShowsWhatsNewChange={(showsWhatsNew) => void change({ showsWhatsNew }, saveShowsWhatsNew(showsWhatsNew))}
         onAddLibrary={addChosenLibrary}
         ask={ask}
+        hasUnseenChanges={hasUnseenChanges}
+        onShowWhatsNew={() => setWhatsNew(hasUnseenChanges ? "changes" : "history")}
       />
     ),
   }
@@ -441,6 +476,26 @@ export function App({ start }: { start: Start }) {
           }}
           onClose={closeBuilder}
         />
+      )}
+      {hasUnseenChanges && !settings.showsWhatsNew && !isToastDismissed && !isCovered && (
+        <div className="absolute right-4 bottom-4 z-10">
+          <WhatsNewFallbackToast
+            currentVersion={settings.version}
+            previousVersion={settings.updatedFrom}
+            onOpenWhatsNew={() => setWhatsNew("changes")}
+            onDismiss={() => setIsToastDismissed(true)}
+          />
+        </div>
+      )}
+      {whatsNew && (
+        <div inert={dialog !== undefined}>
+          <WhatsNew
+            view={whatsNew}
+            settings={settings}
+            onShow={setWhatsNew}
+            onClose={closeWhatsNew}
+          />
+        </div>
       )}
       {dialog}
     </div>

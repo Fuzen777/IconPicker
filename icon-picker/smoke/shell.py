@@ -1,5 +1,5 @@
 """Drives the real window's shell: every setting surviving a restart, its place on the screen, a second launch, the themes, a
-narrow window, and the data moving next to the app and back.
+narrow window, the right-click entry under a test key, What's New, and the data moving next to the app and back.
 
     python smoke/shell.py <the built .exe> [--screenshots <folder>]
 
@@ -14,12 +14,13 @@ import threading
 from ctypes import wintypes
 from pathlib import Path
 
-from playwright.sync_api import Page, sync_playwright
+from playwright.sync_api import Page, Playwright, sync_playwright
 
-from app import App, drag, wait_until
+from app import TITLE, App, drag, wait_until
 
-TIME_LIMIT = 150
-TITLE = "Icon Picker (Development)"
+TIME_LIMIT = 180
+ENTRY = "IconPickerDevelopment"
+PORTABLE = "Keep Data with the App (Portable)"
 MINIMIZE, NO_ACTIVATE = 6, 0x14
 user32 = ctypes.WinDLL("user32")
 user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))
@@ -56,6 +57,41 @@ def close(app: App, page: Page) -> None:
 
 def background(page: Page) -> str:
     return page.evaluate("getComputedStyle(document.body).backgroundColor")
+
+
+def check_right_click_entry(app: App, page: Page, playwright: Playwright, folder: Path) -> Page:
+    """Turns the entry on, off and back from another copy, and runs what it says as Explorer would. Gives the page of the
+    window it leaves open."""
+    own = [f'"{app.program}" "%V"'] * 3
+    entry = page.get_by_role("checkbox", name="Right-Click Entry")
+    assert not entry.is_checked() and app.entry_commands(ENTRY) == [None] * 3
+    entry.click()
+    wait_until(lambda: app.entry_commands(ENTRY) == own, "the entry")
+    entry.click()
+    wait_until(lambda: app.entry_commands(ENTRY) == [None] * 3, "the entry to go")
+
+    another = Path("C:\\Windows\\notepad.exe")
+    app.write_entry(ENTRY, another)
+    close(app, page)
+    app.start()
+    page = app.connect(playwright)
+    page.click("[aria-label=Settings]")
+    page.wait_for_selector(f"text=The entry opens another copy of Icon Picker: {another}")
+    page.click("text=Use This Copy")
+    wait_until(lambda: app.entry_commands(ENTRY) == own, "the entry to open this copy")
+
+    # An empty space gives its folder too, so these are the three places. Explorer gives a drive with its separator.
+    app.start(command=own[0].replace("%V", str(folder)))
+    page.wait_for_selector(f"nav [aria-current] >> text={folder.name}")
+    assert len(app.process_ids()) == 1
+    close(app, page)
+    app.write_entry(ENTRY, app.work / "Gone" / "IconPicker.exe")
+    app.start(command=own[0].replace("%V", "C:\\"))
+    page = app.connect(playwright)
+    page.wait_for_selector("nav [aria-current] >> text=C:")
+    assert app.entry_commands(ENTRY) == own, "an entry whose program is gone is repaired"
+    print("right-click entry: turned on and off, taken from another copy, repaired; opens a folder and a drive")
+    return page
 
 
 def main() -> None:
@@ -167,11 +203,21 @@ def main() -> None:
             shoot(page, "settings-narrow-dark")
             print("narrow window:", page.evaluate("[innerWidth, innerHeight]"))
 
+            page = check_right_click_entry(app, page, playwright, game)
+            page.click("[aria-label=Settings]")
+            page.click("button >> text=What's New")
+            page.wait_for_selector("[role=dialog]")
+            shoot(page, "whats-new-dark")
+            page.keyboard.press("Escape")
+            page.wait_for_selector("[role=dialog]", state="detached")
+            # A build has nowhere to look.
+            assert not page.is_visible("text=Check for Updates")
+
             page.click("text=Keep Data with the App")
             page.wait_for_selector("text=Move the Data and Restart?")
             shoot(page, "move-dialog-dark")
             page.keyboard.press("Escape")
-            assert not page.is_checked("[type=checkbox]")
+            assert not page.get_by_role("checkbox", name=PORTABLE).is_checked()
             portable = app.program.parent / "Data"
             for destination, source in ((portable, app.data), (app.data, portable)):
                 page.click("text=Keep Data with the App")
@@ -180,7 +226,7 @@ def main() -> None:
                 wait_until(lambda: app.process_ids() not in ([], first) and len(app.process_ids()) == 1, "the restart")
                 page = app.connect(playwright)
                 page.wait_for_selector("h1 >> text=Settings")
-                assert page.is_checked("[type=checkbox]") == (destination == portable)
+                assert page.get_by_role("checkbox", name=PORTABLE).is_checked() == (destination == portable)
                 assert settings(destination)["Libraries"] == libraries and not source.exists()
                 assert not page.is_visible("[role=alertdialog]")
                 print("data:", "moved next to the app" if destination == portable else "moved back")

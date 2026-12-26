@@ -2,7 +2,7 @@
 
 The next version of Icon Picker, moving from WinUI to Rust and Tauri 2 (Koma `ICON-007`). It isn't the app people install yet: that one is in `../src`.
 
-Built so far: the window with its tabs, Home, Settings, Single and Batch with their icon picker, the libraries, My Icons with the icon builder, and changing an exe's own icon with Patched Apps. Not built yet: the right-click entry, which Settings says.
+Built so far: the window with its tabs, Home, Settings, Single and Batch with their icon picker, the libraries, My Icons with the icon builder, changing an exe's own icon with Patched Apps, the right-click entry, the installer, the portable zip and What's New. Not built yet: updating itself.
 
 ## Layout
 
@@ -23,19 +23,21 @@ Run in this folder.
 | --- | --- |
 | `npm install` | Gets the UI's packages. |
 | `npm run tauri dev` | Runs the app. |
-| `npm run tauri build` | Builds it into Cargo's `target\release`. |
+| `npm run tauri build` | Builds it into Cargo's `target\release`, as Icon Picker Development. |
+| `..\Scripts\Package-App.ps1 -OutputFolder <folder>` | Builds the release's installer and portable zip. Publishes nothing. |
 | `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test --workspace` | Check the Rust side. |
 | `npm run check` | Checks the UI's types and lint, and runs its tests. |
+| `..\Scripts\Check-App.cmd` | Runs all of these checks. |
 
 A `.cargo\config.toml` in the repository's root, ignored by git, can set `target-dir` to build elsewhere.
 
 ## Data Folder
 
-Every build keeps its settings in `%LocalAppData%\Icon Picker Development`, apart from the installed app's. Set `ICON_PICKER_APP_DATA` to a folder to use that one instead.
+A build other than a release keeps its settings in `%LocalAppData%\Icon Picker Development`, apart from the installed app's. Set `ICON_PICKER_APP_DATA` to a folder to use that one instead.
 
 ## Real Window Tests
 
-`python smoke/shell.py <the built exe>` checks the settings and the window's place surviving a restart, a second launch with and without a folder, the themes, a narrow window, and moving the data next to the app and back. `--screenshots <folder>` also saves pictures of the pages.
+`python smoke/shell.py <the built exe>` checks the settings and the window's place surviving a restart, a second launch with and without a folder, the themes, a narrow window, the right-click entry under a test key, What's New, and moving the data next to the app and back. `--screenshots <folder>` also saves pictures of the pages.
 
 `python smoke/window.py <the built exe> <a folder with many icons>` makes a test library and drives Single through it: Ctrl+V, simulated drops, picks, Browse, shortcuts, applying and removing, recent icons and the divider surviving a restart, a refused folder, and scrolling. The folder with many icons is only searched. `--elevate` also runs the administrator retry, and `--drop` drags a file onto the window with the real mouse once the PC has been idle for 45 seconds. The real drop hasn't run yet: the PC was in use each time. `--screenshots <folder>` saves pictures.
 
@@ -46,6 +48,8 @@ Every build keeps its settings in `%LocalAppData%\Icon Picker Development`, apar
 All need Python with Playwright and run one at a time. They run a copy of the exe with its own data, in a temporary folder beside it, and every folder they change is in there. Close the app first: a copy already open would take their launches.
 
 `python smoke/patched_apps.py <the built exe>` changes the icon of made-up apps, all copies of a signed exe in its temporary folder: the dialog's choices and warnings, a restore that gives back the exact original, an update followed by Reapply, a running exe, a missing one, and Forget. `--elevate` and `--screenshots <folder>` do the same as above.
+
+`python smoke/packages.py <a folder outside the repository>` builds a test version, then installs and uninstalls "Icon Picker Test", and has its portable copy replace v0.4.0. The first run takes several minutes, later ones about a minute. `--previous <folder>` uses a real copy of v0.4.0, which is only read and whose data is left out. `--screenshots <folder>` saves pictures. Delete the folder afterwards.
 
 ## Comparison With the Current App
 
