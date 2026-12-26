@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "id": "installed-rust-version-in-daily-use",
+  "title": "Installed Rust Version in Daily Use",
+  "sections": {
+    "main": [
+      {
+        "header": "First Start",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "Open Icon Picker from the Start menu.",
+            "expected": "What's New opens for 0.5.0. Once closed, Home lists your libraries, and What's New doesn't open at the next start."
+          },
+          {
+            "id": "m-2",
+            "text": "Look at My Icons.",
+            "expected": "Your saved icons are all there."
+          }
+        ]
+      },
+      {
+        "header": "On a Folder",
+        "items": [
+          {
+            "id": "m-3",
+            "text": "In Explorer, right-click a folder, choose Show More Options, then Pick Folder Icon….",
+            "expected": "Icon Picker opens on that folder."
+          },
+          {
+            "id": "m-4",
+            "text": "Apply an icon to a folder you don't mind changing, look at it in Explorer, then remove it.",
+            "expected": "The folder shows the icon, after F5 at most, then goes back to how it was."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "Library",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "Rescan one of your libraries from Home, without applying.",
+            "expected": "The folders are listed with their icons."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
+  "expected": "",
+  "tasks": [
+    "ICON-016"
+  ],
+  "runs": [],
+  "created_at": "2026-12-26T03:14:27Z",
+  "updated_at": "2026-12-26T03:14:27Z"
+}
