@@ -5,12 +5,14 @@
   "title": "What's New: Full Changelog Can't Be Scrolled",
   "description": "## Steps to Reproduce\n\n1. Open What's New after an update and choose Full Changelog, or open What's New from Settings.\n2. Turn the mouse wheel over the list, or press Page Down.\n\n## Expected\n\nThe list scrolls to its last entry.\n\n## Actual\n\nThe list is cut off at the bottom of the window and nothing scrolls it. Seen in 0.5.0.",
   "type": "bug",
-  "status": "current",
+  "status": "pending",
   "priority": 5,
   "labels": [],
   "order": 13000.0,
   "parent": null,
-  "blocked_by": [],
+  "blocked_by": [
+    "APPS-022"
+  ],
   "comments": [
     {
       "id": "0761a51b-262d-4c7e-bd82-85d79447b4ff",
@@ -19,10 +21,18 @@
       "body": "## Cause: Fuzen-Kit, not Icon Picker\n\n`.fui-accordion` in `@fuzen/ui` (`src/styles/styles.css:1167` in 0.7.2) has `overflow: hidden` and no `flex-shrink: 0`. In the full changelog it is a direct child of `.fui-modal-body`, a flex column, so it shrinks to the space left and hides the rest. The body, which should scroll, then has nothing taller than itself.\n\nAfter an update, the list sits inside a plain block, so it doesn't shrink and scrolls normally.\n\n**Measured in a 0.5.0 development build** (visible height / content height, in px)\n\n| View | Body | List | Wheel, Page Down, End |\n| --- | --- | --- | --- |\n| After an update | 526 / 840 | 675 / 675 | Wheel scrolls |\n| Full Changelog, from either place | 433 / 433 | 392 / 675 | Nothing |\n| Same, smallest window | 222 / 222 | 181 / 675 | Nothing |\n\nNo wheel handler cancels the event. Tab moves the hidden part only when a version's header takes the focus.\n\n**The kit alone**, with 30 made-up releases in Edge: same fault in 0.4.0, 0.6.0, 0.7.0 and 0.7.2, in both the React and the plain JavaScript versions. No published version fixes it.\n\n**Smallest fix**, in the kit: `flex-shrink: 0` on `.fui-accordion`. Tried by injecting it: the last entry is reached in every version, and the other two views don't change.\n\n**Other dialogs of Icon Picker**, smallest window, with the wheel: a long message, Patch Exe, the icon list and the icon builder all scroll to their end.\n\nNothing is changed yet: the fix belongs to the kit. The same line in `src/index.css`, beside the existing `.fui-backdrop` override, would work around it here.",
       "created_at": "2026-12-26T03:32:06Z",
       "updated_at": "2026-12-26T03:32:06Z"
+    },
+    {
+      "id": "b7024561-5c01-4a0d-abd5-2d242c907b5c",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "Put back to Pending on request: nothing is fixed for now. The kit fix is tracked in APPS-022, which blocks this task.\n\n**What remains here**, once a kit version has the fix:\n\n1. Move from kit 0.4.0 to that version.\n2. Recheck the whole interface, since the update spans several kit versions.\n3. Add a test that scrolls the full changelog to its last entry.",
+      "created_at": "2026-12-26T04:52:13Z",
+      "updated_at": "2026-12-26T04:52:13Z"
     }
   ],
   "template": "bug",
   "created_at": "2026-12-26T03:25:20Z",
-  "updated_at": "2026-12-26T03:32:06Z",
+  "updated_at": "2026-12-26T04:52:13Z",
   "closed_at": null
 }
