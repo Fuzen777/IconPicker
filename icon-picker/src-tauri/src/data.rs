@@ -130,8 +130,10 @@ pub struct AppData {
 }
 
 impl AppData {
-    pub fn open(location: DataLocation, app_name: &str) -> io::Result<Self> {
+    pub fn open(location: DataLocation, app_name: &str, version: &str) -> io::Result<Self> {
         let folder = location.folder();
+        let mut settings = SettingsStore::load(&folder)?;
+        settings.note_first_run(version);
         let recent_icons = RecentIconStore::new(&folder);
         // Now, while none of them can be picked yet.
         recent_icons.delete_unlisted();
@@ -150,7 +152,7 @@ impl AppData {
             built_in_icons: BuiltInLibrary::new(BUILT_IN_ICONS),
             right_click_entry: RightClickEntry::of_this_app(app_name, location.app_root())?,
             log: ErrorLog::new(&folder),
-            settings: Mutex::new(SettingsStore::load(&folder)?),
+            settings: Mutex::new(settings),
             location,
         })
     }

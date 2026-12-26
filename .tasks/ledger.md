@@ -6,6 +6,7 @@
 
 ### Features
 
+- **ICON-015** - **Installer** - Icon Picker can be installed for your account, next to the portable zip, with a What's New window after each new version.
 - **ICON-008** - Port Folder Search, Shortcuts and Picture Formats to the Rust Core *(internal)*
 - **ICON-009** - Port Settings, Saved Icons and the Icon Composer to the Rust Core *(internal)*
 - **ICON-018** - Use Made-Up Names in Tests, Docs and Notes *(internal)*

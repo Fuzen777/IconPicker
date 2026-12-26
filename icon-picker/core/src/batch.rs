@@ -420,13 +420,13 @@ impl Batch {
         Some(row.row.folder.clone())
     }
 
-    /// The icon with an ID, among those the rows have and offer.
     /// The icon a row's picker has picked or predicted.
     pub fn chosen_icon(&self, picker: u64) -> Option<&PickerIcon> {
         let row = self.rows.iter().find(|row| row.picker.id() == picker)?;
         row.choice()
     }
 
+    /// The icon with an ID, among those the rows have and offer.
     pub fn icon(&self, id: u64) -> Option<&PickerIcon> {
         self.rows.iter().find_map(|row| row.picker.icon(id))
     }

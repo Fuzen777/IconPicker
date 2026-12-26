@@ -51,8 +51,50 @@
       "author": "Claude",
       "author_type": "agent",
       "ran_at": "2026-12-26T01:38:48Z"
+    },
+    {
+      "id": "f67a1956-d27f-4477-9ae1-66e4f6c2cab0",
+      "result": "passed",
+      "evidence": "",
+      "author": "Fuzen",
+      "author_type": "human",
+      "ran_at": "2026-12-26T02:45:04Z",
+      "item_results": [
+        {
+          "item_id": "m-1",
+          "tier": "main",
+          "header": "Right-Click Entry",
+          "text": "Open the built IconPickerDevelopment.exe (Cargo's target\\release) and turn on Right-Click Entry in Settings. Right-click a test folder, the empty space inside it, and a drive (Show More Options on Windows 11), and choose \"Pick Folder Icon… (Icon Picker Development)\".",
+          "expected": "Icon Picker Development opens on that folder or drive each time. The released app's own entry is still there and opens the released app.",
+          "status": "passed"
+        },
+        {
+          "item_id": "m-2",
+          "tier": "main",
+          "header": "Right-Click Entry",
+          "text": "Turn Right-Click Entry off again in the development app.",
+          "expected": "Only the released app's entry is left.",
+          "status": "passed"
+        },
+        {
+          "item_id": "s-1",
+          "tier": "sub",
+          "header": "Installer Pages",
+          "text": "Make a test installer with `python smoke/packages.py <a folder outside the repository>`, then run its setup.exe by hand and go through its pages.",
+          "expected": "No administrator prompt. The folder offered is Icon Picker Test in %LocalAppData%\\Programs.",
+          "status": "untested"
+        },
+        {
+          "item_id": "s-2",
+          "tier": "sub",
+          "header": "Installer Pages",
+          "text": "Uninstall Icon Picker Test from Windows' Settings.",
+          "expected": "There is no box about deleting the app's data, and the app and its shortcuts are gone.",
+          "status": "untested"
+        }
+      ]
     }
   ],
   "created_at": "2026-12-26T01:38:48Z",
-  "updated_at": "2026-12-26T01:44:10Z"
+  "updated_at": "2026-12-26T02:45:04Z"
 }

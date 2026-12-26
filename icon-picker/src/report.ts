@@ -67,6 +67,14 @@ export function describeExeReport({ name, isRestored, outcome }: ExeReport): Rep
   }
 }
 
+/** Why an exe couldn't be taken off the list. */
+export const describeForgetFailure = (name: string, message: string): ReportText => ({
+  ...NO_ACTIONS,
+  tone: "error",
+  title: strings.patchedApps.forgetFailed(name),
+  lines: [message],
+})
+
 type ExeFailure = Exclude<
   ExeIconOutcome,
   { result: "applied" | "notRecorded" | "running" | "adminDeclined" }

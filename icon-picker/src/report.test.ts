@@ -1,7 +1,7 @@
 import { expect, test } from "vitest"
 import type { ExeIconOutcome } from "./bindings/ExeIconOutcome"
 import type { ReportedChange } from "./bindings/ReportedChange"
-import { describeExeReport, describeReport } from "./report"
+import { describeExeReport, describeForgetFailure, describeReport } from "./report"
 import { strings } from "./strings"
 
 const change = (name: string, outcome: ReportedChange["outcome"], isRemoval = false) => ({ name, outcome, isRemoval })
@@ -62,5 +62,13 @@ test("a changed exe says what became of it", () => {
     tone: "warning",
     title: "Game patched",
     lines: [strings.report.exe.notListed, "The disk is full."],
+  })
+})
+
+test("an app that can't be forgotten says why", () => {
+  expect(describeForgetFailure("Game", "Access is denied.")).toMatchObject({
+    tone: "error",
+    title: "Couldn't forget Game",
+    lines: ["Access is denied."],
   })
 })

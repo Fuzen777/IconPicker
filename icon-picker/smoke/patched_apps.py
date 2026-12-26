@@ -8,6 +8,7 @@ also patches and restores an exe only administrators may change, which shows Win
 administrators through without one.
 """
 
+import contextlib
 import hashlib
 import json
 import os
@@ -20,7 +21,7 @@ from pathlib import Path
 
 from playwright.sync_api import Locator, Page, sync_playwright
 
-from app import App, drag, make_library, make_narrow, title
+from app import App, drag, make_library, make_narrow, title, wait_for_script
 
 TIME_LIMIT = 180
 CREATE_SUSPENDED = 0x4
@@ -52,7 +53,7 @@ class Checks:
     def shoot(self, name: str) -> None:
         if self.screenshots:
             self.screenshots.mkdir(parents=True, exist_ok=True)
-            self.page.wait_for_function("[...document.images].every((picture) => picture.complete)")
+            wait_for_script(self.page, "[...document.images].every((picture) => picture.complete)", "the pictures")
             self.page.screenshot(path=self.screenshots / f"{name}.png")
 
     def shoot_looks(self, name: str) -> None:
@@ -235,8 +236,15 @@ class Checks:
         self.shoot("forget")
         self.button("Cancel").click()
         assert len(self.records()) == 4
-        missing.get_by_role("button", name="Forget").click()
-        self.page.get_by_role("alertdialog").get_by_role("button", name="Forget").click()
+        listed = self.app.data / "Patched apps" / "patched.json"
+        for is_held in (True, False):
+            # A file open elsewhere can't be replaced.
+            with listed.open("rb") if is_held else contextlib.nullcontext():
+                missing.get_by_role("button", name="Forget").click()
+                self.page.get_by_role("alertdialog").get_by_role("button", name="Forget").click()
+                if is_held:
+                    self.says(f"Couldn't forget {names[1]}")
+                    assert self.page.get_by_role("alertdialog").count() == 0 and missing.is_visible()
         missing.wait_for(state="detached")
         assert len(self.records()) == 3
         assert len([entry for entry in (self.app.data / "Patched apps").iterdir() if entry.is_dir()]) == 3

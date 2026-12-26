@@ -18,7 +18,7 @@ from pathlib import Path
 
 from playwright.sync_api import Page, sync_playwright
 
-from app import App, drag, invoke, make_narrow, wait_until
+from app import App, drag, invoke, make_narrow, wait_for_script, wait_until
 from clipboard import CF_HDROP, CF_UNICODETEXT, paste_files, read_clipboard_text, write_clipboard
 
 TIME_LIMIT = 200
@@ -90,7 +90,7 @@ class Checks:
 
     def shoot(self, name: str) -> None:
         pictures = "[...document.querySelectorAll('img')].every((picture) => picture.complete && picture.naturalWidth > 0)"
-        self.page.wait_for_function(pictures)
+        wait_for_script(self.page, pictures, "the pictures")
         if self.screenshots:
             self.screenshots.mkdir(parents=True, exist_ok=True)
             self.page.screenshot(path=self.screenshots / f"{name}.png")

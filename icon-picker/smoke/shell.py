@@ -16,7 +16,7 @@ from pathlib import Path
 
 from playwright.sync_api import Page, Playwright, sync_playwright
 
-from app import TITLE, App, drag, wait_until
+from app import TITLE, App, drag, wait_for_script, wait_until
 
 TIME_LIMIT = 180
 ENTRY = "IconPickerDevelopment"
@@ -196,7 +196,7 @@ def main() -> None:
             # The least size the window lets itself be dragged to.
             scale = page.evaluate("devicePixelRatio")
             move_window(140, 120, round(760 * scale), round(540 * scale))
-            page.wait_for_function("innerWidth < 920")
+            wait_for_script(page, "innerWidth < 920", "the narrow window")
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
             shoot(page, "folder-narrow-dark")
             page.click("[aria-label=Settings]")

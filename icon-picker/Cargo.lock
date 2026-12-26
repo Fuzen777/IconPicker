@@ -1727,7 +1727,7 @@ dependencies = [
 
 [[package]]
 name = "icon-picker"
-version = "0.0.7"
+version = "0.0.8"
 dependencies = [
  "icon-picker-core",
  "rfd",
@@ -1742,7 +1742,7 @@ dependencies = [
 
 [[package]]
 name = "icon-picker-core"
-version = "0.0.7"
+version = "0.0.8"
 dependencies = [
  "base64 0.22.1",
  "encoding_rs",

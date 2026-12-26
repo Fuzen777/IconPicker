@@ -7,7 +7,6 @@ import type { DialogContent } from "./Dialog"
 import { EmptyState } from "./EmptyState"
 import { IconPicture } from "./IconPicture"
 import { describePatchedApp } from "./patchedAppText"
-import { describeExeReport } from "./report"
 import { ReportMessage } from "./ReportMessage"
 import { StatusMessage } from "./StatusMessage"
 import { strings } from "./strings"
@@ -33,7 +32,7 @@ export function PatchedAppsPage({ patchedApps, ask }: PatchedAppsPageProps) {
   return (
     <div className="flex h-full flex-col gap-3 px-6 pt-4">
       <h1 className="flex min-h-8 items-center text-lg font-semibold">{text.title}</h1>
-      {report && <ReportMessage report={describeExeReport(report)} ask={ask} onDismiss={dismissReport} />}
+      {report && <ReportMessage report={report} ask={ask} onDismiss={dismissReport} />}
       {apps?.length === 0 ? (
         <EmptyState icon={AppWindow} title={text.noneTitle} text={text.none} />
       ) : (

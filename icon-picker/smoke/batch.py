@@ -19,7 +19,7 @@ from pathlib import Path
 
 from playwright.sync_api import Locator, Page, sync_playwright
 
-from app import App, drag, invoke, make_library, make_narrow, open_folder, title, wait_until
+from app import App, drag, invoke, make_library, make_narrow, open_folder, title, wait_for_script, wait_until
 from clipboard import paste_files, read_clipboard_text
 
 TIME_LIMIT = 300
@@ -67,9 +67,8 @@ class Checks:
         self.app, self.page, self.library, self.screenshots = app, page, library, screenshots
 
     def shoot(self, name: str) -> None:
-        # Not with wait_for_function, which the page's security policy stops once it has to wait.
         ready = "[...document.querySelectorAll('main img')].every((picture) => picture.complete)"
-        wait_until(lambda: self.page.evaluate(ready), "the pictures")
+        wait_for_script(self.page, ready, "the pictures")
         self.page.wait_for_timeout(150)
         if self.screenshots:
             self.screenshots.mkdir(parents=True, exist_ok=True)

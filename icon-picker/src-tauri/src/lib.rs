@@ -187,7 +187,11 @@ fn open_window(
         | LaunchRequest::BeforeUninstall
         | LaunchRequest::TurnOnRightClickEntry => {}
     }
-    let data = AppData::open(location, app_name)?;
+    let data = AppData::open(
+        location,
+        app_name,
+        &context.package_info().version.to_string(),
+    )?;
     failure::watch_panics(data.log.clone());
     data.repair_right_click_entry();
 

@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { changePatchedApp, forgetPatchedApp, loadPatchedApps, onPatchedAppsChanged } from "./api"
-import type { ExeReport } from "./bindings/ExeReport"
 import type { PatchedAppChange } from "./bindings/PatchedAppChange"
 import type { PatchedAppView } from "./bindings/PatchedAppView"
+import { describeExeReport, describeForgetFailure, type ReportText } from "./report"
 import { strings } from "./strings"
 import type { Dialogs } from "./useDialogs"
 
@@ -18,7 +18,7 @@ export function usePatchedApps({ ask }: Pick<Dialogs, "ask">) {
   /** Null until they are read. */
   const [apps, setApps] = useState<PatchedAppView[] | null>(null)
   const [work, setWork] = useState<PatchedAppWork | null>(null)
-  const [report, setReport] = useState<ExeReport | null>(null)
+  const [report, setReport] = useState<ReportText | null>(null)
 
   const dismissReport = useCallback(() => setReport(null), [])
 
@@ -44,12 +44,21 @@ export function usePatchedApps({ ask }: Pick<Dialogs, "ask">) {
   }
 
   const change = ({ id }: PatchedAppView, change: PatchedAppChange) =>
-    run({ id, change }, async () => setReport(await changePatchedApp(id, change)))
+    run({ id, change }, async () => {
+      const report = await changePatchedApp(id, change)
+      setReport(report && describeExeReport(report))
+    })
 
   const forget = async ({ id, name }: PatchedAppView) => {
     const { title, body, confirm } = text.forgetDialog
     if (!(await ask({ title: title(name), body, confirm, isDestructive: true }))) return
-    await run({ id, change: "forget" }, () => forgetPatchedApp(id))
+    await run({ id, change: "forget" }, async () => {
+      try {
+        await forgetPatchedApp(id)
+      } catch (error) {
+        setReport(describeForgetFailure(name, String(error)))
+      }
+    })
   }
 
   return { apps, work, report, load, change, forget, dismissReport }

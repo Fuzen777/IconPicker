@@ -20,7 +20,7 @@ from pathlib import Path
 
 from playwright.sync_api import Page, sync_playwright
 
-from app import TITLE, App, drag, invoke, make_library, open_folder, title, wait_until
+from app import TITLE, App, drag, invoke, make_library, open_folder, title, wait_for_script, wait_until
 from clipboard import CF_UNICODETEXT, paste, paste_files, read_clipboard_text
 
 TIME_LIMIT = 240
@@ -103,7 +103,7 @@ def picked(page: Page) -> str:
 
 def wait_for_pictures(page: Page) -> None:
     ready = "[...document.querySelectorAll('main img')].every((picture) => picture.complete && picture.naturalWidth > 0)"
-    page.wait_for_function(ready)
+    wait_for_script(page, ready, "the pictures")
 
 
 SCROLL = """async (pixelsPerSecond) => {
@@ -157,6 +157,8 @@ class Checks:
         if previous_text is None:
             print("paste: NOT TESTED, the clipboard holds something that can't be put back")
             open_folder(page, game)
+            # Files can only go to the folder once its mode is known.
+            heading(page, "Icons Found (1)")
             drag(page, "drop", [self.library / "GameC" / "cover.png"])
             page.wait_for_selector("[role=option] >> text=cover.png")
             return

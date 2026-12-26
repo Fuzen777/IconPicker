@@ -131,6 +131,11 @@ def wait_until(is_done, what: str, seconds: float = 20) -> None:
         time.sleep(0.2)
 
 
+def wait_for_script(page: Page, script: str, what: str) -> None:
+    """Waits for a script to give true. Playwright's own wait_for_function is stopped by the page's security policy once it has to wait."""
+    wait_until(lambda: page.evaluate(script), what)
+
+
 def invoke(page: Page, command: str, **arguments):
     return page.evaluate(
         "([command, arguments]) => window.__TAURI_INTERNALS__.invoke(command, arguments)", [command, arguments]

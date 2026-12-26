@@ -354,6 +354,7 @@ export const strings = {
       body: "Its saved original icon is deleted, so it can no longer be restored. The exe stays as it is.",
       confirm: "Forget",
     },
+    forgetFailed: (name: string) => `Couldn't forget ${name}`,
   },
 
   files: {

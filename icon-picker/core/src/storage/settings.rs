@@ -156,12 +156,17 @@ impl SettingsStore {
         write_json(&self.path, &self.current)
     }
 
-    /// The version updated from, while its successor's changes haven't been seen. None the first time the app runs.
-    pub fn version_updated_from(&mut self, own_version: &str) -> Option<String> {
-        if self.is_new && self.current.last_seen_version.is_none() {
+    /// Has the first run count its own version as seen, since there is nothing it updated from. To be called before any change:
+    /// settings saved without a version look like those of an older app.
+    pub fn note_first_run(&mut self, own_version: &str) {
+        if self.is_new {
             // Saved with the next change: starting alone leaves no file.
             self.current.last_seen_version = Some(own_version.to_owned());
         }
+    }
+
+    /// The version updated from, while its successor's changes haven't been seen. None the first time the app runs.
+    pub fn version_updated_from(&self, own_version: &str) -> Option<String> {
         let last = self.current.last_seen_version.as_deref();
         let last = last.unwrap_or(LAST_UNNAMED_VERSION);
         (last != own_version).then(|| last.to_owned())
@@ -215,11 +220,13 @@ mod tests {
         let load = || SettingsStore::load(folder.path()).unwrap();
         // The first run ever has nothing to tell.
         let mut settings = load();
+        settings.note_first_run("0.5.0");
         assert_eq!(settings.version_updated_from("0.5.0"), None);
         settings.update(|_| {}).unwrap();
         assert_eq!(load().version_updated_from("0.5.0"), None);
 
         let mut settings = load();
+        settings.note_first_run("0.6.0");
         let previous = Some("0.5.0".to_owned());
         assert_eq!(settings.version_updated_from("0.6.0"), previous);
         settings.update(|_| {}).unwrap();

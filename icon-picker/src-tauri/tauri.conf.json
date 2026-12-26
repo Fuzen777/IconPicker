@@ -21,6 +21,7 @@
         "minWidth": 760,
         "minHeight": 540,
         "center": true,
+        "preventOverflow": true,
         "decorations": false
       }
     ],

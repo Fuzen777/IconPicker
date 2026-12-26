@@ -133,10 +133,10 @@ export function App({ start }: { start: Start }) {
   useEffect(() => {
     if (hasNothingToTell) void seeWhatsNew()
   }, [hasNothingToTell])
-  const closeWhatsNew = () => {
+  const closeWhatsNew = useCallback(() => {
     setWhatsNew(null)
     if (hasUnseenChanges) void seeChanges()
-  }
+  }, [hasUnseenChanges, seeChanges])
 
   /** Shows a changed setting at once and saves it, going back to the saved ones when that fails. */
   const change = async (changed: Partial<SettingsView>, saving: Promise<void>) => {
