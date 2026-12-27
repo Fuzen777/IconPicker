@@ -56,6 +56,17 @@ pub enum AppTheme {
     Dark,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export)]
+pub enum UpdateMode {
+    Manual,
+    #[default]
+    Notify,
+    Download,
+    Auto,
+}
+
 /// How the settings file spells `IconTarget`.
 #[derive(Serialize, Deserialize)]
 #[serde(remote = "IconTarget")]
@@ -88,6 +99,8 @@ pub struct AppSettings {
     pub last_seen_version: Option<String>,
     /// Whether What's New opens by itself after an update.
     pub shows_whats_new: bool,
+    /// Preferred in-app updater automation level.
+    pub update_mode: UpdateMode,
 }
 
 impl Default for AppSettings {
@@ -105,6 +118,7 @@ impl Default for AppSettings {
             window_placement: None,
             last_seen_version: None,
             shows_whats_new: true,
+            update_mode: UpdateMode::Notify,
         }
     }
 }

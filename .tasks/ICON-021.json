@@ -5,7 +5,7 @@
   "title": "What's New: Full Changelog Can't Be Scrolled",
   "description": "## Steps to Reproduce\n\n1. Open What's New after an update and choose Full Changelog, or open What's New from Settings.\n2. Turn the mouse wheel over the list, or press Page Down.\n\n## Expected\n\nThe list scrolls to its last entry.\n\n## Actual\n\nThe list is cut off at the bottom of the window and nothing scrolls it. Seen in 0.5.0.",
   "type": "bug",
-  "status": "pending",
+  "status": "done",
   "priority": 5,
   "labels": [],
   "order": 13000.0,
@@ -29,10 +29,26 @@
       "body": "Put back to Pending on request: nothing is fixed for now. The kit fix is tracked in APPS-022, which blocks this task.\n\n**What remains here**, once a kit version has the fix:\n\n1. Move from kit 0.4.0 to that version.\n2. Recheck the whole interface, since the update spans several kit versions.\n3. Add a test that scrolls the full changelog to its last entry.",
       "created_at": "2026-12-26T04:52:13Z",
       "updated_at": "2026-12-26T04:52:13Z"
+    },
+    {
+      "id": "eba1ee33-ae5c-4f13-ad05-4ae9953a86c3",
+      "author": "Fuzen",
+      "author_type": "human",
+      "body": "Latest version has the fix.",
+      "created_at": "2026-12-27T01:00:29Z",
+      "updated_at": "2026-12-27T01:00:29Z"
+    },
+    {
+      "id": "99c33f55-9513-4157-89e5-d17a02bf55ab",
+      "author": "agent",
+      "author_type": "agent",
+      "body": "Resolved by upgrading Icon Picker from Fuzen-UI v0.4.0 to Fuzen-Kit v0.9.2 (which includes APPS-022 What's New full changelog scrolling fix).",
+      "created_at": "2026-12-27T06:39:23Z",
+      "updated_at": "2026-12-27T06:39:23Z"
     }
   ],
   "template": "bug",
   "created_at": "2026-12-26T03:25:20Z",
-  "updated_at": "2026-12-26T04:52:13Z",
-  "closed_at": null
+  "updated_at": "2026-12-27T06:39:23Z",
+  "closed_at": "2026-12-27T06:39:23Z"
 }

@@ -5,7 +5,7 @@ use std::path::PathBuf;
 
 use icon_picker_core::applying::IconTarget;
 use icon_picker_core::shell::{self, RightClickEntryState};
-use icon_picker_core::storage::{AppTheme, DataLocation, SettingsStore};
+use icon_picker_core::storage::{AppTheme, DataLocation, SettingsStore, UpdateMode};
 use serde::Serialize;
 use tauri::{AppHandle, Manager, State};
 use ts_rs::TS;
@@ -37,6 +37,8 @@ pub struct SettingsView {
     pub updated_from: Option<String>,
     /// Whether What's New opens by itself after an update.
     pub shows_whats_new: bool,
+    /// Preferred in-app updater automation level.
+    pub update_mode: UpdateMode,
 }
 
 #[tauri::command]
@@ -60,6 +62,7 @@ pub async fn settings(app: AppHandle) -> Result<SettingsView, String> {
             right_click_entry: data.right_click_entry.state()?,
             updated_from,
             shows_whats_new: settings.shows_whats_new,
+            update_mode: settings.update_mode,
         })
     })
     .await?
@@ -208,6 +211,23 @@ pub fn save_shows_whats_new(data: State<'_, AppData>, shows: bool) -> Result<(),
     data.settings()
         .update(|settings| settings.shows_whats_new = shows)
         .map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+pub fn save_update_mode(data: State<'_, AppData>, mode: UpdateMode) -> Result<(), String> {
+    data.settings()
+        .update(|settings| settings.update_mode = mode)
+        .map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+pub async fn open_data_folder(app: AppHandle) -> Result<(), String> {
+    in_background(move || {
+        let folder = app.state::<AppData>().location.folder();
+        std::fs::create_dir_all(&folder).map_err(|error| error.to_string())?;
+        shell::open_folder(&folder).map_err(|error| error.to_string())
+    })
+    .await?
 }
 
 /// Opens a link of the changelog's in the browser.

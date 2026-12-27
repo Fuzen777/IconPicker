@@ -109,6 +109,9 @@ pub fn show(app: &AppHandle) {
     let Some(window) = app.get_webview_window(LABEL) else {
         return;
     };
+    if tauri_plugin_fuzen_updater::restore_window_after_update(&window).unwrap_or(false) {
+        return;
+    }
     // Best effort: there is nowhere to say that a window can't be shown.
     let state = app.state::<WindowState>();
     if state.starts_maximized.swap(false, Ordering::Relaxed) {

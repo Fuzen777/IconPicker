@@ -24,6 +24,7 @@ import type { RightClickEntryState } from "./bindings/RightClickEntryState"
 import type { RowFilters } from "./bindings/RowFilters"
 import type { SavedIconView } from "./bindings/SavedIconView"
 import type { SettingsView } from "./bindings/SettingsView"
+import type { UpdateMode } from "./bindings/UpdateMode"
 
 // The only file that calls Tauri.
 
@@ -47,8 +48,11 @@ export const saveRightClickEntry = (isOn: boolean) =>
 /** Remembers that this version's changes were seen. */
 export const seeWhatsNew = () => invoke<void>("see_whats_new")
 export const saveShowsWhatsNew = (shows: boolean) => invoke<void>("save_shows_whats_new", { shows })
+export const saveUpdateMode = (mode: UpdateMode) => invoke<void>("save_update_mode", { mode })
+export const setUnsavedWork = (hasUnsaved: boolean) => invoke<void>("set_unsaved_work", { hasUnsaved })
 
 export const openWebPage = (address: string) => invoke<void>("open_web_page", { address })
+export const openDataFolder = () => invoke<void>("open_data_folder")
 
 /** Closes the app and opens it again with its data moved. Comes back only when that couldn't start. */
 export const moveData = (toPortable: boolean) => invoke<void>("move_data", { toPortable })

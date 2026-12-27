@@ -43,18 +43,37 @@ try {
     $zip = Join-Path $OutputFolder "IconPicker-$version-portable.zip"
     foreach ($file in $setup, $zip) { Remove-Item -LiteralPath $file, "$file.sha256" -ErrorAction SilentlyContinue }
     Copy-Item -LiteralPath "$target/release/bundle/nsis/${name}_${version}_x64-setup.exe" $setup
+    $nsisSig = "$target/release/bundle/nsis/${name}_${version}_x64-setup.exe.sig"
+    if ($env:TAURI_SIGNING_PRIVATE_KEY -and (Test-Path -LiteralPath $nsisSig)) {
+        Copy-Item -LiteralPath $nsisSig "$setup.sig"
+    }
 
-    # In a folder of the same name as in every earlier zip, so extracting it to the same place updates that copy and keeps its Data folder.
+    # In a folder of the same name as in every earlier zip, so extracting it to the same place updates that copy and keeps its data folder.
     $staging = Join-Path ([IO.Path]::GetTempPath()) "icon-picker-$([guid]::NewGuid())"
     try {
         $folder = New-Item -ItemType Directory "$staging/Icon Picker"
         Copy-Item -LiteralPath "$target/release/IconPicker.exe" $folder
         Copy-Item -LiteralPath "$root/LICENSE" "$folder/LICENSE.txt"
         Copy-Item -LiteralPath "$root/THIRD-PARTY-NOTICES.md" $folder
-        Set-Content -LiteralPath "$folder/.portable.txt" 'Marks this folder as a portable copy of Icon Picker. Keep it beside IconPicker.exe.'
+        $meta = [ordered]@{
+            schemaVersion = 1
+            installKind   = 'portable'
+            dataLocation  = 'local'
+            _note         = 'Managed by Fuzen-Kit. Controls install metadata and data storage location.'
+        }
+        [System.IO.File]::WriteAllText(
+            (Join-Path $folder.FullName '.meta.json'),
+            ($meta | ConvertTo-Json -Depth 3),
+            [System.Text.UTF8Encoding]::new($false)
+        )
         [IO.Compression.ZipFile]::CreateFromDirectory("$staging/Icon Picker", $zip, 'Optimal', $true)
     } finally {
         Remove-Item -LiteralPath $staging -Recurse -Force -ErrorAction SilentlyContinue
+    }
+
+    if ($env:TAURI_SIGNING_PRIVATE_KEY) {
+        npx --no-install tauri signer sign --app-version $version $zip
+        Assert-Success 'Signing the portable zip'
     }
 
     foreach ($file in $setup, $zip) {

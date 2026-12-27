@@ -98,6 +98,7 @@ export function useMyIcons({ ask, askForText }: Omit<Dialogs, "show">) {
     icons,
     selected,
     selectedIcon,
+    isDirty,
     isSaving,
     open,
     canDiscard,

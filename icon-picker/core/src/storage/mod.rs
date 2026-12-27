@@ -17,5 +17,5 @@ pub use location::{DataLocation, DataMoveError};
 pub use mover::{ERROR_LOG_FILE_NAME, JOBS_FOLDER_NAME, WEB_VIEW_FOLDER_NAME, move_data};
 pub(crate) use mover::{delete_folder, remove_folder};
 pub use recent_icons::{RECENT_ICON_CAPACITY, RecentIcon, RecentIconStore};
-pub use settings::{AppSettings, AppTheme, SettingsStore, WindowPlacement};
+pub use settings::{AppSettings, AppTheme, SettingsStore, UpdateMode, WindowPlacement};
 pub use timestamp::Timestamp;

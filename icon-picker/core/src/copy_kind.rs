@@ -5,10 +5,6 @@ use std::path::Path;
 
 use crate::storage::remove_folder;
 
-/// In the release's zip, beside the program. A `Data` folder doesn't tell: a portable copy can keep its data in AppData.
-const PORTABLE_MARKER: &str = ".portable.txt";
-const UNINSTALLER: &str = "uninstall.exe";
-
 /// The WinUI app's folder below the one it was unzipped to, and two of its files.
 const PREVIOUS_FOLDER: &str = "lib";
 const PREVIOUS_FILES: [&str; 2] = ["IconPicker.exe", "IconPicker.Core.dll"];
@@ -17,19 +13,33 @@ const PREVIOUS_FILES: [&str; 2] = ["IconPicker.exe", "IconPicker.Core.dll"];
 pub enum CopyKind {
     Installed,
     Portable,
+    /// `uninstall.exe` exists beside the app, but Windows has no matching Uninstall registry entry.
+    OrphanedInstall,
     /// A build, or a program copied by hand.
     Other,
 }
 
 impl CopyKind {
-    /// The kind of the copy in `app_root`. A portable copy the installer was pointed at counts as installed.
+    /// The kind of the copy in `app_root`, verified against Windows' Uninstall registry.
     pub fn of(app_root: &Path) -> Self {
-        if app_root.join(UNINSTALLER).is_file() {
-            Self::Installed
-        } else if app_root.join(PORTABLE_MARKER).is_file() {
-            Self::Portable
-        } else {
-            Self::Other
+        Self::from_status(fuzen_launch::detect_install_status(app_root, &[]))
+    }
+
+    /// Testable variant accepting an injectable registry check.
+    pub fn of_with_registry(app_root: &Path, is_registered: impl FnOnce(&Path) -> bool) -> Self {
+        Self::from_status(fuzen_launch::detect_install_status_with_registry(
+            app_root,
+            &[],
+            is_registered,
+        ))
+    }
+
+    fn from_status(status: fuzen_launch::InstallStatus) -> Self {
+        match status {
+            fuzen_launch::InstallStatus::Installed => Self::Installed,
+            fuzen_launch::InstallStatus::Portable => Self::Portable,
+            fuzen_launch::InstallStatus::OrphanedInstall => Self::OrphanedInstall,
+            fuzen_launch::InstallStatus::Other => Self::Other,
         }
     }
 }
@@ -55,12 +65,40 @@ mod tests {
     #[test]
     fn copy_is_told_by_the_files_beside_it() {
         let root = tempfile::tempdir().unwrap();
-        fs::create_dir(root.path().join("Data")).unwrap();
-        assert_eq!(CopyKind::of(root.path()), CopyKind::Other);
-        fs::write(root.path().join(PORTABLE_MARKER), "").unwrap();
-        assert_eq!(CopyKind::of(root.path()), CopyKind::Portable);
-        fs::write(root.path().join(UNINSTALLER), "").unwrap();
-        assert_eq!(CopyKind::of(root.path()), CopyKind::Installed);
+        fs::create_dir(root.path().join("data")).unwrap();
+        assert_eq!(
+            CopyKind::of_with_registry(root.path(), |_| false),
+            CopyKind::Other
+        );
+        fs::write(root.path().join(".portable.txt"), "").unwrap();
+        assert_eq!(
+            CopyKind::of_with_registry(root.path(), |_| false),
+            CopyKind::Portable
+        );
+        fs::remove_file(root.path().join(".portable.txt")).unwrap();
+        fs::write(
+            root.path().join(fuzen_launch::META_FILE_NAME),
+            r#"{"schemaVersion":1,"installKind":"portable","dataLocation":"local"}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            CopyKind::of_with_registry(root.path(), |_| false),
+            CopyKind::Portable
+        );
+        fs::write(root.path().join(fuzen_launch::UNINSTALLER_NAME), "").unwrap();
+        assert_eq!(
+            CopyKind::of_with_registry(root.path(), |_| false),
+            CopyKind::Portable
+        );
+        assert_eq!(
+            CopyKind::of_with_registry(root.path(), |_| true),
+            CopyKind::Installed
+        );
+        fs::remove_file(root.path().join(fuzen_launch::META_FILE_NAME)).unwrap();
+        assert_eq!(
+            CopyKind::of_with_registry(root.path(), |_| false),
+            CopyKind::OrphanedInstall
+        );
     }
 
     #[test]

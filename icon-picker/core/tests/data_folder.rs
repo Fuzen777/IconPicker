@@ -389,7 +389,7 @@ fn data_goes_portable_and_back_through_a_restart() {
     let location = locate();
     assert!(!location.is_portable() && location.can_be_portable());
     assert_eq!(location.folder(), app_data);
-    assert_eq!(location.other_folder(), app.join("Data"));
+    assert_eq!(location.other_folder(), app.join("data"));
     // Trying it out leaves nothing behind.
     assert!(folder_names(&app).is_empty());
 
@@ -399,9 +399,23 @@ fn data_goes_portable_and_back_through_a_restart() {
     assert_eq!(location.other_folder(), app_data);
     assert_eq!(read(&location.folder(), "settings.json"), "{}");
     assert!(!app_data.exists());
+    assert_eq!(
+        fuzen_launch::read_meta(&app)
+            .unwrap()
+            .unwrap()
+            .data_location,
+        Some(fuzen_launch::DataLocationKind::Local)
+    );
 
     location.move_for_restart(request(false)).unwrap();
     let location = locate();
     assert_eq!(location.folder(), app_data);
     assert_eq!(read(&app_data, "settings.json"), "{}");
+    assert_eq!(
+        fuzen_launch::read_meta(&app)
+            .unwrap()
+            .unwrap()
+            .data_location,
+        Some(fuzen_launch::DataLocationKind::AppData)
+    );
 }

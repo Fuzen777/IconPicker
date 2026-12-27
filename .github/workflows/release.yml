@@ -74,6 +74,9 @@ jobs:
 
       - name: Make the installer and the portable zip
         shell: pwsh
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: Scripts/Package-App.ps1 -OutputFolder artifacts/release
 
       - name: Keep the files with the run
@@ -93,20 +96,58 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
           INPUT_TAG: ${{ inputs.tag }}
         run: |
-          $files = foreach ($name in "IconPicker-$env:VERSION-setup.exe", "IconPicker-$env:VERSION-portable.zip") {
-            "artifacts/release/$name", "artifacts/release/$name.sha256"
-          }
+          $files = @(
+            "artifacts/release/IconPicker-$env:VERSION-setup.exe",
+            "artifacts/release/IconPicker-$env:VERSION-setup.exe.sha256",
+            "artifacts/release/IconPicker-$env:VERSION-portable.zip",
+            "artifacts/release/IconPicker-$env:VERSION-portable.zip.sha256"
+          )
+          $nsisSigPath = "artifacts/release/IconPicker-$env:VERSION-setup.exe.sig"
+          $zipSigPath = "artifacts/release/IconPicker-$env:VERSION-portable.zip.sig"
+          if (-not (Test-Path -LiteralPath $nsisSigPath)) { throw "NSIS signature missing at $nsisSigPath" }
+          if (-not (Test-Path -LiteralPath $zipSigPath)) { throw "Portable signature missing at $zipSigPath" }
+          $nsisSig = (Get-Content -LiteralPath $nsisSigPath -Raw).Trim()
+          $portableSig = (Get-Content -LiteralPath $zipSigPath -Raw).Trim()
+          $files += $nsisSigPath
+
           $downloadNotes = (Get-Content .github/release-notes.md -Raw).Replace('<version>', $env:VERSION).Trim()
           $lines = Get-Content CHANGELOG.md
           $start = [Array]::FindIndex([string[]] $lines, [Predicate[string]] { param($line) $line -match "^##\s+$([regex]::Escape($env:VERSION))(\s|$)" })
           $changes = ''
+          $rawNotes = ''
           if ($start -ge 0) {
             $section = foreach ($line in $lines | Select-Object -Skip ($start + 1)) {
               if ($line -match '^## ') { break }
               $line
             }
-            $changes = ($section -join "`n").Trim() -replace '(?m)^###\s', '## '
+            $rawNotes = ($section -join "`n").Trim()
+            $changes = $rawNotes -replace '(?m)^###\s', '## '
           }
+
+          $baseUrl = "https://github.com/$($env:GITHUB_REPOSITORY)/releases/download/$($env:INPUT_TAG)"
+          $manifest = [ordered]@{
+            version   = $env:VERSION
+            notes     = $rawNotes
+            pub_date  = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+            platforms = [ordered]@{
+              "windows-x86_64" = [ordered]@{
+                signature = $nsisSig
+                url       = "$baseUrl/IconPicker-$env:VERSION-setup.exe"
+              }
+              "windows-x86_64-portable" = [ordered]@{
+                signature = $portableSig
+                url       = "$baseUrl/IconPicker-$env:VERSION-portable.zip"
+              }
+            }
+          }
+          $latestPath = Join-Path $env:RUNNER_TEMP 'latest.json'
+          [System.IO.File]::WriteAllText(
+            $latestPath,
+            ($manifest | ConvertTo-Json -Depth 5),
+            [System.Text.UTF8Encoding]::new($false)
+          )
+          $files += $latestPath
+
           $notesFile = Join-Path $env:RUNNER_TEMP 'notes.md'
           Set-Content $notesFile (($changes, $downloadNotes | Where-Object { $_ }) -join "`n`n")
 

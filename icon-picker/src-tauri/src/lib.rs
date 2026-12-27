@@ -13,17 +13,23 @@ mod window;
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
-use std::sync::{Mutex, PoisonError};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
 
+use fuzen_launch::{DeelevateOptions, DeelevateOutcome, try_deelevate_current_process};
 use icon_picker_core::applying::{IconFileSelection, run_job_file};
 use icon_picker_core::copy_kind::CopyKind;
 use icon_picker_core::folders::remove_icon;
 use icon_picker_core::launch::{LaunchRequest, folder_of_second_launch};
 use icon_picker_core::shell::{ClipboardPaths, RightClickEntry, is_elevated, read_clipboard_paths};
-use icon_picker_core::storage::DataLocation;
+use icon_picker_core::storage::{DataLocation, UpdateMode as CoreUpdateMode};
 use rfd::FileDialog;
 use tauri::{AppHandle, Config, Context, Emitter, Manager, State, WebviewWindow};
+use tauri_plugin_fuzen_updater::{
+    DEFAULT_PORTABLE_MARKER, PortableSwapConfig, UpdateMode as PluginUpdateMode,
+    apply_staged_on_startup, cleanup_stale_files, detect_copy_kind, handle_startup_args,
+};
 
 use builder::Builders;
 use data::{AppData, DataMoveReport};
@@ -43,6 +49,23 @@ struct RequestedFolder(Mutex<Option<PathBuf>>);
 
 /// How the restart that moved the data went, when this is that restart.
 struct DataMove(Option<DataMoveReport>);
+
+/// Tracks whether the UI currently has unsaved icons, unapplied folder picks, or an open builder dialog.
+struct UnsavedWork(Arc<AtomicBool>);
+
+fn map_update_mode(mode: CoreUpdateMode) -> PluginUpdateMode {
+    match mode {
+        CoreUpdateMode::Manual => PluginUpdateMode::Manual,
+        CoreUpdateMode::Notify => PluginUpdateMode::Notify,
+        CoreUpdateMode::Download => PluginUpdateMode::Download,
+        CoreUpdateMode::Auto => PluginUpdateMode::Auto,
+    }
+}
+
+#[tauri::command]
+fn set_unsaved_work(state: State<'_, UnsavedWork>, has_unsaved: bool) {
+    state.0.store(has_unsaved, Ordering::SeqCst);
+}
 
 /// The app's own name, which also names its data folder and its right-click entry. A development build has another.
 fn app_name(config: &Config) -> &str {
@@ -171,7 +194,24 @@ fn open_window(
     request: LaunchRequest,
     context: Context,
 ) -> Result<ExitCode, Box<dyn std::error::Error>> {
+    let deelevate_options = DeelevateOptions::new()
+        .with_opt_out_flag("--apply-elevated")
+        .with_opt_out_flag("--before-uninstall")
+        .with_opt_out_flag("--turn-on-right-click-entry");
+    if matches!(
+        try_deelevate_current_process(&deelevate_options),
+        DeelevateOutcome::Relaunched
+    ) {
+        return Ok(ExitCode::SUCCESS);
+    }
+
     let app_name = app_name(context.config());
+    if !cfg!(debug_assertions)
+        && let Ok(initial_loc) = DataLocation::of_this_app(app_name)
+    {
+        let _ = DataLocation::migrate_legacy_layout(initial_loc.app_root());
+    }
+
     let mut location = DataLocation::of_this_app(app_name)?;
     let mut data_move = None;
     let mut folder = None;
@@ -187,15 +227,53 @@ fn open_window(
         | LaunchRequest::BeforeUninstall
         | LaunchRequest::TurnOnRightClickEntry => {}
     }
+
+    handle_startup_args();
+    let companion_paths = vec![
+        "LICENSE.txt".to_owned(),
+        "THIRD-PARTY-NOTICES.md".to_owned(),
+    ];
+    let swap_config = PortableSwapConfig {
+        companion_paths: companion_paths.clone(),
+        ..PortableSwapConfig::default()
+    };
+    if !cfg!(debug_assertions)
+        && let Ok(exe_path) = std::env::current_exe()
+    {
+        let updates_dir = location.folder().join("updates");
+        let copy_kind =
+            detect_copy_kind(location.app_root(), &[DEFAULT_PORTABLE_MARKER.to_string()]);
+        let exe_name = exe_path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .unwrap_or("IconPicker.exe");
+        cleanup_stale_files(location.app_root(), exe_name, &swap_config.companion_paths);
+        if apply_staged_on_startup(
+            &updates_dir,
+            &exe_path,
+            &context.package_info().version.to_string(),
+            copy_kind,
+            &swap_config,
+        ) {
+            return Ok(ExitCode::SUCCESS);
+        }
+    }
+
     let data = AppData::open(
         location,
         app_name,
         &context.package_info().version.to_string(),
     )?;
+    let initial_mode = map_update_mode(data.settings().current().update_mode);
     failure::watch_panics(data.log.clone());
     data.repair_right_click_entry();
 
-    tauri::Builder::default()
+    let busy_flag = Arc::new(AtomicBool::new(false));
+    let busy_check_flag = Arc::clone(&busy_flag);
+    let exit_app_handle: Arc<Mutex<Option<AppHandle>>> = Arc::new(Mutex::new(None));
+    let exit_app_handle_setup = Arc::clone(&exit_app_handle);
+
+    let builder = tauri::Builder::default()
         // First, so a second launch goes no further than handing its folder over.
         .plugin(tauri_plugin_single_instance::init(
             |app, arguments, started_in| on_second_launch(app, &arguments, &started_in),
@@ -203,11 +281,15 @@ fn open_window(
         .plugin(tauri_plugin_fuzen_title_bar::init())
         .manage(data)
         .manage(DataMove(data_move))
+        .manage(UnsavedWork(busy_flag))
         .manage(RequestedFolder(Mutex::new(folder)))
         .manage(Session::default())
         .manage(Builders::default())
         .manage(WindowState::default())
-        .setup(|app| {
+        .setup(move |app| {
+            *exit_app_handle_setup
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner) = Some(app.handle().clone());
             app.manage(ThumbnailQueue::start(app.handle()));
             window::create(app.handle())?;
             failure::started();
@@ -284,6 +366,7 @@ fn open_window(
             settings::add_library,
             settings::libraries,
             settings::move_data,
+            settings::open_data_folder,
             settings::open_web_page,
             settings::remove_library,
             settings::restart_explorer,
@@ -294,12 +377,28 @@ fn open_window(
             settings::save_shows_whats_new,
             settings::save_single_column_width,
             settings::save_theme,
+            settings::save_update_mode,
             settings::see_whats_new,
             settings::settings,
+            set_unsaved_work,
             show_window,
             sort_paths,
             take_requested_folder,
-        ])
+        ]);
+
+    tauri_plugin_fuzen_updater::Builder::new()
+        .companion_paths(companion_paths)
+        .initial_mode(initial_mode)
+        .is_busy(move || busy_check_flag.load(Ordering::SeqCst))
+        .on_before_exit(move || {
+            let guard = exit_app_handle
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner);
+            if let Some(handle) = guard.as_ref() {
+                window::save_placement(handle);
+            }
+        })
+        .register(builder)
         .run(context)?;
     Ok(ExitCode::SUCCESS)
 }

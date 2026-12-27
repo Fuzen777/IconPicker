@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react"
+import { type ReactNode, useSyncExternalStore } from "react"
 import { ThemeButton, TitleBar } from "@fuzen/ui/tauri/react"
 import { AppWindow, ArrowLeft, Folder, House, Palette, Settings, type LucideIcon } from "lucide-react"
 import appIcon from "../src-tauri/icons/icon.png"
@@ -38,6 +38,7 @@ type AppTitleBarProps = {
   onBack: () => void
   onNavigate: (page: Page) => void
   onThemeChange: (theme: AppTheme) => void
+  updaterButton?: ReactNode
 }
 
 export function AppTitleBar(props: AppTitleBarProps) {
@@ -83,6 +84,7 @@ export function AppTitleBar(props: AppTitleBarProps) {
       }
       right={
         <div inert={props.isInert} className="flex items-center gap-1 px-2">
+          {props.updaterButton}
           <IconButton
             icon={Settings}
             label={strings.navigation.settings}

@@ -1,6 +1,7 @@
 import { StrictMode } from "react"
 import { createRoot } from "react-dom/client"
 import { attachTooltipHost } from "@fuzen/ui/core"
+import { ToastProvider } from "@fuzen/ui/react"
 import { currentFolder, loadDataMoveReport, loadSettings, showWindow } from "./api"
 import { App } from "./App"
 import { ErrorBoundary, Failure } from "./ErrorBoundary"
@@ -30,7 +31,9 @@ try {
   root.render(
     <StrictMode>
       <ErrorBoundary>
-        <App start={{ settings, folder, dataMove }} />
+        <ToastProvider bottomOffset={16}>
+          <App start={{ settings, folder, dataMove }} />
+        </ToastProvider>
       </ErrorBoundary>
     </StrictMode>,
   )

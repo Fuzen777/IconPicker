@@ -2,6 +2,7 @@
 import type { AppTheme } from "./AppTheme";
 import type { IconTarget } from "./IconTarget";
 import type { RightClickEntryState } from "./RightClickEntryState";
+import type { UpdateMode } from "./UpdateMode";
 
 export type SettingsView = { version: string, theme: AppTheme, iconTarget: IconTarget, 
 /**
@@ -31,4 +32,8 @@ updatedFrom: string | null,
 /**
  * Whether What's New opens by itself after an update.
  */
-showsWhatsNew: boolean, };
+showsWhatsNew: boolean, 
+/**
+ * Preferred in-app updater automation level.
+ */
+updateMode: UpdateMode, };

@@ -1,7 +1,6 @@
 //! Where the app keeps its data. Found once at startup, since everything that stores data fixes its paths then; changing it
 //! restarts the app.
 
-use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -12,7 +11,6 @@ use thiserror::Error;
 use windows::Win32::System::Com::CoTaskMemFree;
 use windows::Win32::UI::Shell::{FOLDERID_LocalAppData, KF_FLAG_DEFAULT, SHGetKnownFolderPath};
 
-use super::files::new_id;
 use super::mover::{WEB_VIEW_FOLDER_NAME, delete_folder, move_data};
 use crate::launch::DataMoveRequest;
 use crate::processes;
@@ -20,7 +18,8 @@ use crate::processes;
 /// Names a folder to use instead, so a test never touches the data of whoever runs it.
 const APP_DATA_VARIABLE: &str = "ICON_PICKER_APP_DATA";
 
-const PORTABLE_FOLDER_NAME: &str = "Data";
+const PORTABLE_FOLDER_NAME: &str = fuzen_launch::DATA_FOLDER_NAME;
+const LEGACY_PORTABLE_FOLDER_NAME: &str = "Data";
 const LAUNCHER_NAME: &str = "IconPicker.exe";
 
 /// How long the restarted copy waits for the one that asked for the restart to exit.
@@ -54,13 +53,26 @@ impl DataLocation {
         Ok(Self::new(app_data_folder, find_app_root(program_folder)))
     }
 
-    /// `app_root` is the folder the app was unzipped or installed to. A `Data` folder in it makes the app portable.
+    /// `app_root` is the folder the app was unzipped or installed to. `.meta.json` `dataLocation` takes precedence,
+    /// falling back to a `data` folder or legacy portable marker in `app_root`.
     pub fn new(app_data_folder: PathBuf, app_root: PathBuf) -> Self {
+        let resolved = fuzen_launch::resolve_data_location(&app_root, &app_data_folder, &[]);
         Self {
-            is_portable: app_root.join(PORTABLE_FOLDER_NAME).is_dir(),
+            is_portable: resolved.data_location == fuzen_launch::DataLocationKind::Local,
             app_data_folder,
             app_root,
         }
+    }
+
+    /// Migrates legacy `.portable.txt` / `Portable.txt` markers into `.meta.json` and normalizes `Data\` → `data\`.
+    pub fn migrate_legacy_layout(app_root: &Path) -> io::Result<()> {
+        let _ = fuzen_launch::migrate_legacy_portable_markers(app_root)?;
+        let _ = fuzen_launch::migrate_legacy_data_folder(
+            app_root,
+            &[LEGACY_PORTABLE_FOLDER_NAME],
+            &fuzen_launch::DataMoveOptions::default(),
+        )?;
+        Ok(())
     }
 
     pub fn is_portable(&self) -> bool {
@@ -94,14 +106,10 @@ impl DataLocation {
         self.app_root.join(PORTABLE_FOLDER_NAME)
     }
 
-    /// Whether a `Data` folder can be made next to the app: not in a folder only administrators may write to, such as Program
-    /// Files.
+    /// Whether a `data` folder can be made next to the app: not in a folder only administrators may write to, such as
+    /// Program Files.
     pub fn can_be_portable(&self) -> bool {
-        let probe = self.app_root.join(format!("write-test-{}.tmp", new_id()));
-        self.is_portable
-            || fs::write(&probe, "")
-                .and_then(|()| fs::remove_file(&probe))
-                .is_ok()
+        self.is_portable || fuzen_launch::probe_writable(&self.app_root).is_ok()
     }
 
     /// Starts a new copy of the app that moves the data once this one has exited. The caller then exits.
@@ -129,6 +137,16 @@ impl DataLocation {
         };
         delete_web_view_files(source)?;
         move_data(source, destination)?;
+        let mut meta = fuzen_launch::read_meta(&self.app_root)
+            .ok()
+            .flatten()
+            .unwrap_or_default();
+        meta.data_location = Some(if request.to_portable {
+            fuzen_launch::DataLocationKind::Local
+        } else {
+            fuzen_launch::DataLocationKind::AppData
+        });
+        fuzen_launch::write_meta_atomic(&self.app_root, &meta)?;
         Ok(())
     }
 }
@@ -136,13 +154,11 @@ impl DataLocation {
 /// In the release layout, the program sits in `lib` and its parent holds the launcher; otherwise (a build) the program's own
 /// folder is the app's.
 fn find_app_root(program_folder: &Path) -> PathBuf {
-    let is_in_lib = program_folder
-        .file_name()
-        .is_some_and(|name| name.eq_ignore_ascii_case("lib"));
-    match program_folder.parent() {
-        Some(parent) if is_in_lib && parent.join(LAUNCHER_NAME).is_file() => parent.to_path_buf(),
-        _ => program_folder.to_path_buf(),
-    }
+    let options = fuzen_launch::AppRootOptions {
+        launcher_names: vec![LAUNCHER_NAME.to_owned()],
+        nested_subdirs: vec!["lib".to_owned()],
+    };
+    fuzen_launch::find_app_root(program_folder, &options)
 }
 
 fn local_app_data() -> io::Result<PathBuf> {
@@ -192,6 +208,7 @@ fn wait_for_exit(process_id: u32) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
     use std::fs::OpenOptions;
     use std::os::windows::fs::OpenOptionsExt;
 

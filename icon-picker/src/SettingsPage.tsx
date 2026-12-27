@@ -1,23 +1,25 @@
 import { useId, useState, type ReactNode } from "react"
 import {
-  HardDrive,
-  Info,
+  DataLocationRow,
+  WhatsNewAboutCard,
+  type AboutUpdaterProps,
+} from "@fuzen/ui/react"
+import {
   LibraryBig,
   Link,
   MousePointerClick,
   RotateCw,
-  Sparkles,
   SunMoon,
   type LucideIcon,
 } from "lucide-react"
-import { moveData, removeLibrary } from "./api"
+import appIcon from "../src-tauri/icons/icon.png"
+import { removeLibrary } from "./api"
 import type { AppTheme } from "./bindings/AppTheme"
 import type { IconTarget } from "./bindings/IconTarget"
 import type { SettingsView } from "./bindings/SettingsView"
-import { Button, NewDot } from "./Button"
+import { Button } from "./Button"
 import { Checkbox } from "./Checkbox"
 import type { DialogContent } from "./Dialog"
-import { messageOf } from "./errors"
 import { LibraryList } from "./LibraryList"
 import { Select } from "./Select"
 import { strings } from "./strings"
@@ -44,6 +46,10 @@ type SettingsPageProps = {
   /** The last update's changes weren't seen yet. */
   hasUnseenChanges: boolean
   onShowWhatsNew: () => void
+  onOpenDataFolder: () => void
+  onMoveData: (toLocal: boolean) => Promise<void>
+  dataMoveError: string | null
+  updater?: AboutUpdaterProps
 }
 
 export function SettingsPage({
@@ -56,28 +62,15 @@ export function SettingsPage({
   ask,
   hasUnseenChanges,
   onShowWhatsNew,
+  onOpenDataFolder,
+  onMoveData,
+  dataMoveError,
+  updater,
 }: SettingsPageProps) {
   const { isRestarting, restart } = useRestartExplorer(ask)
 
   const { rightClickEntry } = settings
-
   const { isPortable, canBePortable, dataFolder, otherDataFolder } = settings
-  const portableDescription = isPortable
-    ? text.portableOn
-    : canBePortable
-      ? text.portableOff
-      : text.portableUnavailable
-
-  const move = async () => {
-    const { title, body, confirm } = strings.moveDialog
-    if (!(await ask({ title, body: body(otherDataFolder), confirm }))) return
-    try {
-      await moveData(!isPortable)
-    } catch (error) {
-      const { title, body } = strings.notMovedDialog
-      await ask({ title, body: body(messageOf(error), dataFolder) })
-    }
-  }
 
   return (
     <div className="h-full overflow-y-auto p-6">
@@ -134,21 +127,6 @@ export function SettingsPage({
             </>
           )}
         </SettingCard>
-        <SettingCard
-          icon={HardDrive}
-          name={text.portable}
-          description={portableDescription(dataFolder)}
-          isClickable={canBePortable || isPortable}
-        >
-          {(names) => (
-            <Checkbox
-              {...names}
-              checked={isPortable}
-              disabled={!canBePortable && !isPortable}
-              onChange={() => void move()}
-            />
-          )}
-        </SettingCard>
         <LibrariesCard onAdd={onAddLibrary} />
         <SettingCard icon={RotateCw} name={text.restartExplorer} description={text.restartExplorerDescription}>
           {(names) => (
@@ -162,38 +140,29 @@ export function SettingsPage({
             </Button>
           )}
         </SettingCard>
-        <SettingCard
-          icon={Sparkles}
-          name={text.showWhatsNew}
-          description={text.showWhatsNewDescription}
-          isClickable
-        >
-          {(names) => (
-            <Checkbox
-              {...names}
-              checked={settings.showsWhatsNew}
-              onChange={(event) => onShowsWhatsNewChange(event.target.checked)}
-            />
-          )}
-        </SettingCard>
-        <SettingCard
-          icon={Info}
-          name={strings.appName}
-          description={text.version(settings.version)}
-        >
-          {() => (
-            <>
-              <Button
-                variant="secondary"
-                aria-label={hasUnseenChanges ? text.whatsNewUnseen : undefined}
-                onClick={onShowWhatsNew}
-              >
-                {text.whatsNew}
-                {hasUnseenChanges && <NewDot className="" />}
-              </Button>
-            </>
-          )}
-        </SettingCard>
+        <div className="mt-1 flex flex-col gap-2">
+          <WhatsNewAboutCard
+            appName={strings.appName}
+            appIcon={<img src={appIcon} alt="" draggable={false} className="size-8 rounded-md" />}
+            version={settings.version}
+            autoOpen={settings.showsWhatsNew}
+            hasUnseen={hasUnseenChanges}
+            onOpenWhatsNew={onShowWhatsNew}
+            onToggleAutoOpen={onShowsWhatsNewChange}
+            updater={updater}
+          />
+          <DataLocationRow
+            state={{
+              dataLocation: isPortable ? "local" : "appdata",
+              canUseLocalData: canBePortable,
+              dataFolder,
+              otherDataFolder,
+            }}
+            error={dataMoveError}
+            onOpenFolder={onOpenDataFolder}
+            onMoveData={onMoveData}
+          />
+        </div>
       </div>
     </div>
   )

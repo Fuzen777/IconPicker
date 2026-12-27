@@ -4,6 +4,7 @@
   "mainBinaryName": "IconPicker",
   "identifier": "io.github.fuzen777.icon-picker",
   "bundle": {
-    "active": true
+    "active": true,
+    "createUpdaterArtifacts": true
   }
 }

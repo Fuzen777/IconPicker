@@ -1,5 +1,12 @@
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react"
-import { WhatsNewFallbackToast } from "@fuzen/ui/react"
+import {
+  TitleBarUpdateButton,
+  WhatsNewFallbackToast,
+  WhatsNewModal,
+  useToast,
+} from "@fuzen/ui/react"
+import { useFuzenUpdater } from "@fuzen/ui/tauri/react"
+import appIcon from "../src-tauri/icons/icon.png"
 import {
   addIconFiles,
   addLibrary,
@@ -7,11 +14,14 @@ import {
   customizeIcon,
   isFolder,
   loadSettings,
+  moveData,
   onFileDrag,
   onFolderChanged,
   onFolderRequested,
+  openDataFolder,
   openFolder,
   openLibraries,
+  openWebPage,
   pickBuiltIcon,
   pickSavedIcon,
   readClipboard,
@@ -22,9 +32,11 @@ import {
   saveShowsWhatsNew,
   saveSingleColumnWidth,
   saveTheme,
+  saveUpdateMode,
   searchDeep,
   seeWhatsNew,
   selectRow,
+  setUnsavedWork,
   showWindow,
   sortPaths,
   switchMode,
@@ -39,7 +51,7 @@ import type { OpenMode } from "./bindings/OpenMode"
 import type { SettingsView } from "./bindings/SettingsView"
 import { changesSince } from "./changelog"
 import type { DialogContent } from "./Dialog"
-import { noteError, watchErrors } from "./errors"
+import { messageOf, noteError, watchErrors } from "./errors"
 import { FileDragOverlay, Notice } from "./FileDragOverlay"
 import { actionFor, titleOf, type FileAction, type FilePlace } from "./files"
 import { FolderPage } from "./FolderPage"
@@ -59,7 +71,7 @@ import { WhatsNew, type WhatsNewView } from "./WhatsNew"
 
 /** Windows' key code for V, the same wherever the layout puts the letter. */
 const V_KEY = 86
-const NOTICE_MILLISECONDS = 4000
+const REPOSITORY = "https://github.com/Fuzen777/IconPicker"
 
 /** Where files would go, and the picker that would take them. */
 type FileTarget = { place: FilePlace; picker: number | null }
@@ -80,14 +92,19 @@ function failedMove({ dataMove, settings }: Start): DialogContent[] {
 }
 
 export function App({ start }: { start: Start }) {
+  const toast = useToast()
   const [settings, setSettings] = useState(start.settings)
+  const settingsRef = useRef(settings)
+  useEffect(() => {
+    settingsRef.current = settings
+  }, [settings])
   // A page loaded again keeps its folder's tab.
   const [folder, setFolder] = useState(start.folder)
   // The restart that moves the data was asked for in Settings, so it comes back there.
   const [navigation, setNavigation] = useState(startAt(start.dataMove === null ? "home" : "settings"))
   const [dragged, setDragged] = useState<IconFileSelection | null>(null)
   const [draggedOver, setDraggedOver] = useState(ELSEWHERE)
-  const [notice, setNotice] = useState<string | null>(null)
+  const [dataMoveError, setDataMoveError] = useState<string | null>(null)
   const [isOpening, setIsOpening] = useState(false)
   const { dialog, show, ask, askForText } = useDialogs(failedMove(start))
   const { page } = navigation
@@ -96,13 +113,61 @@ export function App({ start }: { start: Start }) {
   const folderBuilder = useBuilder("folder")
   const [building, setBuilding] = useState<Building | null>(null)
   const hasUnseenChanges = changesSince(settings.updatedFrom, settings.version).length > 0
-  const [whatsNew, setWhatsNew] = useState<WhatsNewView | null>(
-    hasUnseenChanges && settings.showsWhatsNew ? "changes" : null,
-  )
+  const hasUnseenChangesRef = useRef(hasUnseenChanges)
+  useEffect(() => {
+    hasUnseenChangesRef.current = hasUnseenChanges
+  }, [hasUnseenChanges])
+  const [whatsNew, setWhatsNew] = useState<WhatsNewView | null>(null)
+  const checkedAutoWhatsNewRef = useRef(false)
   const [isToastDismissed, setIsToastDismissed] = useState(false)
   /** Files can't be dropped or pasted. */
   const isBlocked = dialog !== undefined || whatsNew !== null
   const isCovered = isBlocked || building !== null
+
+  const hasUnsavedWork = Boolean(folder?.hasUnappliedChanges || myIcons.isDirty || building !== null)
+  useEffect(() => {
+    void setUnsavedWork(hasUnsavedWork)
+  }, [hasUnsavedWork])
+
+  /** Shows a changed setting at once and saves it, going back to the saved ones when that fails. */
+  const change = useCallback(async (changed: Partial<SettingsView>, saving: Promise<void>) => {
+    setSettings((current) => ({ ...current, ...changed }))
+    try {
+      await saving
+    } catch (error) {
+      setSettings(await loadSettings())
+      throw error
+    }
+  }, [])
+
+  const updater = useFuzenUpdater({
+    onReadyToast: (item) => toast.show(item),
+    onResultToast: (item, result) => {
+      if (result.outcome === "updated" && settingsRef.current.showsWhatsNew && hasUnseenChangesRef.current) {
+        return
+      }
+      toast.show(item)
+    },
+    onOpenWhatsNew: () => setWhatsNew(hasUnseenChangesRef.current ? "changes" : "history"),
+    onPersistMode: async (mode) => {
+      await change({ updateMode: mode }, saveUpdateMode(mode))
+    },
+  })
+
+  useEffect(() => {
+    if (checkedAutoWhatsNewRef.current) return
+    if (!hasUnseenChanges || !settings.showsWhatsNew) return
+    checkedAutoWhatsNewRef.current = true
+    if (updater.shouldDeferWhatsNew && !document.hasFocus()) {
+      const onFocus = () => {
+        window.removeEventListener("focus", onFocus)
+        setWhatsNew("changes")
+      }
+      window.addEventListener("focus", onFocus)
+      return () => window.removeEventListener("focus", onFocus)
+    }
+    queueMicrotask(() => setWhatsNew("changes"))
+  }, [hasUnseenChanges, settings.showsWhatsNew, updater.shouldDeferWhatsNew])
 
   useEffect(() => void showWindow(), [])
 
@@ -118,12 +183,6 @@ export function App({ start }: { start: Start }) {
     document.documentElement.dataset.theme = settings.theme
   }, [settings.theme])
 
-  useEffect(() => {
-    if (notice === null) return
-    const timer = setTimeout(() => setNotice(null), NOTICE_MILLISECONDS)
-    return () => clearTimeout(timer)
-  }, [notice])
-
   const seeChanges = useCallback(async () => {
     await seeWhatsNew()
     setSettings((settings) => ({ ...settings, updatedFrom: null }))
@@ -137,17 +196,6 @@ export function App({ start }: { start: Start }) {
     setWhatsNew(null)
     if (hasUnseenChanges) void seeChanges()
   }, [hasUnseenChanges, seeChanges])
-
-  /** Shows a changed setting at once and saves it, going back to the saved ones when that fails. */
-  const change = async (changed: Partial<SettingsView>, saving: Promise<void>) => {
-    setSettings((settings) => ({ ...settings, ...changed }))
-    try {
-      await saving
-    } catch (error) {
-      setSettings(await loadSettings())
-      throw error
-    }
-  }
 
   // The folder as last heard of, for work that outlives a drawing. Answers and news can cross on their way.
   const latest = useRef(start.folder)
@@ -163,7 +211,6 @@ export function App({ start }: { start: Start }) {
   const working = useRef(Promise.resolve())
   const inTurn = useCallback((work: () => Promise<void>) => {
     const turn = working.current.then(async () => {
-      setNotice(null)
       await work()
     })
     working.current = turn.catch(() => {})
@@ -304,7 +351,7 @@ export function App({ start }: { start: Start }) {
         }
       })
     } else {
-      setNotice(strings.files[action])
+      toast.show({ tone: "info", title: strings.files[action] })
     }
   }
 
@@ -372,6 +419,21 @@ export function App({ start }: { start: Start }) {
     const rightClickEntry = await saveRightClickEntry(isOn)
     setSettings((settings) => ({ ...settings, rightClickEntry }))
   }
+  const confirmAndApplyUpdate = async () => {
+    if (!(await canLeavePage())) return
+    if (!(await canLeave(() => strings.discardDialog.switching))) return
+    await updater.apply()
+  }
+  const handleMoveData = async (toLocal: boolean) => {
+    setDataMoveError(null)
+    if (!(await canLeavePage())) return
+    if (!(await canLeave(() => strings.discardDialog.switching))) return
+    try {
+      await moveData(toLocal)
+    } catch (error) {
+      setDataMoveError(messageOf(error))
+    }
+  }
   const dragAction: FileAction = dragged && !isBlocked ? actionFor(dragged, draggedOver.place) : "none"
   // A part of a page shows it takes the files by itself.
   const isOverPart = (dragAction === "useAsIcon" && draggedOver.place !== "single") || dragAction === "startIcon"
@@ -425,6 +487,33 @@ export function App({ start }: { start: Start }) {
         ask={ask}
         hasUnseenChanges={hasUnseenChanges}
         onShowWhatsNew={() => setWhatsNew(hasUnseenChanges ? "changes" : "history")}
+        onOpenDataFolder={() => void openDataFolder()}
+        onMoveData={handleMoveData}
+        dataMoveError={dataMoveError}
+        updater={
+          updater.snapshot
+            ? {
+                snapshot: updater.snapshot,
+                idleActivityDetail: "unsaved icons or picks",
+                onCheckNow: () => void updater.checkNow(),
+                onViewUpdate: () => updater.openOffer(),
+                onDownloadAndInstall: () => void updater.download(),
+                onCancelDownload: () => void updater.cancel(),
+                onRestartToUpdate: () => void confirmAndApplyUpdate(),
+                onRetry: () => {
+                  if (updater.snapshot?.targetVersion) {
+                    void updater.download()
+                  } else {
+                    void updater.checkNow()
+                  }
+                },
+                onOpenReleasePage: () => void openWebPage(`${REPOSITORY}/releases`),
+                onSwitchToPortable: () => updater.switchToPortable(),
+                onRepairInstallation: () => updater.repairInstallation(),
+                onChangeMode: (mode) => void updater.setMode(mode),
+              }
+            : undefined
+        }
       />
     ),
   }
@@ -440,6 +529,20 @@ export function App({ start }: { start: Start }) {
         onBack={() => void navigate(goBack)}
         onNavigate={(next) => void navigate((navigation) => goTo(navigation, next))}
         onThemeChange={changeTheme}
+        updaterButton={
+          updater.snapshot ? (
+            <TitleBarUpdateButton
+              snapshot={updater.snapshot}
+              onClick={() => {
+                if (updater.snapshot?.phase === "ready") {
+                  void confirmAndApplyUpdate()
+                } else {
+                  updater.openOffer()
+                }
+              }}
+            />
+          ) : undefined
+        }
       />
       <main
         inert={isCovered}
@@ -449,10 +552,8 @@ export function App({ start }: { start: Start }) {
       </main>
       {dragAction !== "none" && !isOverPart ? (
         <FileDragOverlay action={dragAction} />
-      ) : isOpening ? (
-        <Notice text={strings.files.opening} />
       ) : (
-        notice && <Notice text={notice} />
+        isOpening && <Notice text={strings.files.opening} />
       )}
       {building && (
         <IconBuilderDialog
@@ -494,6 +595,33 @@ export function App({ start }: { start: Start }) {
             settings={settings}
             onShow={setWhatsNew}
             onClose={closeWhatsNew}
+          />
+        </div>
+      )}
+      {updater.offerState && (
+        <div inert={dialog !== undefined}>
+          <WhatsNewModal
+            open={updater.offerOpen}
+            mode="offer"
+            appName={strings.appName}
+            appIcon={<img src={appIcon} alt="" draggable={false} />}
+            repoUrl={REPOSITORY}
+            currentVersion={settings.version}
+            releases={updater.offerReleases}
+            offer={updater.offerState}
+            reducedMotion={window.matchMedia("(prefers-reduced-motion: reduce)").matches}
+            manageTooltips={false}
+            onInstallUpdate={() => {
+              if (updater.offerState?.phase === "ready") {
+                void confirmAndApplyUpdate()
+              } else {
+                void updater.download()
+              }
+            }}
+            onCancelDownload={() => void updater.cancel()}
+            onRetryUpdate={() => void updater.download()}
+            onOpenExternal={(address) => void openWebPage(address)}
+            onClose={updater.closeOffer}
           />
         </div>
       )}
