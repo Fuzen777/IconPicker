@@ -1,5 +1,4 @@
-//! Finding app folders and icon candidates, ported from the WinUI app's DetectionTests, CandidateTests, SvgCandidateTests
-//! and ShortcutTests. Ranking and name rules have their own tests beside the code.
+//! Finding app folders and icon candidates. Ranking and name rules have their own tests beside the code.
 
 mod common;
 

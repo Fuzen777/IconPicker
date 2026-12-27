@@ -1,4 +1,4 @@
-//! The icons offered for a folder and which one is picked. The WinUI app has no tests for this part.
+//! The icons offered for a folder and which one is picked.
 
 mod common;
 

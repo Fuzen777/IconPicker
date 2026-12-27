@@ -1,4 +1,4 @@
-//! Drawing, cleaning and recoloring SVGs, ported from the WinUI app's SvgTests.
+//! Drawing, cleaning and recoloring SVGs.
 
 mod common;
 

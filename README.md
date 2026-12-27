@@ -2,7 +2,7 @@
 
 Icon Picker gives Windows folders a proper icon. Point it at a game or app folder, and it ranks every icon it finds inside (exe icons, `.ico` files, pictures, SVGs, shortcuts), picks the best one, and sets it as the folder's icon. Point it at a folder full of games, such as a Steam library, and it does every subfolder at once.
 
-It's a native, portable Windows app (WinUI 3).
+It's a small Windows app, installed or portable, made with Rust and [Tauri](https://tauri.app).
 
 <img width="2047" height="1556" alt="Clipboard Image" src="https://github.com/user-attachments/assets/9c01ce54-eeab-4fb3-a569-fcf54f6e064b" />
 
@@ -17,36 +17,42 @@ It's a native, portable Windows app (WinUI 3).
 - **Copy or link**: icons are copied into the folder as `folder-icon.ico` by default, so they survive the folder moving or the drive letter changing.
 - **Right-Click Entry** (optional): "Pick Folder Icon…" on folders and drives in Explorer.
 - **Portable**: keep the app's settings and saved icons next to it, to carry it with its data.
+- **Updates**: Settings → About looks for new versions and installs them, and What's New shows what changed.
 
 The full list is in [FEATURES.md](FEATURES.md).
 
 ## Download
 
-1. Download the latest `IconPicker-<version>-win-x64.zip` from [Releases](https://github.com/Fuzen777/IconPicker/releases).
-2. Extract it anywhere and run `IconPicker.exe` in the `Icon Picker` folder it holds. The app itself and its runtime sit in the `lib` folder beside it.
+From [Releases](https://github.com/Fuzen777/IconPicker/releases), take one of these:
 
-The app isn't code-signed yet, so Windows SmartScreen may say "Windows protected your PC" the first time: choose **More info**, then **Run anyway**. You can also right-click the zip, choose **Properties** and tick **Unblock** before extracting it.
+- **Installer**: `IconPicker-<version>-setup.exe` installs the app for your account, without administrator rights.
+- **Portable**: extract `IconPicker-<version>-portable.zip` anywhere and run `IconPicker.exe` in the `Icon Picker` folder it holds.
 
-To update, extract the new zip to the same place, over the old `Icon Picker` folder. To remove the app, turn off the right-click entry in Settings if you turned it on, then delete the folder (and `%LocalAppData%\Icon Picker`, unless you kept the data next to the app).
+Version 0.4.0 and earlier only have `IconPicker-<version>-win-x64.zip`, an older app without the installer.
+
+The app isn't code-signed yet, so Windows SmartScreen may say "Windows protected your PC" the first time: choose **More info**, then **Run anyway**. For the zip, you can also right-click it, choose **Properties** and tick **Unblock** before extracting it.
+
+To update by hand, close the app, then run the new installer, or extract the new zip to the same place, over the old `Icon Picker` folder. Settings and saved icons are kept, those of 0.4.0 too.
+
+To remove an installed copy, uninstall it from Windows' Settings. For a portable one, turn off the right-click entry in Settings if you turned it on, then delete the folder. Settings and saved icons kept in `%LocalAppData%\Icon Picker` stay until you delete that folder.
 
 ### Requirements
 
 - Windows 11, 64-bit (x64). Windows 10 version 2004 or later should work, but hasn't been tested.
+- Microsoft Edge WebView2, which comes with Windows 11. The installer gets it when it's missing.
 
 ## Building From Source
 
-You need Windows and the [.NET 10 SDK](https://dotnet.microsoft.com/download).
+You need Windows, [Rust](https://rustup.rs) with Visual Studio's C++ build tools, and [Node.js](https://nodejs.org). The app is in `icon-picker`, whose [README](icon-picker/README.md) lists every command. Run these there:
 
-| Script | What it does |
+| Command | What it does |
 | --- | --- |
-| `Scripts\Build.cmd` | Builds the solution in Debug |
-| `Scripts\Run.cmd [folder]` | Builds and starts the app, optionally on a folder |
-| `Scripts\Check.cmd` | Builds with warnings as errors, runs the tests and checks formatting |
-| `Scripts\Install.cmd` | Publishes a release build to `%LocalAppData%\Programs\Icon Picker` with a Start menu shortcut |
-| `Scripts\Icon Picker - Build-Portable.cmd` | Publishes to `D:\Apps\Fuzen\Icon Picker` in the Apps workspace and opens the published copy |
-| `Scripts\Package.cmd` | Makes the release zip and its SHA-256 in `artifacts\release` |
+| `npm install` | Gets the interface's packages |
+| `npm run tauri dev` | Builds and starts the app |
+| `..\Scripts\Check-App.cmd` | Checks formatting, lint and types, and runs the tests |
+| `..\Scripts\Package-App.ps1 -OutputFolder <folder>` | Makes the installer and the portable zip, with PowerShell 7 |
 
-Build output goes to `artifacts\` in the repository. To build somewhere else, create a `Directory.Build.user.props` next to `Directory.Build.props` (it's ignored by git) that sets `IconPickerBuildRoot`.
+A build of your own is called Icon Picker Development and keeps its data apart from the released app's.
 
 [PROJECT.md](PROJECT.md) explains how the app came to be and why it works the way it does; [AGENTS.md](AGENTS.md) holds the conventions for working on it.
 

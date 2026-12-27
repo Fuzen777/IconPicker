@@ -1,6 +1,6 @@
 # Builds the built-in icons asset from Microsoft's Fluent UI System Icons (MIT):
-#   src\IconPicker.App\Assets\FluentIcons.zip          index.json (ids, names, descriptions, keywords, styles) and icons\<id>_<style>.svg
-#   src\IconPicker.App\Assets\FluentIcons-LICENSE.txt  the icons' license
+#   icon-picker\assets\FluentIcons.zip          index.json (ids, names, descriptions, keywords, styles) and icons\<id>_<style>.svg
+#   icon-picker\assets\FluentIcons-LICENSE.txt  the icons' license
 # The SVGs come from the npm package @fluentui/svg-icons; the names, descriptions and keywords from the metadata.json files of
 # github.com/microsoft/fluentui-system-icons, fetched with a shallow, blobless, sparse clone so only those small files and the license are downloaded.
 # Each icon keeps its largest size, in its regular and filled styles. Run it again to update; the output is committed.
@@ -12,7 +12,7 @@ param(
 $ErrorActionPreference = "Stop"
 Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
 
-$assetsFolder = Join-Path $PSScriptRoot "..\src\IconPicker.App\Assets"
+$assetsFolder = Join-Path $PSScriptRoot "..\icon-picker\assets"
 $workFolder = Join-Path ([IO.Path]::GetTempPath()) ("fluent-icons-" + [guid]::NewGuid().ToString("N"))
 New-Item -ItemType Directory -Path $workFolder | Out-Null
 try {

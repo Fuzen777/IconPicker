@@ -1,4 +1,4 @@
-# Builds Icon Picker (the Rust app in icon-picker) on GitHub's Windows machines and publishes it: the installer and the portable zip.
+# Builds Icon Picker on GitHub's Windows machines and publishes it: the installer and the portable zip.
 # - Trigger via the shared /release skill (`gh workflow run release.yml --ref main -f tag=vX.Y.Z`) to build, test, and publish a GitHub release from that tag.
 # - Running it by hand without a tag (Actions > Release > Run workflow) checks and builds without publishing: the files are kept with the run.
 name: Release
@@ -21,11 +21,6 @@ jobs:
       - uses: actions/checkout@v5
         with:
           ref: ${{ inputs.tag || github.ref }}
-
-      # For the WinUI app's checks, until the Rust one replaces it.
-      - uses: actions/setup-dotnet@v5
-        with:
-          dotnet-version: 10.0.x
 
       - uses: actions/setup-node@v5
         with:
@@ -50,7 +45,7 @@ jobs:
         run: |
           $version = (Get-Content icon-picker/package.json -Raw | ConvertFrom-Json).version
           if ([version] $version -le [version] '0.4.0') {
-            throw "Version $version is not above 0.4.0, the last release of the app this one replaces."
+            throw "Version $version is not above 0.4.0, the last release of the WinUI app this one replaced."
           }
           if ($env:INPUT_TAG -and $env:INPUT_TAG -ne "v$version") {
             throw "The tag $env:INPUT_TAG doesn't match the version $version in icon-picker/package.json."
@@ -63,7 +58,7 @@ jobs:
 
       - name: Build, test and check formatting
         shell: cmd
-        run: Scripts\Check.cmd
+        run: Scripts\Check-App.cmd
 
       # The Rust tests rewrite src/bindings from the Rust types; they must match what's committed.
       - name: Check the TypeScript bindings are committed

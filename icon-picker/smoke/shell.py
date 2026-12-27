@@ -19,8 +19,9 @@ from playwright.sync_api import Page, Playwright, sync_playwright
 from app import TITLE, App, drag, wait_for_script, wait_until
 
 TIME_LIMIT = 180
+VERSION = json.loads((Path(__file__).parents[1] / "package.json").read_text("utf-8"))["version"]
 ENTRY = "IconPickerDevelopment"
-PORTABLE = "Keep Data with the App (Portable)"
+BESIDE_APP = "Keep Data Beside App"
 MINIMIZE, NO_ACTIVATE = 6, 0x14
 user32 = ctypes.WinDLL("user32")
 user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))
@@ -105,7 +106,9 @@ def main() -> None:
         (folder / "logo.svg").write_text(picture)
     app.data.mkdir()
     libraries = ["C:\\Somewhere"]
-    (app.data / "settings.json").write_text(json.dumps({"Theme": "Dark", "Libraries": libraries}))
+    # Without a version seen, the app takes these for an older version's settings and opens What's New over the window.
+    made_up = {"Theme": "Dark", "Libraries": libraries, "LastSeenVersion": VERSION}
+    (app.data / "settings.json").write_text(json.dumps(made_up))
 
     def shoot(page: Page, name: str) -> None:
         if screenshots:
@@ -213,20 +216,20 @@ def main() -> None:
             # A build has nowhere to look.
             assert not page.is_visible("text=Check for Updates")
 
-            page.click("text=Keep Data with the App")
-            page.wait_for_selector("text=Move the Data and Restart?")
-            shoot(page, "move-dialog-dark")
-            page.keyboard.press("Escape")
-            assert not page.get_by_role("checkbox", name=PORTABLE).is_checked()
-            portable = app.program.parent / "Data"
+            page.get_by_role("switch", name=BESIDE_APP).click()
+            page.wait_for_selector("text=Restart to Move Data?")
+            shoot(page, "move-question-dark")
+            page.click("button >> text=Cancel")
+            assert not page.get_by_role("switch", name=BESIDE_APP).is_checked()
+            portable = app.program.parent / "data"
             for destination, source in ((portable, app.data), (app.data, portable)):
-                page.click("text=Keep Data with the App")
+                page.get_by_role("switch", name=BESIDE_APP).click()
                 first = app.process_ids()
-                page.click("text=Move and Restart", no_wait_after=True)
+                page.click("text=Restart & Move", no_wait_after=True)
                 wait_until(lambda: app.process_ids() not in ([], first) and len(app.process_ids()) == 1, "the restart")
                 page = app.connect(playwright)
                 page.wait_for_selector("h1 >> text=Settings")
-                assert page.get_by_role("checkbox", name=PORTABLE).is_checked() == (destination == portable)
+                assert page.get_by_role("switch", name=BESIDE_APP).is_checked() == (destination == portable)
                 assert settings(destination)["Libraries"] == libraries and not source.exists()
                 assert not page.is_visible("[role=alertdialog]")
                 print("data:", "moved next to the app" if destination == portable else "moved back")

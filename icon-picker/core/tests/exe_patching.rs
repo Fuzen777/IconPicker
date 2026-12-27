@@ -1,5 +1,4 @@
-//! Changing the icon inside an exe and putting it back, ported from the WinUI app's ExeIconPatcherTests. Only copies in
-//! temporary folders are changed.
+//! Changing the icon inside an exe and putting it back. Only copies in temporary folders are changed.
 
 mod common;
 

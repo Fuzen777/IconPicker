@@ -1,5 +1,4 @@
-//! What the app keeps of the exes it patched, ported from the WinUI app's PatchedAppStoreTests. Only copies in temporary
-//! folders are changed.
+//! What the app keeps of the exes it patched. Only copies in temporary folders are changed.
 
 mod common;
 

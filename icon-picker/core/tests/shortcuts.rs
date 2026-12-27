@@ -1,4 +1,4 @@
-//! Reading shortcuts, ported from the WinUI app's ShortcutTests, FolderShortcutTests and IconFileSelectionTests.
+//! Reading shortcuts, and sorting what is dropped or pasted.
 
 mod common;
 

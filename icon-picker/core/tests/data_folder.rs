@@ -1,5 +1,4 @@
-//! The settings, the recent icons and moving the data folder, ported from the WinUI app's RecentIconStoreTests and
-//! DataFolderMoverTests. Everything happens in temporary folders.
+//! The settings, the recent icons and moving the data folder. Everything happens in temporary folders.
 
 mod common;
 
@@ -12,9 +11,11 @@ use common::{
     HIDDEN_SYSTEM, READ_ONLY, attributes, create_folder, icon_exe, icon_file, write_file,
 };
 use icon_picker_core::applying::IconTarget;
+use icon_picker_core::builder::{IconShape, MyIconsStore};
 use icon_picker_core::folders::{FolderIconState, IconWritePlan, set_icon};
 use icon_picker_core::icons::{extract_icon_file, render_folder_icon};
 use icon_picker_core::launch::DataMoveRequest;
+use icon_picker_core::patching::PatchedAppStore;
 use icon_picker_core::storage::{
     AppSettings, AppTheme, BuiltIconCache, DataLocation, RECENT_ICON_CAPACITY, RecentIconStore,
     SettingsStore, WindowPlacement, move_data,
@@ -56,6 +57,136 @@ fn settings_are_kept_in_the_winui_apps_format() {
     let reloaded = SettingsStore::load(&folder).unwrap();
     assert_eq!(reloaded.current(), store.current());
     assert!(!folder.join("settings.json.tmp").exists());
+}
+
+/// A data folder with everything 0.4.0, the last WinUI version, kept in it, written the way it did.
+#[test]
+fn data_of_the_last_winui_version_is_read() {
+    let data = tempfile::tempdir().unwrap();
+    let folder = data.path();
+    let settings = r##"{
+  "Theme": "Dark",
+  "IconTarget": "Link",
+  "IncludeShortcuts": false,
+  "Libraries": [
+    "D:\\Games"
+  ],
+  "MyIconsListWidth": 480,
+  "PickerPanelWidth": 560,
+  "SingleModeColumnWidth": 400,
+  "AppFolderIconPath": "D:\\Apps\\Icon Picker",
+  "RecentColors": [
+    "#C42B1C"
+  ],
+  "WindowPlacement": {
+    "X": 1233,
+    "Y": 500,
+    "Width": 1680,
+    "Height": 1170,
+    "IsMaximized": false
+  }
+}"##;
+    write_file(folder, "settings.json", settings.replace('\n', "\r\n"));
+    let recipe = r##"{
+  "Name": "Music",
+  "SourceFileName": "source.svg",
+  "BuiltInIconId": null,
+  "BuiltInIconStyle": null,
+  "Style": {
+    "IconColor": null,
+    "Shape": "Circle",
+    "BackgroundColor": "#0078D4",
+    "IconScale": 0.6,
+    "FillShape": true,
+    "FillZoom": 1,
+    "OutlineColor": "#FFFFFF",
+    "OutlineThickness": 0.02,
+    "UsesBackgroundColor": true,
+    "ClampedScale": 0.6,
+    "ClampedFillZoom": 1,
+    "ClampedOutlineThickness": 0.02,
+    "FillsShape": true,
+    "HasOutline": true
+  },
+  "Created": "2026-10-19T03:02:01.1234567+02:00",
+  "LastUsed": "2026-12-20T10:11:12.7654321+01:00"
+}"##;
+    let vector = r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9"><rect width="9" height="9"/></svg>"#;
+    write_file(folder, r"My icons\0123456789abcdef\recipe.json", recipe);
+    write_file(folder, r"My icons\0123456789abcdef\source.svg", vector);
+    let icon = icon_file([255, 0, 0]);
+    write_file(folder, r"My icons\0123456789abcdef\icon.ico", &icon);
+    let recent = r#"[
+  {
+    "Id": "0123456789abcdef",
+    "Name": "Game.exe",
+    "SourcePath": "D:\\Games\\Game\\Game.exe",
+    "LastUsed": "2026-12-20T10:11:12.7654321+01:00"
+  }
+]"#;
+    write_file(folder, r"Recent icons\recent.json", recent);
+    write_file(folder, r"Recent icons\0123456789abcdef.ico", &icon);
+    let patched = r#"[
+  {
+    "Id": "fedcba987654",
+    "ExePath": "D:\\Games\\Game\\Game.exe",
+    "PatchedAt": "2026-12-20T10:11:12.7654321+01:00",
+    "OriginalSize": 1000,
+    "HasFullCopy": true,
+    "WasSigned": true,
+    "PatchedSize": 900,
+    "PatchedWriteTime": "2026-12-20T09:11:12.7654321Z"
+  }
+]"#;
+    write_file(folder, r"Patched apps\patched.json", patched);
+    write_file(
+        folder,
+        r"Patched apps\fedcba987654\original-icon.json",
+        "{}",
+    );
+
+    let store = SettingsStore::load(folder).unwrap();
+    let expected = AppSettings {
+        theme: AppTheme::Dark,
+        icon_target: IconTarget::Link,
+        include_shortcuts: false,
+        libraries: vec![r"D:\Games".into()],
+        my_icons_list_width: 480.0,
+        picker_panel_width: 560.0,
+        single_mode_column_width: 400.0,
+        app_folder_icon_path: Some(r"D:\Apps\Icon Picker".into()),
+        recent_colors: vec!["#C42B1C".into()],
+        window_placement: Some(WindowPlacement {
+            x: 1233,
+            y: 500,
+            width: 1680,
+            height: 1170,
+            is_maximized: false,
+        }),
+        ..AppSettings::default()
+    };
+    assert_eq!(*store.current(), expected);
+
+    let (saved, damaged) = MyIconsStore::new(folder).list();
+    assert!(damaged.is_empty());
+    assert_eq!(saved[0].recipe.name, "Music");
+    assert_eq!(saved[0].recipe.style.shape, IconShape::Circle);
+    assert!(saved[0].recipe.style.fill_shape && saved[0].load_glyph_source().is_some());
+
+    let recent = RecentIconStore::new(folder);
+    assert_eq!(recent.list()[0].name, "Game.exe");
+    assert_eq!(
+        fs::read(recent.icon_path(&recent.list()[0].id)).unwrap(),
+        icon
+    );
+
+    let patched = PatchedAppStore::new(folder).list();
+    assert_eq!(patched[0].exe_path, Path::new(r"D:\Games\Game\Game.exe"));
+    assert!(patched[0].has_full_copy && patched[0].was_signed);
+    assert_eq!(
+        (patched[0].original_size, patched[0].patched_size),
+        (1000, 900)
+    );
 }
 
 #[test]

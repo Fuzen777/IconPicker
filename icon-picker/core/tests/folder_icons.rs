@@ -1,4 +1,4 @@
-//! Setting and removing folder icons, ported from the WinUI app's FolderIconWriterTests.
+//! Setting and removing folder icons.
 
 mod common;
 

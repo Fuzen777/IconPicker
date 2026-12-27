@@ -15,7 +15,7 @@ rules:
 
 ## Features
 
-- [ ] **Designed app icon.** `src/IconPicker.App/Assets/AppIcon.ico` is a generated placeholder: a folder with a picture badge.
+- [ ] **Designed app icon.** `icon-picker/src-tauri/icons/icon.ico` is a generated placeholder: a folder with a picture badge.
 
 ## Fixes
 
@@ -56,6 +56,6 @@ rules:
 ### Distribution
 
 - **Code signing.** Free signing through the SignPath Foundation once the first release is out: [Code Signing](DOCUMENTATION/Specs/Code%20Signing.md).
-- **winget or the Store.** winget can install straight from the GitHub release zips.
+- **winget or the Store.** winget can install straight from the GitHub releases.
 - **Windows 10 support.** Builds for it, but untested.
-- **More languages.** The UI text is already in resource files; French would come first.
+- **More languages.** The UI text is all in `icon-picker/src/strings.ts`; French would come first.

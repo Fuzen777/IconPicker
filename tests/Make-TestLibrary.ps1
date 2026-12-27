@@ -57,7 +57,7 @@ New-Picture "GameC\Screenshots\shot1.png" 320 180 ([System.Drawing.Color]::DarkO
 Copy-IconExe 2 "GameD\GameD.exe"
 $externalIcons = Join-Path (Split-Path $Path) "test-icons"
 New-Item -ItemType Directory -Force -Path $externalIcons | Out-Null
-Copy-Item -LiteralPath (Join-Path $PSScriptRoot "..\src\IconPicker.App\Assets\AppIcon.ico") -Destination (Join-Path $externalIcons "custom.ico") -Force
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot "..\icon-picker\src-tauri\icons\icon.ico") -Destination (Join-Path $externalIcons "custom.ico") -Force
 $gameD = Join-Path $Path "GameD"
 Set-Content -LiteralPath (Join-Path $gameD "desktop.ini") -Value "[.ShellClassInfo]`r`nIconResource=$externalIcons\custom.ico,0" -Encoding Unicode
 (Get-Item -LiteralPath (Join-Path $gameD "desktop.ini") -Force).Attributes = "Hidden, System"

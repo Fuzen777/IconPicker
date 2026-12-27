@@ -1,7 +1,10 @@
 # Icon Picker
 
 > [!abstract]
-> A native Windows app (WinUI 3) that gives folders a proper icon. Point it at a game or app folder and it ranks every icon it finds inside (exe icons, `.ico` files, images) so you can pick one. Point it at a library and it does the same for every subfolder at once, showing its predictions for review before anything is written. It grows out of the PowerShell script `Set Folder Icons.ps1` and stays compatible with the icons that script makes.
+> A Windows app that gives folders a proper icon. Point it at a game or app folder and it ranks every icon it finds inside (exe icons, `.ico` files, images) so you can pick one. Point it at a library and it does the same for every subfolder at once, showing its predictions for review before anything is written. It grows out of the PowerShell script `Set Folder Icons.ps1` and stays compatible with the icons that script makes.
+
+> [!note]
+> Versions up to 0.4.0 were a C# and WinUI 3 app. Version 0.5.0 replaced it with the Rust and Tauri one described here, which kept its behaviour and its files. The old code is in git's history, up to the tag `v0.4.0`.
 
 ## Goal
 
@@ -29,9 +32,9 @@ The script works, but it is all-or-nothing: it picks one exe per folder, never s
 
 ### Stack and Structure
 
-1. C# on .NET 10 with the latest stable Windows App SDK (WinUI 3), unpackaged and self-contained, MVVM via CommunityToolkit.Mvvm. Targets Windows 11; Windows 10 is untested.
-2. All scanning, ranking, conversion and file writing lives in a UI-free `IconPicker.Core` library with unit tests; the WinUI app is a thin layer on top. The script's embedded C# helper (icon extraction, Explorer notifications) ports nearly unchanged.
-3. English UI with every string in resource files from day one, so French can be added later without refactoring.
+1. Rust and Tauri 2, with the interface in React and TypeScript, shown by the WebView2 that comes with Windows. Targets Windows 11; Windows 10 is untested.
+2. All scanning, ranking, conversion and file writing lives in a library without any UI (`icon-picker/core`), with its own tests; the app is a thin layer on top.
+3. English UI with every string in one file (`icon-picker/src/strings.ts`), so French can be added later without refactoring.
 4. Personal use first. Public distribution (signing, winget, Store) is out of scope for v1.
 5. Detection rules (ignored exes, skipped folders, bin-style and version patterns) are built in and kept in one place, with no Settings editor in v1.
 
@@ -103,40 +106,49 @@ The script works, but it is all-or-nothing: it picks one exe per folder, never s
 
 ```text
 Icon Picker/
-├─ IconPicker.slnx
-├─ src/
-│  ├─ IconPicker.Core/          scanning, ranking, extraction, conversion, desktop.ini, apply/remove
-│  └─ IconPicker.App/           WinUI 3 app: views, view models, settings, shell integration
-└─ tests/
-   └─ IconPicker.Core.Tests/
+├─ icon-picker/
+│  ├─ core/        scanning, ranking, extraction, conversion, desktop.ini, applying, settings: no UI
+│  ├─ src-tauri/   the window and the commands the interface calls
+│  ├─ src/         the interface, in React
+│  ├─ assets/      the built-in icons
+│  └─ smoke/       tests that drive the real window
+├─ Scripts/        checks, packages, the built-in icons
+└─ tests/          the test library's script
 ```
 
 ### Core Components
 
+In `icon-picker/core/src`.
+
 | Component | Responsibility | Script origin |
 | --- | --- | --- |
-| `FolderSearchRules` | Skip rules, ignored exe patterns, bin-style and version patterns | Section 1, `Test-IsSkippedFolder` |
-| `AppFolderDetector` | Whether a folder is an app folder; deep search for app folders | `Find-AppFolders`, `Get-CandidateExes` |
-| `CandidateFinder` | Lists exe icons, `.ico` files and images below a folder | Extends `Get-CandidateExes` |
-| `CandidateRanker` | Orders candidates by relevance | `Select-IconExe`, `Get-NameMatchRank` |
-| `ExeIconExtractor` | Lists an exe's icons and rebuilds each as `.ico` bytes | `FolderIconNative` |
-| `ImageIconConverter` | Image → padded, multi-size `.ico` | New |
-| `DesktopIniFile` | Reads, edits and writes `desktop.ini`, keeping its encoding | Section 5 |
-| `FolderIconWriter` | Applies and removes icons, attributes, Explorer notifications | `Set-FolderIcon`, `Remove-FolderIcon` |
+| `search/rules.rs` | Skip rules, ignored exe patterns, bin-style and version patterns | Section 1, `Test-IsSkippedFolder` |
+| `search/apps.rs`, `search/rows.rs` | Whether a folder is an app folder; the rows of a batch, direct or deep | `Find-AppFolders`, `Get-CandidateExes` |
+| `search/candidates.rs` | Lists exe icons, `.ico` files, images and shortcuts below a folder | Extends `Get-CandidateExes` |
+| `search/ranking.rs`, `search/names.rs` | Orders candidates by relevance | `Select-IconExe`, `Get-NameMatchRank` |
+| `icons/exe_icons.rs` | Lists an exe's icons and rebuilds each as `.ico` bytes | `FolderIconNative` |
+| `icons/pictures.rs` | Image → padded, multi-size `.ico` | New |
+| `folders/desktop_ini.rs` | Reads, edits and writes `desktop.ini`, keeping its encoding | Section 5 |
+| `folders/icon_writer.rs` | Applies and removes icons and attributes | `Set-FolderIcon`, `Remove-FolderIcon` |
+| `applying` | Changes several folders, itself or through an elevated copy | New |
+| `builder` | The icon builder and My Icons | New |
+| `patching` | An exe's own icon: patch, restore, reapply | New |
+| `shell` | Shortcuts, the clipboard, Explorer, the right-click entry | New |
+| `storage` | The data folder: settings, recent icons, moving it | New |
 
 ### App Components
 
 | Component | Responsibility |
 | --- | --- |
-| Home view | Drop zone, Choose folder, remembered libraries |
-| Single view | Current icon, ranked candidate grid, Apply, Remove |
-| Batch view | Review list, Deep toggle, filter, Apply, Remove |
-| `IconPickerControl` | The ranked grid plus Browse, shared by Single and Batch |
-| Settings view | Icon target, right-click entry, libraries, Restart Explorer |
-| `SettingsStore` | JSON in `%LocalAppData%\Icon Picker\settings.json` |
-| `ContextMenuRegistration` | Adds and removes the HKCU right-click entry |
-| `ElevatedRetry` | Hands refused changes to an elevated copy and reads back the result |
-| `SingleInstance` | Redirects a second launch to the running window |
+| `src-tauri/src/lib.rs` | Starting: an elevated copy's one job, moving the data, one window at a time |
+| `src-tauri/src/session.rs`, `folder.rs` | The open folder, its search and its commands |
+| `HomePage.tsx` | Drop zone, Choose Folder, remembered libraries |
+| `SingleView.tsx` | Current icon, ranked candidate grid, Apply, Remove |
+| `BatchView.tsx` | Review list, Deep Search, filters, Apply, Remove |
+| `IconPickerPanel.tsx` | The ranked grid plus Browse, shared by Single and Batch |
+| `MyIconsPage.tsx`, `IconBuilder.tsx` | Saved icons and the builder |
+| `PatchedAppsPage.tsx` | The patched exes |
+| `SettingsPage.tsx` | Icon target, right-click entry, libraries, Restart Explorer, updates |
 
 ## Data and State
 
@@ -191,7 +203,7 @@ Icon Picker/
 
 ### Look
 
-1. Fluent styling with a Mica backdrop, following the system light or dark theme.
+1. Settled in [DESIGN](./DESIGN.md): a solid window, in light or dark, following Windows by default.
 
 ## Edge Cases and Risks
 
@@ -203,7 +215,7 @@ Icon Picker/
 6. **Wrong mode guess:** Steam and similar launchers hold both an exe and a library. The always-visible switch is the fix.
 7. **Unapplied changes:** a right-click while the app holds unapplied batch edits asks before replacing them.
 8. **Coexistence with the script:** the script skips icons the app made (they count as custom), and its `-Remove` removes the app's copy-mode icons (same marker). Both are intended.
-9. **Google Drive build output:** the project sits in Google Drive, which will sync `bin`/`obj` and can lock files mid-build. `bin`/`obj` stay out of git, and build output may need to be redirected outside Drive.
+9. **Google Drive build output:** the project sits in Google Drive, which would sync the build output and can lock files mid-build. A `.cargo/config.toml` ignored by git sends Rust's output elsewhere.
 
 ## Open Questions
 
@@ -229,5 +241,5 @@ None.
 11. **Git repositories**: the script skipped every folder holding `.git` as a code project. The app lists a repository like any folder in "Each subfolder", since a downloaded tool is often a git clone (`IvyOak Arranger` with `ArrangeTilesUI.exe` at its top). Deep search counts a repository only when its exe sits at its top, and icon search still skips repositories nested inside a folder: the exes deeper in a code project are build outputs.
 12. **Product names**: an exe whose product name (from its version information) equals the folder's name counts as partly named like the folder, so the main app can win when its file name doesn't say so (Mossworks-Plus's `MossMan.exe` over the sharper helpers `Start.exe` and `MiniDump.exe`). Only an exact match counts, since helpers often carry part of the app's name (`Start.exe` is "Mossworks").
 13. **Hidden folders** get no row in "Each subfolder": they hold tool-managed data, such as Google Drive's `.tmp.drivedownload` and `.tmp.driveupload`. The deep search still walks through them, since apps can sit under a hidden folder (`AppData\Local\Programs`), but a hidden folder never becomes a row itself.
-14. **SVG icons** are drawn with Svg.Skia rather than Windows' Direct2D (37 of 40 real SVGs right against 20), never load anything outside themselves, and rank with pictures; see [SVG Rendering](DOCUMENTATION/Docs/SVG%20Rendering.md).
+14. **SVG icons** are drawn with resvg, never load anything outside themselves, and rank with pictures; see [SVG Rendering](DOCUMENTATION/Docs/SVG%20Rendering.md).
 15. **Icon builder**: the My icons tab and the builder in the picker follow [Icon Builder](DOCUMENTATION/Archives/Icon%20Builder.md), with the differences listed at its top. Built icons are always copied into the folder, since Explorer can't point at an SVG or a recipe.

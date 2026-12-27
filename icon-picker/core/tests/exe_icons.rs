@@ -1,4 +1,4 @@
-//! Reading the icons inside executables, ported from the WinUI app's ExeIconExtractorTests.
+//! Reading the icons inside executables.
 
 mod common;
 

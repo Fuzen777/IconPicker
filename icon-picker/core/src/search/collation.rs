@@ -1,4 +1,4 @@
-//! Sorts names as the current app does: by the user's language, ignoring case, through the ICU library Windows ships.
+//! Sorts names by the user's language, ignoring case, through the ICU library Windows ships.
 
 use std::ptr;
 use std::sync::LazyLock;

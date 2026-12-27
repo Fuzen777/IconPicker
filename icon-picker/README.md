@@ -1,18 +1,16 @@
-# Icon Picker in Rust
+# Icon Picker's App
 
-The next version of Icon Picker, moving from WinUI to Rust and Tauri 2 (Koma `ICON-007`). It isn't the app people install yet: that one is in `../src`.
-
-Built so far: the window with its tabs, Home, Settings, Single and Batch with their icon picker, the libraries, My Icons with the icon builder, changing an exe's own icon with Patched Apps, the right-click entry, the installer, the portable zip and What's New. Not built yet: updating itself.
+The app itself, in Rust and Tauri 2. What it does is in [FEATURES](../FEATURES.md), its conventions in [AGENTS](../AGENTS.md).
 
 ## Layout
 
 | Folder | What it holds |
 | --- | --- |
 | `core` | Finding and ranking icons, SVGs, folder icons, shortcuts, exe icons, the clipboard, applying changes (elevated or not), settings and the data folder, without any UI. |
-| `core/tests` | The current app's tests, ported. They only change copies in temporary folders. |
+| `core/tests` | The core's tests. They only change copies in temporary folders. |
 | `src-tauri` | The window, its commands, starting and restarting. `session.rs` holds the open folder, whatever page shows, and `folder.rs` its commands and its search. `builder.rs` holds the two icon builders, My Icons' and the open folder's. |
 | `src` | The UI. `src/bindings` is generated from the Rust types by `cargo test`. |
-| `comparison` | Draws, extracts, searches and keeps data with both apps' code, to compare them. |
+| `assets` | The built-in icons, made by `..\Scripts\Build-FluentIconLibrary.ps1`, and their license. |
 | `smoke` | Drives the real window. |
 
 ## Commands
@@ -45,39 +43,8 @@ A build other than a release keeps its settings in `%LocalAppData%\Icon Picker D
 
 `python smoke/my_icons.py <the built exe>` drives My Icons and the builder with made-up icons: built-in icons, shapes, colors, sliders, saving, editing, duplicating, renaming and deleting, the question before unsaved changes are lost, simulated drops, Ctrl+V and copying, then Icons and Customize from a folder. It also times dragging and zooming a filled picture of 12 megapixels. `--screenshots <folder>` saves pictures.
 
-All need Python with Playwright and run one at a time. They run a copy of the exe with its own data, in a temporary folder beside it, and every folder they change is in there. Close the app first: a copy already open would take their launches.
+All need Python with Playwright, and .NET's `dotnet.exe` as a sample program to copy, and run one at a time. They run a copy of the exe with its own data, in a temporary folder beside it, and every folder they change is in there. Close the app first: a copy already open would take their launches.
 
 `python smoke/patched_apps.py <the built exe>` changes the icon of made-up apps, all copies of a signed exe in its temporary folder: the dialog's choices and warnings, a restore that gives back the exact original, an update followed by Reapply, a running exe, a missing one, and Forget. `--elevate` and `--screenshots <folder>` do the same as above.
 
-`python smoke/packages.py <a folder outside the repository>` builds a test version, then installs and uninstalls "Icon Picker Test", and has its portable copy replace v0.4.0. The first run takes several minutes, later ones about a minute. `--previous <folder>` uses a real copy of v0.4.0, which is only read and whose data is left out. `--screenshots <folder>` saves pictures. Delete the folder afterwards.
-
-## Comparison With the Current App
-
-The SVGs come from the PC the comparison runs on and aren't kept here. It needs a folder holding `all.txt`, one SVG's full path per line.
-
-1. `cargo run --release -p icon-picker-core --example compare -- svg <folder>/all.txt 256 <folder>/rust256`
-2. `dotnet run -c Release --project comparison/current-app -- svg <folder>/all.txt 256 <folder>/skia256`
-3. `python comparison/draw_with_edge.py <folder>/all.txt 256 <folder>/edge256`
-4. `python comparison/compare.py <folder> 256`
-
-Both programs also take:
-
-- `modules <list> <output>`, which writes a hash of every icon in the listed `.exe` and `.dll` files.
-- `folders <list> <output>`, which writes each listed folder's mode, rows and ranked candidates to `<output>.txt`, and the time each took to `<output>.tsv`. A folder written as `deep:<path>` gets the deep search. Nothing in the folders changes.
-- `rows <list> <output>`, which writes how Batch starts each row of the listed folders: the folder's icon, the icon predicted, the tick and the version folder warning. `deep:<path>` works here too.
-- `icons <list> <output>`, which writes the `.ico` each listed file gives a folder to the `<output>` folder.
-- `recipes <list> <output>`, which draws built icons at every size to `<output>.rgba`. Each line of the list is a file, a tab, then a style as `recipe.json` holds it.
-- `data <folder> <output>`, which writes everything a data folder holds.
-- `change <folder> <zip> <exe>`, which changes a data folder in every way the app does. `<zip>` is the app's `FluentIcons.zip`, and `<exe>` gets another icon.
-
-- `apply <folder> <copy or link> <file>` and `remove <folder>`, which change a folder's icon. Only give them test folders.
-
-The Rust program's `elevate <app> <jobs folder> <file> <folder>...` gives several folders an icon, first as the user, then through one elevated copy of the app.
-
-`python comparison/compare_exes.py <the Rust program> <the current app's program> <an empty folder> <an .ico> <exe>...` patches copies of exes with both programs' `exe` command and compares the files byte for byte. Each app also applies again and restores what the other patched. Then it ends the Rust program at 40 moments of a patch and checks that a whole exe is always there. The exes given are only read.
-
-Only give `change` a copy of a data folder and of an exe. To check that both apps read each other's files, change the copy with one program, then run `data` with both and compare. The current app also writes values it works out from a style, such as `ClampedScale`, which can be ignored. The Rust program's `move <folder> <new folder>` moves a copy as going portable does.
-
-The text outputs of `modules`, `folders` and `rows` can be compared as they are. Run each program twice before reading the times: the first one to open a folder waits for the disk.
-
-A drawing counts as different from Edge's when more than 2% of its pixels match neither Edge's pixel nor anything between that pixel's neighbors.
+`python smoke/packages.py <a folder outside the repository>` builds a test version, then installs and uninstalls "Icon Picker Test", and has its portable copy replace v0.4.0. The first run takes several minutes, later ones about a minute. `--previous <folder>` uses a real copy of v0.4.0 (its zip is on GitHub), which is only read and whose data is left out. `--screenshots <folder>` saves pictures. Delete the folder afterwards.

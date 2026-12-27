@@ -1,4 +1,4 @@
-//! Drawing built icons, the built-in set and My Icons, ported from the WinUI app's BuilderTests.
+//! Drawing built icons, the built-in set and My Icons.
 
 mod common;
 
@@ -752,7 +752,7 @@ fn damaged_built_in_set_is_empty() {
 
 #[test]
 fn shipped_built_in_set_has_every_icon_it_lists() {
-    let assets = Path::new(env!("CARGO_MANIFEST_DIR")).join(r"..\..\src\IconPicker.App\Assets");
+    let assets = Path::new(env!("CARGO_MANIFEST_DIR")).join(r"..\assets");
     let library = BuiltInLibrary::new(fs::read(assets.join("FluentIcons.zip")).unwrap());
 
     assert!(library.icons().len() > 2000);

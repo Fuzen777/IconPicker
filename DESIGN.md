@@ -3,7 +3,7 @@ type: Agent Instructions
 ---
 # Icon Picker Design Reference
 
-This file covers the Rust and Tauri version of Icon Picker, the one that replaces the WinUI app (Koma `ICON-007`). It holds the app's declarations and its own surfaces. Everything else follows the workspace's shared `DESIGN.md`, which isn't in this repository; where the two differ, this file wins.
+This file holds the app's declarations and its own surfaces. Everything else follows the workspace's shared `DESIGN.md`, which isn't in this repository; where the two differ, this file wins.
 
 The choices marked *as previewed* were shown in the clickable preview of 2026-12-25 and not commented on. They stand until Fuzen says otherwise.
 
@@ -62,7 +62,7 @@ The signature is close to the amber of warnings. A warning therefore always carr
 
 All of them are the values Tsundoku and Terminal Control Center use, except Active Fill and Accent: those apps mark a selection with their signature, where this one stays neutral as the shared file asks. Their light values are *as previewed*.
 
-The window is solid, without Mica: confirmed by Fuzen on 2026-12-25. The WinUI app has Mica.
+The window is solid, without Mica: confirmed by Fuzen on 2026-12-25.
 
 ### Status
 
@@ -98,7 +98,7 @@ A folder name too long for the room is cut short with an ellipsis. When a folder
 
 ## Pages
 
-Every page keeps the arrangement of parts it has in the WinUI app, described in [FEATURES](./FEATURES.md) (*as previewed*):
+What each page does is in [FEATURES](./FEATURES.md). Its parts are arranged like this (*as previewed*):
 
 - **Home**: the title and its sentence, the drop zone with Choose Folder, then the libraries.
 - **Single**: the folder's path with Library and Change Folder, the Single and Batch switch, then two columns: the current and new icons, the actions and the recent icons; a divider; the icons found.
@@ -128,7 +128,7 @@ Every page keeps the arrangement of parts it has in the WinUI app, described in 
 - Controls are 32 px high with 14 px text. The filters are 28 px high.
 - An icon tile is a card with an 8 px radius: the icon, its name and its size, with the kind (EXE, ICO, IMG…) as a badge in its top right corner: white on black at 60%, so it reads over any icon. The selected tile takes the Active state.
 - A setting not built yet has "Not Available Yet" in place of its control.
-- The primary buttons are Choose Folder, Apply, New Icon and Save to My Icons. My Icons has two on one page, one for each side of its divider, as the WinUI app does.
+- The primary buttons are Choose Folder, Apply, New Icon and Save to My Icons. My Icons has two on one page, one for each side of its divider.
 
 ---
 

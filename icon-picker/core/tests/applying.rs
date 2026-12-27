@@ -1,5 +1,4 @@
-//! Applying icons, ported from the WinUI app's ApplyingTests, FolderShortcutTests, SmallIconEnlargerTests and the
-//! conversion parts of IconImageTests and SvgCandidateTests.
+//! Applying icons, through shortcuts too, and turning pictures and small icons into what a folder gets.
 
 mod common;
 

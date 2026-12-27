@@ -1,4 +1,4 @@
-# Builds a release of the Rust app (icon-picker). In the output folder it leaves:
+# Builds a release of the app (icon-picker). In the output folder it leaves:
 #   IconPicker-<version>-setup.exe      the installer
 #   IconPicker-<version>-portable.zip   an "Icon Picker" folder: IconPicker.exe, the licenses and the file that marks a portable copy
 #   a .sha256 of each

@@ -1,5 +1,5 @@
 //! The app's data folder: `%LocalAppData%\Icon Picker`, or a `Data` folder next to the app when it is portable. Its files keep
-//! the WinUI app's formats exactly, so either app can open the folder.
+//! the WinUI app's formats exactly, so the data of 0.4.0 and earlier opens as it is.
 
 mod built_icons;
 mod error_log;

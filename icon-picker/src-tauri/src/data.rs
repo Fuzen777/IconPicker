@@ -22,7 +22,7 @@ use serde::Serialize;
 use ts_rs::TS;
 
 /// Microsoft's Fluent icons, which the app holds in itself.
-static BUILT_IN_ICONS: &[u8] = include_bytes!("../../../src/IconPicker.App/Assets/FluentIcons.zip");
+static BUILT_IN_ICONS: &[u8] = include_bytes!("../../assets/FluentIcons.zip");
 
 static APP_ICON: &[u8] = include_bytes!("../icons/icon.ico");
 

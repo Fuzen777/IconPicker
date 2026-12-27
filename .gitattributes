@@ -1,4 +1,4 @@
-# Windows line endings in every checkout: dotnet format (Scripts\Check.cmd) expects CRLF.
+# Windows line endings in every checkout.
 * text=auto eol=crlf
 *.ico binary
 *.png binary

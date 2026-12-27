@@ -7,7 +7,7 @@
 - **One window**: launching the app again while it is open hands the folder to the running window and brings it to the front.
 - **Mode detection**: a folder holding a game or app (a usable .exe directly in it, or in a bin-style or version subfolder such as `bin\x64` or `app-1.2.3`) opens in "Single"; a drive opens in "Batch" with Deep Search on; anything else opens in "Batch". The switch under the folder's path changes mode at any time. "Single" is unavailable for a drive, which can't take a folder icon.
 - **Shortcuts to folders**: dropping a shortcut to a folder, or passing one on the command line, opens its folder in "Single", with the shortcut named under the path. Apply gives the folder its icon and points the shortcut at it, since Explorer doesn't reliably show a folder's new icon on shortcuts made before it; Remove Icon takes both off (an icon given to the shortcut by hand from elsewhere stays).
-- **Folder tab**: the folder opened last gets a tab in the navigation pane, after My Icons, named after it (its full path on hover). Visiting Home, My Icons or Settings keeps it exactly as it was: search results, ticks, icons picked by hand, the selected row, and a search still running. The tab or Back returns to it. Opening another folder replaces it, and Back no longer leads to the old one. It lasts until the app closes.
+- **Folder tab**: the folder opened last gets a tab in the title bar, after Patched Apps, named after it (its full path on hover). Visiting Home, My Icons or Settings keeps it exactly as it was: search results, ticks, icons picked by hand, the selected row, and a search still running. The tab or Back returns to it. Opening another folder replaces it, and Back no longer leads to the old one. It lasts until the app closes.
 - **Unapplied picks**: opening another folder, switching mode or turning Deep Search on or off after picking an icon or ticking a folder by hand asks before discarding it, as long as something is still ticked to apply or remove. The question names the folder when it isn't on screen.
 
 ## Single
@@ -69,7 +69,7 @@
 - **Backups**: every patch first saves the exe's original main icon in the data folder's `Patched apps` (a few KB). **Keep a Full Copy of the Exe**, unticked by default and showing the exe's size, also keeps a copy of the whole original exe. Patching an exe again keeps the original saved the first time.
 - **Admin rights**: asked for only when Windows refuses the change (an exe in Program Files), through the same short-lived elevated copy of the app as Retry as Admin. The exe is changed on a copy beside it, then swapped in with its permissions and attributes kept, so it is never left half-written.
 - **Icon cache**: after a change Explorer is told to redraw and Windows' icon cache is refreshed; the result offers Restart Explorer for an icon that still shows the old one.
-- **Patched Apps**: a page in the navigation listing every patched exe with its current icon, path, when it was patched and what restoring gives back.
+- **Patched Apps**: a tab listing every patched exe with its current icon, path, when it was patched and what restoring gives back.
   - **Restore Original** puts back the full copy when one was kept (the exact original file, signature included), otherwise the saved icon (the file then differs from the original and stays unsigned), and takes the exe off the list.
   - **Changed since patching**: an exe an update replaced shows so, can't be restored (that would undo the update's icon with an old one, or bring back the old version), and offers **Reapply**, which saves the new version's original and patches it again.
   - **Open Folder**, and **Forget** (asked first), which deletes what was saved for the exe and leaves the exe as it is. A deleted exe shows as gone and can only be forgotten.
@@ -84,7 +84,7 @@
   - **Icon Size**: how much of the background the glyph fills, from 40 to 100%, with a natural size for each shape until the slider is moved. The mouse wheel over the slider or the large preview moves it by 5%, and a right-click puts back the shape's natural size.
   - **Fill Shape**: on a square, rounded square or circle, the glyph covers the whole shape and is clipped to it, cropped and centered, keeping its proportions; a picture's transparent margins don't count. Icon Size becomes **Zoom**, from 100% (just covering the shape) to 300%, with the same wheel steps and a right-click back to 100%. Dragging the large preview (under a move cursor) moves the glyph within the shape, never far enough to leave a gap, a double-click or right-click on it centers it again, and the mouse wheel over it zooms by 5% steps toward the pointer, keeping the part under it in place; every size of the icon keeps that position. Zooming out pulls it back in if needed, and another glyph starts centered.
   - **Outline**: on a square, rounded square or circle, an outline in its own color, from 0 (none) to 10% of the icon's size, drawn over the glyph inside the shape's edge, so it also frames a filled picture. The mouse wheel over its slider moves it by 0.5%, and a right-click turns it off.
-  - **Colors**: preset swatches, the last 8 colors used on a saved or applied icon, and Windows' color picker.
+  - **Colors**: preset swatches, the last 8 colors used on a saved or applied icon, and a color panel with a field for hex codes.
   - **Name**: the source's name until another is typed.
   - Every size of the finished icon is drawn afresh, so 16 px stays sharp.
 - **Built-In Icons**: Microsoft's Fluent UI System Icons, 2,977 of them in regular and filled, searchable by name, description and Microsoft's keywords, and drawn in the theme's text color.
@@ -105,23 +105,15 @@
 - **Theme**: Use Windows Setting (default, following Windows when it switches between light and dark), Light or Dark, applied at once to the window, its dialogs and lists, and the window frame.
 - **Icon Target**: Copy into the Folder, or Link to the File.
 - **Right-Click Entry**: turns on "Pick Folder Icon…" when right-clicking a folder, the empty space inside one, or a drive (under "Show more options" on Windows 11), opening the app on that folder. When the entry opens another copy of the app (an older install, a build folder), "Use This Copy" points it here.
-- **Keep Data with the App (Portable)**: off by default, with settings and saved icons in `%LocalAppData%\Icon Picker`. Turned on, they move to a `Data` folder next to IconPicker.exe, so the app can be carried with its data; turned off, they move back. Either way the app asks, moves the data and restarts in Settings, and says so if the move failed. Unavailable when the app's folder can't be written to, as in Program Files. A copy whose folder holds a `Data` folder starts portable.
+- **Keep Data Beside App**: whether settings and saved icons are in a `data` folder next to IconPicker.exe, so the app can be carried with its data (a portable copy starts this way), or in `%LocalAppData%\Icon Picker` (an installed one does). Changing it asks first, moves the data and restarts in Settings, and says so if the move failed. Unavailable when the app's folder can't be written to, as in Program Files. Open Folder shows the folder in use.
 - **Restart Explorer**: restarts this session's Explorer after a confirmation, so it redraws icons it has cached.
-- **About**: the app's version.
+- **About**: the app's version, What's New, and new versions: they are looked for on GitHub, downloaded, checked and installed from here, asking first when picks or an unsaved icon would be lost.
 - **Window**: its size, position and maximized state are remembered.
 
 ## Installing
 
-- **Release zip**: each GitHub release has `IconPicker-<version>-win-x64.zip`, an `Icon Picker` folder to extract anywhere and run, with nothing installed; extracting a newer one over it updates it. Its top holds only `IconPicker.exe` (a small launcher), the licences and, when portable, `Data`; the app and its runtime sit in `lib`.
-- **Its own folder icon**: the first time a release copy starts in a folder, that folder gets the app's icon, unless it already has one. Once per location, so an icon removed or replaced by hand stays that way; a folder Windows won't let it write to (such as Program Files) is left as it is.
-- **Scripts\Install.cmd** publishes the app to `%LocalAppData%\Programs\Icon Picker` and adds a Start menu shortcut; run it again to update.
-- **Scripts\Uninstall.cmd** removes the right-click entry, the shortcut and the install folder; settings, saved icons (moved back to `%LocalAppData%` when kept next to the app) and the icons given to folders are kept.
-
-### Next Version
-
-Built in the Rust version (`icon-picker`), and not released yet:
-
 - **Installer**: `IconPicker-<version>-setup.exe` installs for the current user in `%LocalAppData%\Programs\Icon Picker`, without administrator rights, with Start menu and desktop shortcuts. It never installs into the folder that holds the settings. Uninstalling removes the app, its shortcuts and its own right-click entry, and keeps settings and saved icons.
-- **Portable zip**: `IconPicker-<version>-portable.zip`, an `Icon Picker` folder to extract anywhere. Extracted over v0.4.0, it replaces it, removes the old `lib` folder at its first start and keeps `Data`.
+- **Portable zip**: `IconPicker-<version>-portable.zip`, an `Icon Picker` folder to extract anywhere and run, with nothing installed; extracting a newer one over it updates it. Extracted over v0.4.0 or earlier, it replaces that version, removes its `lib` folder at its first start and keeps its data.
+- **Its own folder icon**: the first time a release copy starts in a folder, that folder gets the app's icon, unless it already has one. Once per location, so an icon removed or replaced by hand stays that way; a folder Windows won't let it write to (such as Program Files) is left as it is.
 - **Right-click entry after an update**: an entry that opened the version replaced, or a copy that is gone, opens this one from its next start. One that opens another copy still there is left alone.
 - **What's New**: opens once after an update, with what changed since the version before. Settings can turn that off, and opens every version's changes at any time.

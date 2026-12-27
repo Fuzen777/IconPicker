@@ -1,5 +1,4 @@
-//! Batch's rows: their starting ticks, the filters, Select All, and what Apply and Remove Icons act on. The WinUI app has no
-//! tests for this part.
+//! Batch's rows: their starting ticks, the filters, Select All, and what Apply and Remove Icons act on.
 
 mod common;
 

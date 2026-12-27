@@ -36,7 +36,9 @@ def build(folder: Path) -> None:
         return
     settings = folder / "test.json"
     identifier = "io.github.fuzen777.icon-picker-test"
-    settings.write_text(json.dumps({"productName": NAME, "version": VERSION, "identifier": identifier}))
+    # The updater's own files are signed with a key only the release workflow has.
+    unsigned = {"createUpdaterArtifacts": False}
+    settings.write_text(json.dumps({"productName": NAME, "version": VERSION, "identifier": identifier, "bundle": unsigned}))
     command = ["pwsh", "-NoProfile", "-File", ROOT / "Scripts" / "Package-App.ps1", "-OutputFolder", folder]
     subprocess.run([*command, "-TestConfig", settings], check=True)
 
@@ -152,7 +154,7 @@ def check_portable(app: TestCopy, playwright: Playwright, archive_file: Path, sh
     page.wait_for_selector("[role=dialog]", state="detached")
     wait_until(lambda: f'"LastSeenVersion": "{VERSION}"' in (data / "settings.json").read_text("utf-8-sig"), "the changes seen")
     close(app, page)
-    kept = {".portable.txt", "Data", "IconPicker.exe", "LICENSE.txt", "THIRD-PARTY-NOTICES.md", "desktop.ini", "folder-icon.ico"}
+    kept = {".meta.json", "data", "IconPicker.exe", "LICENSE.txt", "THIRD-PARTY-NOTICES.md", "desktop.ini", "folder-icon.ico"}
     assert {path.name for path in root.iterdir()} <= kept, list(root.iterdir())
     print("what's new: opens once after an update, and stays open under someone typing")
 
