@@ -4,7 +4,7 @@ Icon Picker gives Windows folders a proper icon. Point it at a game or app folde
 
 It's a small Windows app, installed or portable, made with Rust and [Tauri](https://tauri.app).
 
-<img width="2047" height="1556" alt="Clipboard Image" src="https://github.com/user-attachments/assets/9c01ce54-eeab-4fb3-a569-fcf54f6e064b" />
+![Batch mode on a folder of games: each game with its current icon and the one it would get, and every icon found in the selected game](DOCUMENTATION/Images/Batch.png)
 
 ## Features
 

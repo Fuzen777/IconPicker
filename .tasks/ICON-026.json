@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "id": "ICON-026",
+  "aliases": [],
+  "title": "Replace the README Screenshot and Update Shared Docs for the Rust App",
+  "description": "The README's screenshot shows the old WinUI look, and three shared docs still call Icon Picker a WinUI app.\n\n- Take a new screenshot of Batch from the development build, with made-up sample folders, and link it in the README with a real alt text.\n- In the workspace's `DESIGN.md`, `Shared Notifications.md` and `Shared Whats New.md`, describe Icon Picker as the Rust and Tauri 2 app it is now, using `@fuzen/ui`.",
+  "type": "docs",
+  "status": "done",
+  "priority": 5,
+  "labels": [],
+  "order": 1000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [
+    {
+      "id": "ba5467c5-b8ba-4087-8fb3-3a919ab1f199",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "- The README now shows `DOCUMENTATION/Images/Batch.png`, kept in the repository: Batch in the light theme, taken from the 0.5.2 development build on a hidden desktop with its own data folder. The 15 games are made up, with icons drawn from the built-in Fluent icons. The picture was checked at full size and has no metadata. No other doc used the old one.\n- The workspace's `DESIGN.md`, `Shared Notifications.md` and `Shared Whats New.md` now describe the Tauri app and its use of `@fuzen/ui`. `DESIGN.md` also lists Folder Amber.\n- `DESIGN.md`'s general rules for native Windows apps stay, since they never named Icon Picker. No app in the workspace uses WinUI now.",
+      "created_at": "2026-12-27T09:36:28Z",
+      "updated_at": "2026-12-27T09:36:28Z"
+    }
+  ],
+  "template": "docs",
+  "include_in_changelog": false,
+  "created_at": "2026-12-27T09:29:11Z",
+  "updated_at": "2026-12-27T09:36:28Z",
+  "closed_at": "2026-12-27T09:36:28Z"
+}
