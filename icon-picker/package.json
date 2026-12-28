@@ -1,7 +1,7 @@
 {
   "name": "icon-picker",
   "private": true,
-  "version": "0.5.2",
+  "version": "0.5.3",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -10,7 +10,7 @@
     "tauri": "tauri"
   },
   "dependencies": {
-    "@fuzen/ui": "https://github.com/Fuzen777/Fuzen-Kit/releases/download/v0.9.2/fuzen-ui-0.9.2.tgz",
+    "@fuzen/ui": "https://github.com/Fuzen777/Fuzen-Kit/releases/download/v0.10.0/fuzen-ui-0.10.0.tgz",
     "@tauri-apps/api": "^2.13.0",
     "lucide-react": "^1.96.0",
     "react": "^19.1.0",
