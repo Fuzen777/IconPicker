@@ -4,14 +4,17 @@ type SegmentedControlProps<Value extends string> = {
   value: Value | null
   options: readonly { value: Value; label: string; isDisabled?: boolean }[]
   onChange: (value: Value) => void
+  "aria-describedby"?: string
 }
 
 /** A few options side by side, one of them chosen. */
-export function SegmentedControl<Value extends string>({ label, value, options, onChange }: SegmentedControlProps<Value>) {
+export function SegmentedControl<Value extends string>(props: SegmentedControlProps<Value>) {
+  const { label, value, options, onChange } = props
   return (
     <div
       role="group"
       aria-label={label}
+      aria-describedby={props["aria-describedby"]}
       className="flex h-8 w-fit shrink-0 gap-0.5 rounded-lg border border-line bg-control p-0.5"
     >
       {options.map((option) => (

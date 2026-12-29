@@ -16,7 +16,7 @@ from pathlib import Path
 
 from playwright.sync_api import Page, Playwright, sync_playwright
 
-from app import TITLE, App, drag, wait_for_script, wait_until
+from app import TITLE, App, choose, drag, is_chosen, wait_for_script, wait_until
 
 TIME_LIMIT = 180
 VERSION = json.loads((Path(__file__).parents[1] / "package.json").read_text("utf-8"))["version"]
@@ -127,8 +127,8 @@ def main() -> None:
             shoot(page, "home-dark")
             page.click("[aria-label=Settings]")
             shoot(page, "settings-dark")
-            page.select_option("select >> nth=0", "Light")
-            page.select_option("select >> nth=1", "link")
+            choose(page, "Theme", "Light")
+            choose(page, "Icon Target", "Link")
             assert background(page) == "rgb(243, 243, 243)"
             wait_until(lambda: settings(app.data)["IconTarget"] == "Link", "the settings to be saved")
             shoot(page, "settings-light")
@@ -148,7 +148,7 @@ def main() -> None:
             assert page.inner_text("nav [aria-current]") == "Some Game"
             assert background(page) == "rgb(243, 243, 243)" and place() == before, (place(), before)
             page.click("[aria-label=Settings]")
-            assert page.input_value("select >> nth=1") == "link"
+            assert is_chosen(page, "Icon Target", "Link")
             print("restart: theme, icon target and the window's place are back; a folder on the command line opens")
 
             app.start(f'"{other}"', debugged=False)
@@ -172,7 +172,7 @@ def main() -> None:
             page.wait_for_selector("[role=alertdialog]", state="detached")
             print("second launch: opens its folder here, brings the window back without one, and says when it's missing")
 
-            page.select_option("select >> nth=0", "System")
+            choose(page, "Theme", "Windows")
             for scheme, color in (("dark", "rgb(32, 32, 32)"), ("light", "rgb(243, 243, 243)"), ("dark", "rgb(32, 32, 32)")):
                 page.emulate_media(color_scheme=scheme)
                 assert background(page) == color

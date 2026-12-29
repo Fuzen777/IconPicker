@@ -142,6 +142,16 @@ def invoke(page: Page, command: str, **arguments):
     )
 
 
+def choose(page: Page, setting: str, option: str) -> None:
+    """Picks an option of a setting shown as a segmented control."""
+    page.get_by_role("group", name=setting, exact=True).get_by_role("button", name=option, exact=True).click()
+
+
+def is_chosen(page: Page, setting: str, option: str) -> bool:
+    button = page.get_by_role("group", name=setting, exact=True).get_by_role("button", name=option, exact=True)
+    return button.get_attribute("aria-pressed") == "true"
+
+
 def drag(page: Page, event: str, paths: list[Path], y: float = 300, x: float = 300) -> None:
     """What Tauri tells the page about a drag, without the mouse. `event` is enter, over, drop or leave."""
     scale = page.evaluate("devicePixelRatio")

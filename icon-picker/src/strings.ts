@@ -373,11 +373,11 @@ export const strings = {
   settings: {
     theme: "Theme",
     themeDescription: "Light, dark, or the same as Windows.",
-    themes: { System: "Use Windows Setting", Light: "Light", Dark: "Dark" } satisfies Record<AppTheme, string>,
+    themes: { System: "Windows", Light: "Light", Dark: "Dark" } satisfies Record<AppTheme, string>,
     iconTarget: "Icon Target",
     iconTargetDescription:
       "When the icon comes from an .exe or .ico inside the folder. A copy survives updates that rename or move the file; a link adds no file. Pictures and files from elsewhere are always copied.",
-    iconTargets: { copy: "Copy into the Folder", link: "Link to the File" } satisfies Record<IconTarget, string>,
+    iconTargets: { copy: "Copy", link: "Link" } satisfies Record<IconTarget, string>,
     rightClickEntry: "Right-Click Entry",
     useThisCopy: "Use This Copy",
     rightClickEntryElsewhere: (program: string) => `The entry opens another copy of Icon Picker: ${program}`,

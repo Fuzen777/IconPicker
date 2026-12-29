@@ -20,7 +20,7 @@ from pathlib import Path
 
 from playwright.sync_api import Page, Playwright, sync_playwright
 
-from app import App, delete_registry_key, powershell, wait_until
+from app import App, choose, delete_registry_key, is_chosen, powershell, wait_until
 
 TIME_LIMIT = 200
 VERSION = "0.4.1"
@@ -88,7 +88,7 @@ def check_installer(app: TestCopy, playwright: Playwright, setup: Path, shoot) -
     page = app.connect(playwright)
     page.click("[aria-label=Settings]")
     page.get_by_role("checkbox", name="Right-Click Entry").click()
-    page.select_option("select >> nth=0", "Dark")
+    choose(page, "Theme", "Dark")
     own = [f'"{app.program}" "%V"'] * 3
     wait_until(lambda: app.entry_commands(ENTRY) == own, "the entry")
     wait_until(lambda: (INSTALLED / "desktop.ini").exists(), "the folder's icon")
@@ -101,7 +101,7 @@ def check_installer(app: TestCopy, playwright: Playwright, setup: Path, shoot) -
     app.start()
     page = app.connect(playwright)
     page.click("[aria-label=Settings]")
-    assert page.input_value("select >> nth=0") == "Dark"
+    assert is_chosen(page, "Theme", "Dark")
     close(app, page)
     print("installed over itself: settings, entry and the folder's icon are kept")
 

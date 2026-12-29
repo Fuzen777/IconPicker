@@ -20,7 +20,7 @@ from pathlib import Path
 
 from playwright.sync_api import Page, sync_playwright
 
-from app import TITLE, App, drag, invoke, make_library, open_folder, title, wait_for_script, wait_until
+from app import TITLE, App, choose, drag, invoke, make_library, open_folder, title, wait_for_script, wait_until
 from clipboard import CF_UNICODETEXT, paste, paste_files, read_clipboard_text
 
 TIME_LIMIT = 240
@@ -225,7 +225,7 @@ class Checks:
         page = self.page
         page.click("[role=option] >> text=cover.png")
         page.click("[aria-label=Settings]")
-        page.select_option("select >> nth=1", "link")
+        choose(page, "Icon Target", "Link")
         page.click("[aria-label=Back]")
         assert picked(page) == "cover.png"
         page.click("[role=option] >> text=GameB.exe")
@@ -240,7 +240,7 @@ class Checks:
         page.wait_for_selector("text=This Link Will Break at the Next Update")
         self.shoot("version-folder")
         page.click("[aria-label=Settings]")
-        page.select_option("select >> nth=1", "copy")
+        choose(page, "Icon Target", "Copy")
         page.click("[aria-label=Back]")
         page.wait_for_selector("text=This Link Will Break at the Next Update", state="detached")
         print("version folder: a link into it warns, a copy doesn't")

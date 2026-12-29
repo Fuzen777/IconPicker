@@ -102,8 +102,8 @@
 
 ## Settings
 
-- **Theme**: Use Windows Setting (default, following Windows when it switches between light and dark), Light or Dark, applied at once to the window, its dialogs and lists, and the window frame.
-- **Icon Target**: Copy into the Folder, or Link to the File.
+- **Theme**: Windows (default, following Windows when it switches between light and dark), Light or Dark, applied at once to the window, its dialogs and lists, and the window frame.
+- **Icon Target**: Copy (into the folder), or Link (to the file).
 - **Right-Click Entry**: turns on "Pick Folder Icon…" when right-clicking a folder, the empty space inside one, or a drive (under "Show more options" on Windows 11), opening the app on that folder. When the entry opens another copy of the app (an older install, a build folder), "Use This Copy" points it here.
 - **Keep Data Beside App**: whether settings and saved icons are in a `data` folder next to IconPicker.exe, so the app can be carried with its data (a portable copy starts this way), or in `%LocalAppData%\Icon Picker` (an installed one does). Changing it asks first, moves the data and restarts in Settings, and says so if the move failed. Unavailable when the app's folder can't be written to, as in Program Files. Open Folder shows the folder in use.
 - **Restart Explorer**: restarts this session's Explorer after a confirmation, so it redraws icons it has cached.

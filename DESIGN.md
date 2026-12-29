@@ -122,7 +122,7 @@ What each page does is in [FEATURES](./FEATURES.md). Its parts are arranged like
 ### Controls
 
 - On/off switches become checkboxes: Deep Search, Right-Click Entry and Keep Data with the App (*as previewed*).
-- Single and Batch are a segmented control. Batch's filters are pill-shaped toggles.
+- Single and Batch are a segmented control, and so are Theme and Icon Target in Settings. Batch's filters are pill-shaped toggles.
 - A slider has its name over its left end and its value over its right end. The wheel moves it by a step, and a right-click puts it back.
 - A color button shows its color and opens a panel: the presets, the last ones used, any color, and its hex value.
 - Controls are 32 px high with 14 px text. The filters are 28 px high.

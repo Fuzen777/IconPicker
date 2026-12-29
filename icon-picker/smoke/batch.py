@@ -19,7 +19,7 @@ from pathlib import Path
 
 from playwright.sync_api import Locator, Page, sync_playwright
 
-from app import App, drag, invoke, make_library, make_narrow, open_folder, title, wait_for_script, wait_until
+from app import App, choose, drag, invoke, make_library, make_narrow, open_folder, title, wait_for_script, wait_until
 from clipboard import paste_files, read_clipboard_text
 
 TIME_LIMIT = 300
@@ -290,12 +290,12 @@ class Checks:
         assert GAME_IN_STEAM in names and "Empty" not in names, names
         self.shoot("deep")
         page.click("[aria-label=Settings]")
-        page.select_option("select >> nth=1", "link")
+        choose(page, "Icon Target", "Link")
         page.click("[aria-label=Back]")
         page.wait_for_selector("[role=gridcell][aria-label^='This link will break']")
         self.shoot("link")
         page.click("[aria-label=Settings]")
-        page.select_option("select >> nth=1", "copy")
+        choose(page, "Icon Target", "Copy")
         page.click("[aria-label=Back]")
         page.wait_for_selector("[role=gridcell][aria-label^='This link will break']", state="detached")
         page.click("main button >> text=Single")
@@ -418,7 +418,7 @@ class Checks:
 
     def looks(self) -> None:
         page = self.page
-        page.select_option("select >> nth=0", "Light")
+        choose(page, "Theme", "Light")
         open_folder(page, self.library)
         self.wait_for_search()
         self.row("GameB").click()
@@ -431,7 +431,7 @@ class Checks:
         self.shoot("narrow-light")
         page.emulate_media(color_scheme="dark")
         page.click("[aria-label=Settings]")
-        page.select_option("select >> nth=0", "Dark")
+        choose(page, "Theme", "Dark")
         page.click("[aria-label=Back]")
         self.shoot("narrow-dark")
         print("looks: light, dark and narrow")

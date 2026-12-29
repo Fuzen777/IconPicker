@@ -21,14 +21,12 @@ import { Button } from "./Button"
 import { Checkbox } from "./Checkbox"
 import type { DialogContent } from "./Dialog"
 import { LibraryList } from "./LibraryList"
-import { Select } from "./Select"
+import { SegmentedControl } from "./SegmentedControl"
 import { strings } from "./strings"
 import { useLibraries } from "./useLibraries"
 import { useRestartExplorer } from "./useRestartExplorer"
 
 const text = strings.settings
-
-const SELECT_WIDTH = "w-[200px] shrink-0"
 
 function optionsOf<Value extends string>(labels: Record<Value, string>) {
   return Object.entries<string>(labels).map(([value, label]) => ({ value: value as Value, label }))
@@ -78,9 +76,9 @@ export function SettingsPage({
         <h1 className="mb-1 text-xl font-semibold">{strings.navigation.settings}</h1>
         <SettingCard icon={SunMoon} name={text.theme} description={text.themeDescription}>
           {(names) => (
-            <Select
-              {...names}
-              className={SELECT_WIDTH}
+            <SegmentedControl
+              label={text.theme}
+              aria-describedby={names["aria-describedby"]}
               options={optionsOf(text.themes)}
               value={settings.theme}
               onChange={onThemeChange}
@@ -89,9 +87,9 @@ export function SettingsPage({
         </SettingCard>
         <SettingCard icon={Link} name={text.iconTarget} description={text.iconTargetDescription}>
           {(names) => (
-            <Select
-              {...names}
-              className={SELECT_WIDTH}
+            <SegmentedControl
+              label={text.iconTarget}
+              aria-describedby={names["aria-describedby"]}
               options={optionsOf(text.iconTargets)}
               value={settings.iconTarget}
               onChange={onIconTargetChange}
