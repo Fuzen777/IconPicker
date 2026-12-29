@@ -11,6 +11,7 @@ const folders = (count: number) => (count === 1 ? "1 folder" : `${count} folders
 /** Every piece of UI text. Labels are Title Case; sentences are sentence case (workspace DESIGN.md → Copy). */
 export const strings = {
   appName: "Icon Picker",
+  devAppName: "Icon Picker Dev",
   cancel: "Cancel",
   ok: "OK",
   dismiss: "Dismiss",

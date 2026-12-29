@@ -142,7 +142,7 @@ export function SettingsPage({
         </SettingCard>
         <div className="mt-1 flex flex-col gap-2">
           <WhatsNewAboutCard
-            appName={strings.appName}
+            appName={settings.isDev ? strings.devAppName : strings.appName}
             appIcon={<img src={appIcon} alt="" draggable={false} className="size-8 rounded-md" />}
             version={settings.version}
             autoOpen={settings.showsWhatsNew}

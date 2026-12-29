@@ -1,6 +1,7 @@
 import { type ReactNode, useSyncExternalStore } from "react"
 import { ThemeButton, TitleBar } from "@fuzen/ui/tauri/react"
 import { AppWindow, ArrowLeft, Folder, House, Palette, Settings, type LucideIcon } from "lucide-react"
+import devIcon from "../src-tauri/icons/dev/128x128.png"
 import appIcon from "../src-tauri/icons/icon.png"
 import type { AppTheme } from "./bindings/AppTheme"
 import { IconButton } from "./Button"
@@ -39,6 +40,7 @@ type AppTitleBarProps = {
   onNavigate: (page: Page) => void
   onThemeChange: (theme: AppTheme) => void
   updaterButton?: ReactNode
+  isDev: boolean
 }
 
 export function AppTitleBar(props: AppTitleBarProps) {
@@ -57,8 +59,9 @@ export function AppTitleBar(props: AppTitleBarProps) {
             onClick={props.onBack}
           />
           <div data-tauri-drag-region className="flex shrink-0 items-center gap-2 pr-3 pl-1 font-semibold">
-            <img data-tauri-drag-region src={appIcon} alt="" draggable={false} className="size-5" />
+            <img data-tauri-drag-region src={props.isDev ? devIcon : appIcon} alt="" draggable={false} className="size-5" />
             <span data-tauri-drag-region>{strings.appName}</span>
+            {props.isDev && <span data-tauri-drag-region className="fui-dev-pill">Dev</span>}
           </div>
           <nav data-tauri-drag-region aria-label={strings.navigation.label} className="flex h-full min-w-0">
             {pages.map(({ page, icon, label }) => (

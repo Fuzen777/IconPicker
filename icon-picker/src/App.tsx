@@ -491,7 +491,7 @@ export function App({ start }: { start: Start }) {
         onMoveData={handleMoveData}
         dataMoveError={dataMoveError}
         updater={
-          updater.snapshot
+          updater.snapshot && !settings.isDev
             ? {
                 snapshot: updater.snapshot,
                 idleActivityDetail: "unsaved icons or picks",
@@ -529,8 +529,9 @@ export function App({ start }: { start: Start }) {
         onBack={() => void navigate(goBack)}
         onNavigate={(next) => void navigate((navigation) => goTo(navigation, next))}
         onThemeChange={changeTheme}
+        isDev={settings.isDev}
         updaterButton={
-          updater.snapshot ? (
+          updater.snapshot && !settings.isDev ? (
             <TitleBarUpdateButton
               snapshot={updater.snapshot}
               onClick={() => {

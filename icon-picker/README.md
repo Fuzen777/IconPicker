@@ -20,8 +20,8 @@ Run in this folder.
 | Command | What it does |
 | --- | --- |
 | `npm install` | Gets the UI's packages. |
-| `npm run tauri dev` | Runs the app. |
-| `npm run tauri build` | Builds it into Cargo's `target\release`, as Icon Picker Development. |
+| `..\Scripts\Dev.cmd` | Runs Icon Picker Dev, reloading as you change it. |
+| `npm run build:dev` | Builds Icon Picker Dev into Cargo's `target\release`. |
 | `..\Scripts\Package-App.ps1 -OutputFolder <folder>` | Builds the release's installer and portable zip. Publishes nothing. |
 | `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test --workspace` | Check the Rust side. |
 | `npm run check` | Checks the UI's types and lint, and runs its tests. |
@@ -31,7 +31,7 @@ A `.cargo\config.toml` in the repository's root, ignored by git, can set `target
 
 ## Data Folder
 
-A build other than a release keeps its settings in `%LocalAppData%\Icon Picker Development`, apart from the installed app's. Set `ICON_PICKER_APP_DATA` to a folder to use that one instead.
+Icon Picker Dev keeps its settings in `%LocalAppData%\Icon Picker Dev`, apart from the installed app's. A plain `npm run tauri build` makes the daily app, which uses the real ones. Set `ICON_PICKER_APP_DATA` to a folder to use that one instead.
 
 ## Real Window Tests
 

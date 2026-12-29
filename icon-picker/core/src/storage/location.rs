@@ -41,7 +41,7 @@ pub struct DataLocation {
 }
 
 impl DataLocation {
-    /// The location the app called `app_name` uses. A development build has another name than the released app, whose data it
+    /// The location the app called `app_name` uses. Icon Picker Dev has another name than the released app, whose data it
     /// must leave alone.
     pub fn of_this_app(app_name: &str) -> io::Result<Self> {
         let program = std::env::current_exe()?;

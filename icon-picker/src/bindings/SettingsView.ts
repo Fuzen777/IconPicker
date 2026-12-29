@@ -4,7 +4,11 @@ import type { IconTarget } from "./IconTarget";
 import type { RightClickEntryState } from "./RightClickEntryState";
 import type { UpdateMode } from "./UpdateMode";
 
-export type SettingsView = { version: string, theme: AppTheme, iconTarget: IconTarget, 
+export type SettingsView = { version: string, 
+/**
+ * Icon Picker Dev, which never updates itself.
+ */
+isDev: boolean, theme: AppTheme, iconTarget: IconTarget, 
 /**
  * The width of the column beside Single's picker.
  */

@@ -37,6 +37,9 @@ use session::Session;
 use thumbnails::ThumbnailQueue;
 use window::WindowState;
 
+/// Whether this is Icon Picker Dev, which runs beside the daily app with its own data and right-click entry.
+pub const IS_DEV_BUILD: bool = tauri_plugin_fuzen_dev::is_dev_build!();
+
 /// Tells the page that a launch asked for a folder, which it then takes with `take_requested_folder`.
 const FOLDER_REQUESTED: &str = "folder-requested";
 
@@ -67,7 +70,7 @@ fn set_unsaved_work(state: State<'_, UnsavedWork>, has_unsaved: bool) {
     state.0.store(has_unsaved, Ordering::SeqCst);
 }
 
-/// The app's own name, which also names its data folder and its right-click entry. A development build has another.
+/// The app's own name, which also names its data folder and its right-click entry. Icon Picker Dev has another.
 fn app_name(config: &Config) -> &str {
     let name = config.product_name.as_deref();
     name.expect("tauri.conf.json names the app")
@@ -158,7 +161,8 @@ pub fn run() -> ExitCode {
             Err(_) => ExitCode::FAILURE,
         };
     }
-    let context = tauri::generate_context!();
+    let mut context = tauri::generate_context!();
+    tauri_plugin_fuzen_dev::apply_channel(&mut context, IS_DEV_BUILD);
     let result = match request {
         LaunchRequest::BeforeUninstall => clean_up_outside(app_name(context.config())),
         LaunchRequest::TurnOnRightClickEntry => {
@@ -206,9 +210,7 @@ fn open_window(
     }
 
     let app_name = app_name(context.config());
-    if !cfg!(debug_assertions)
-        && let Ok(initial_loc) = DataLocation::of_this_app(app_name)
-    {
+    if !IS_DEV_BUILD && let Ok(initial_loc) = DataLocation::of_this_app(app_name) {
         let _ = DataLocation::migrate_legacy_layout(initial_loc.app_root());
     }
 
@@ -237,9 +239,7 @@ fn open_window(
         companion_paths: companion_paths.clone(),
         ..PortableSwapConfig::default()
     };
-    if !cfg!(debug_assertions)
-        && let Ok(exe_path) = std::env::current_exe()
-    {
+    if !IS_DEV_BUILD && let Ok(exe_path) = std::env::current_exe() {
         let updates_dir = location.folder().join("updates");
         let copy_kind =
             detect_copy_kind(location.app_root(), &[DEFAULT_PORTABLE_MARKER.to_string()]);
@@ -267,13 +267,18 @@ fn open_window(
     let initial_mode = map_update_mode(data.settings().current().update_mode);
     failure::watch_panics(data.log.clone());
     data.repair_right_click_entry();
+    if IS_DEV_BUILD {
+        // What Icon Picker Dev was called before. Its entry would open a program that is no longer built.
+        let _ = RightClickEntry::of_this_app("Icon Picker Development", data.location.app_root())
+            .and_then(|entry| entry.turn_off());
+    }
 
     let busy_flag = Arc::new(AtomicBool::new(false));
     let busy_check_flag = Arc::clone(&busy_flag);
     let exit_app_handle: Arc<Mutex<Option<AppHandle>>> = Arc::new(Mutex::new(None));
     let exit_app_handle_setup = Arc::clone(&exit_app_handle);
 
-    let builder = tauri::Builder::default()
+    let mut builder = tauri::Builder::default()
         // First, so a second launch goes no further than handing its folder over.
         .plugin(tauri_plugin_single_instance::init(
             |app, arguments, started_in| on_second_launch(app, &arguments, &started_in),
@@ -386,7 +391,12 @@ fn open_window(
             take_requested_folder,
         ]);
 
+    if IS_DEV_BUILD {
+        builder = builder.plugin(tauri_plugin_fuzen_dev::init());
+    }
+
     tauri_plugin_fuzen_updater::Builder::new()
+        .dev_build(IS_DEV_BUILD)
         .companion_paths(companion_paths)
         .initial_mode(initial_mode)
         .is_busy(move || busy_check_flag.load(Ordering::SeqCst))

@@ -44,7 +44,7 @@ pub enum RightClickEntryState {
 #[derive(Debug, Clone)]
 pub struct RightClickEntry {
     classes_key: String,
-    /// The entry's name in the registry. A development build has another than the released app's.
+    /// The entry's name in the registry. Icon Picker Dev has another than the daily app's.
     name: String,
     label: String,
     program: PathBuf,
@@ -328,17 +328,17 @@ mod tests {
     }
 
     #[test]
-    fn entry_of_a_development_build_stands_beside_the_released_one() {
+    fn entry_of_the_dev_version_stands_beside_the_released_one() {
         let key = TestKey::new();
         let (root, released) = copy_of_app(&key);
-        let program = root.path().join("IconPickerDevelopment.exe");
-        let name = "Icon Picker Development";
+        let program = root.path().join("IconPicker Dev.exe");
+        let name = "Icon Picker Dev";
         let development = RightClickEntry::new(&key.0, name, &program, root.path());
         released.turn_on().unwrap();
         development.turn_on().unwrap();
 
         let label = read_text(&development.key("Drive"), "").unwrap();
-        let expected = "Pick Folder Icon… (Icon Picker Development)";
+        let expected = "Pick Folder Icon… (Icon Picker Dev)";
         assert_eq!(label.as_deref(), Some(expected));
         development.turn_off().unwrap();
         assert_eq!(released.state().unwrap(), RightClickEntryState::On);

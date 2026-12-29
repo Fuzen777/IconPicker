@@ -12,7 +12,7 @@ publish = false
 # Byte arrays in saved icon backups, as the WinUI app writes them.
 base64 = "0.22"
 encoding_rs = "0.8.44"
-fuzen-launch = { git = "https://github.com/Fuzen777/Fuzen-Kit", tag = "v0.10.0" }
+fuzen-launch = { git = "https://github.com/Fuzen777/Fuzen-Kit", tag = "v0.10.23" }
 ico = "0.6.0"
 image = { version = "0.25.10", default-features = false, features = ["bmp", "gif", "jpeg", "png", "tiff", "webp"] }
 regex = "1.13.2"

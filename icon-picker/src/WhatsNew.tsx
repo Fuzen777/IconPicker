@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react"
 import { WhatsNewModal } from "@fuzen/ui/react"
+import devIcon from "../src-tauri/icons/dev/128x128.png"
 import appIcon from "../src-tauri/icons/icon.png"
 import { openWebPage } from "./api"
 import type { SettingsView } from "./bindings/SettingsView"
@@ -31,8 +32,8 @@ export function WhatsNew({ view, settings, onShow, onClose }: WhatsNewProps) {
     dialog.focus({ preventScroll: true })
   }, [view, onClose])
   const shared = {
-    appName: strings.appName,
-    appIcon: <img src={appIcon} alt="" draggable={false} />,
+    appName: settings.isDev ? strings.devAppName : strings.appName,
+    appIcon: <img src={settings.isDev ? devIcon : appIcon} alt="" draggable={false} />,
     repoUrl: REPOSITORY,
     currentVersion: version,
     reducedMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches,

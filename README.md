@@ -52,7 +52,7 @@ You need Windows, [Rust](https://rustup.rs) with Visual Studio's C++ build tools
 | `..\Scripts\Check-App.cmd` | Checks formatting, lint and types, and runs the tests |
 | `..\Scripts\Package-App.ps1 -OutputFolder <folder>` | Makes the installer and the portable zip, with PowerShell 7 |
 
-A build of your own is called Icon Picker Development and keeps its data apart from the released app's.
+`npm run build:dev` makes Icon Picker Dev, which keeps its data apart from the released app's.
 
 [PROJECT.md](PROJECT.md) explains how the app came to be and why it works the way it does; [AGENTS.md](AGENTS.md) holds the conventions for working on it.
 

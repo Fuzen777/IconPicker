@@ -1,9 +1,9 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Icon Picker Development",
-  "mainBinaryName": "IconPickerDevelopment",
+  "productName": "Icon Picker",
+  "mainBinaryName": "IconPicker",
   "version": "../package.json",
-  "identifier": "io.github.fuzen777.icon-picker-development",
+  "identifier": "io.github.fuzen777.icon-picker",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:1430",

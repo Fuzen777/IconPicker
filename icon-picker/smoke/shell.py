@@ -20,7 +20,7 @@ from app import TITLE, App, drag, wait_for_script, wait_until
 
 TIME_LIMIT = 180
 VERSION = json.loads((Path(__file__).parents[1] / "package.json").read_text("utf-8"))["version"]
-ENTRY = "IconPickerDevelopment"
+ENTRY = "IconPickerDev"
 BESIDE_APP = "Keep Data Beside App"
 MINIMIZE, NO_ACTIVATE = 6, 0x14
 user32 = ctypes.WinDLL("user32")

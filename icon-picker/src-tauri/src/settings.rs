@@ -18,6 +18,8 @@ use crate::{folder, in_background, window};
 #[ts(export)]
 pub struct SettingsView {
     pub version: String,
+    /// Icon Picker Dev, which never updates itself.
+    pub is_dev: bool,
     pub theme: AppTheme,
     pub icon_target: IconTarget,
     /// The width of the column beside Single's picker.
@@ -50,6 +52,7 @@ pub async fn settings(app: AppHandle) -> Result<SettingsView, String> {
         let settings = data.settings().current().clone();
         Ok(SettingsView {
             version,
+            is_dev: crate::IS_DEV_BUILD,
             theme: settings.theme,
             icon_target: settings.icon_target,
             single_column_width: settings.single_mode_column_width,

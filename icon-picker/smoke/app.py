@@ -11,7 +11,7 @@ from pathlib import Path
 from playwright.sync_api import Locator, Page, Playwright
 
 PORT = 9377
-TITLE = "Icon Picker Development"
+TITLE = "Icon Picker Dev"
 # Where a right-click entry goes, in place of the one Explorer reads.
 PLACES = ("Directory", r"Directory\Background", "Drive")
 
@@ -116,7 +116,7 @@ def read_registry(keys: list[str], name: str = "") -> list[str | None]:
 
 
 def delete_registry_key(key: str) -> None:
-    assert "Icon Picker " in key and "Icon Picker Development" not in key, f"{key} isn't a test's"
+    assert "Icon Picker " in key and "Icon Picker Dev" not in key, f"{key} isn't a test's"
     registry(
         "function remove($key) { foreach ($name in (reg EnumKey @{sSubKeyName=$key}).sNames) { remove \"$key\\$name\" }; "
         f"reg DeleteKey @{{sSubKeyName=$key}} | Out-Null }}; remove '{key}'"
