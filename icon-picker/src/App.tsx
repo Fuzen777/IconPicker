@@ -17,8 +17,8 @@ import {
   moveData,
   onFileDrag,
   onFolderChanged,
-  onFolderRequested,
   openDataFolder,
+  onPathRequested,
   openFolder,
   openLibraries,
   openWebPage,
@@ -266,7 +266,26 @@ export function App({ start }: { start: Start }) {
   )
   const rescan = (libraries: string[]) => inTurn(() => replaceFolder(libraries[0], () => openLibraries(libraries)))
 
-  useEffect(() => onFolderRequested((path) => void open(path)), [open])
+  /** Starts a new icon on a file, in My Icons. */
+  const startIcon = async (file: string) => {
+    if (page === "myIcons") return myIcons.startFrom(file)
+    if (building) {
+      const { title, body, confirm } = strings.myIcons.discardDialog
+      const isDirty = building.pane === "builder" && folderBuilder.view?.isDirty
+      if (isDirty && !(await ask({ title, body, confirm, isDestructive: true }))) return
+      setBuilding(null)
+    }
+    myIcons.startOnVisit(file)
+    setNavigation((navigation) => goTo(navigation, "myIcons"))
+  }
+
+  /** Opens what a launch asked for: a folder, or a file to make an icon from. */
+  const openRequested = useEffectEvent(async (path: string) => {
+    const { folder, iconFiles } = await sortPaths([path])
+    if (folder === null && iconFiles.length > 0) await startIcon(iconFiles[0])
+    else await open(path)
+  })
+  useEffect(() => onPathRequested((path) => void openRequested(path)), [])
 
   const changeMode = (mode: OpenMode) =>
     inTurn(async () => {

@@ -21,7 +21,7 @@ SectionEnd
 !undef __NSD_CheckBox_STYLE
 !define __NSD_CheckBox_STYLE ${WS_CHILD}|${BS_AUTOCHECKBOX}
 
-; The app takes away what it put outside its own files: the right-click entry when it opens this copy (it then answers 10,
+; The app takes away what it put outside its own files: its file types, the right-click entry when it opens this copy (it then answers 10,
 ; ENTRY_WAS_ON in lib.rs), and its folder's icon. An installer run with /UPDATE keeps both. Installing by hand over an older version can uninstall
 ; that one first, so the entry is remembered, and comes back with the next install.
 !macro NSIS_HOOK_PREUNINSTALL

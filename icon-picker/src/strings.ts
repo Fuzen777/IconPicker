@@ -394,6 +394,8 @@ export const strings = {
     rightClickEntryElsewhere: (program: string) => `The entry opens another copy of Icon Picker: ${program}`,
     rightClickEntryDescription:
       "Adds \"Pick Folder Icon…\" when right-clicking a folder, the empty space inside one, or a drive. On Windows 11 it sits under \"Show more options\".",
+    fileTypes: "File Types",
+    fileTypesDescription: "Open these files with Icon Picker. Each starts a new icon in My Icons.",
     portable: "Keep Data with the App (Portable)",
     portableOff: (folder: string) =>
       `Settings and saved icons are in ${folder}. Turn on to keep them in a Data folder next to the app instead, to carry the app with its data.`,

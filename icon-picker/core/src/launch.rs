@@ -40,8 +40,8 @@ impl DataMoveRequest {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum LaunchRequest {
     Home,
-    /// A folder to open, made absolute.
-    OpenFolder(PathBuf),
+    /// A folder to open, or a file to make an icon from, made absolute.
+    Open(PathBuf),
     /// Started as the elevated helper, with the job file to run.
     RunElevatedJob(PathBuf),
     MoveData(DataMoveRequest),
@@ -79,24 +79,24 @@ impl LaunchRequest {
         } else if first.eq_ignore_ascii_case(TURN_ON_ENTRY_SWITCH) {
             Some(Self::TurnOnRightClickEntry)
         } else {
-            normalize_folder_path(first).map(Self::OpenFolder)
+            normalize_path(first).map(Self::Open)
         };
         request.unwrap_or(Self::Home)
     }
 }
 
-/// The folder a second launch asks the running copy to open, made absolute from the folder that launch was started in. Its
+/// The folder or file a second launch asks the running copy to open, made absolute from the folder that launch was started in. Its
 /// arguments, the program first, were already split the standard way, which leaves `"D:\"` as `D:"`.
-pub fn folder_of_second_launch(arguments: &[String], started_in: &Path) -> Option<PathBuf> {
+pub fn path_of_second_launch(arguments: &[String], started_in: &Path) -> Option<PathBuf> {
     let argument = arguments.get(1)?.trim().trim_matches('"');
     if argument.is_empty() || argument.starts_with("--") {
         return None;
     }
-    normalize_folder_path(&started_in.join(argument).to_string_lossy())
+    normalize_path(&started_in.join(argument).to_string_lossy())
 }
 
-/// Makes a folder path absolute, or gives none when it isn't a usable path.
-pub fn normalize_folder_path(path: &str) -> Option<PathBuf> {
+/// Makes a path absolute, or gives none when it isn't a usable path.
+pub fn normalize_path(path: &str) -> Option<PathBuf> {
     let path = path.trim().trim_matches('"').trim();
     if path.is_empty() || path.contains('\0') {
         return None;
@@ -147,7 +147,7 @@ mod tests {
     use super::*;
 
     fn folder(path: &str) -> LaunchRequest {
-        LaunchRequest::OpenFolder(path.into())
+        LaunchRequest::Open(path.into())
     }
 
     #[test]
@@ -180,7 +180,7 @@ mod tests {
     fn second_launch_gives_its_folder() {
         let folder_of = |argument: &str| {
             let arguments = ["IconPicker.exe".to_owned(), argument.to_owned()];
-            folder_of_second_launch(&arguments, Path::new(r"D:\Games"))
+            path_of_second_launch(&arguments, Path::new(r"D:\Games"))
         };
         assert_eq!(folder_of(r"C:\Some Game"), Some(r"C:\Some Game".into()));
         assert_eq!(folder_of("Some Game"), Some(r"D:\Games\Some Game".into()));
@@ -190,7 +190,7 @@ mod tests {
         }
         assert_eq!(folder_of(""), None);
         assert_eq!(folder_of("--move-data"), None);
-        assert_eq!(folder_of_second_launch(&[], Path::new(r"D:\")), None);
+        assert_eq!(path_of_second_launch(&[], Path::new(r"D:\")), None);
     }
 
     #[test]

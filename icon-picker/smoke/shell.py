@@ -1,5 +1,5 @@
 """Drives the real window's shell: every setting surviving a restart, its place on the screen, a second launch, the themes, a
-narrow window, the right-click entry under a test key, What's New, and the data moving next to the app and back.
+narrow window, the right-click entry and the file types under a test key, What's New, and the data moving next to the app and back.
 
     python smoke/shell.py <the built .exe> [--screenshots <folder>]
 
@@ -16,7 +16,7 @@ from pathlib import Path
 
 from playwright.sync_api import Page, Playwright, sync_playwright
 
-from app import TITLE, App, choose, drag, is_chosen, wait_for_script, wait_until
+from app import TITLE, App, choose, drag, invoke, is_chosen, wait_for_script, wait_until
 
 TIME_LIMIT = 180
 VERSION = json.loads((Path(__file__).parents[1] / "package.json").read_text("utf-8"))["version"]
@@ -92,6 +92,51 @@ def check_right_click_entry(app: App, page: Page, playwright: Playwright, folder
     page.wait_for_selector("nav [aria-current] >> text=C:")
     assert app.entry_commands(ENTRY) == own, "an entry whose program is gone is repaired"
     print("right-click entry: turned on and off, taken from another copy, repaired; opens a folder and a drive")
+    return page
+
+
+def check_file_types(app: App, page: Page, playwright: Playwright, picture: Path, other: Path) -> Page:
+    """Ticks and unticks the file types, and opens files as Explorer would. Gives the page of the window it leaves open."""
+    own = f'"{app.program}" "%1"'
+    command = lambda name: app.file_type_command(f"IconPickerDev.{name}")
+    page.click("[aria-label=Settings]")
+    svg, ico = (page.get_by_role("checkbox", name=name) for name in (".svg", ".ico"))
+    svg.wait_for()
+    assert not svg.is_checked() and not ico.is_checked() and command("Svg") is None
+    ico.click()
+    wait_until(lambda: command("Icon") == own, "the .ico files")
+    svg.click()
+    wait_until(lambda: command("Svg") == own, "the .svg files")
+    ico.click()
+    wait_until(lambda: command("Icon") is None, "the .ico files to be given back")
+    assert settings(app.data)["FileTypes"] == [".svg"]
+
+    source = lambda: invoke(page, "builder", place="myIcons")["source"]
+    app.start(command=own.replace("%1", str(picture)))
+    page.wait_for_selector("h1 >> text=My Icons")
+    wait_until(lambda: source() == picture.stem, "the file in My Icons")
+    assert len(app.process_ids()) == 1
+    app.start(command=own.replace("%1", str(other)))
+    page.wait_for_selector("text=Discard Your Changes to This Icon?")
+    page.click("[role=alertdialog] >> text=Cancel")
+    assert source() == picture.stem
+    app.start(command=own.replace("%1", str(other)))
+    page.click("[role=alertdialog] >> text='Discard'")
+    wait_until(lambda: source() == other.stem, "the other file in My Icons")
+    close(app, page)
+
+    app.start(command=own.replace("%1", str(picture)))
+    page = app.connect(playwright)
+    page.wait_for_selector("h1 >> text=My Icons")
+    wait_until(lambda: invoke(page, "builder", place="myIcons")["source"] == picture.stem, "the file the app starts with")
+    page.click("[aria-label=Settings]")
+    page.click("[role=alertdialog] >> text='Discard'")
+    svg = page.get_by_role("checkbox", name=".svg")
+    svg.wait_for()
+    assert svg.is_checked()
+    svg.click()
+    wait_until(lambda: command("Svg") is None, "the .svg files to be given back")
+    print("file types: ticked and given back; a file starts a new icon, asks before replacing one, and opens the app")
     return page
 
 
@@ -207,7 +252,11 @@ def main() -> None:
             print("narrow window:", page.evaluate("[innerWidth, innerHeight]"))
 
             page = check_right_click_entry(app, page, playwright, game)
-            page.click("[aria-label=Settings]")
+            pictures = app.work / "A First Picture.svg", app.work / "Another Picture.svg"
+            for path in pictures:
+                path.write_text(picture)
+            page = check_file_types(app, page, playwright, *pictures)
+            shoot(page, "file-types-dark")
             page.click("button >> text=What's New")
             page.wait_for_selector("[role=dialog]")
             shoot(page, "whats-new-dark")

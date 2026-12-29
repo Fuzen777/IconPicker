@@ -20,7 +20,7 @@ const RELEASED_APP_NAME: &str = "Icon Picker";
 
 const CLASSES_KEY: &str = r"Software\Classes";
 /// Names a key of the user's to write to instead, so a test never touches the entries of whoever runs it.
-const CLASSES_KEY_VARIABLE: &str = "ICON_PICKER_CLASSES_KEY";
+pub(super) const CLASSES_KEY_VARIABLE: &str = "ICON_PICKER_CLASSES_KEY";
 
 /// Folders, the empty space inside one, and drives.
 const PLACES: [&str; 3] = ["Directory", r"Directory\Background", "Drive"];

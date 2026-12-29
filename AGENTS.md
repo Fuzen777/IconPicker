@@ -59,7 +59,7 @@ title: AGENTS
 - **Icon Picker Dev is a separate app** (`io.github.fuzen777.icon-picker.dev`). The product's name names the data folder, the window and the right-click entry, so Dev uses `%LocalAppData%\Icon Picker Dev` and never touches the daily app's. Every debug build is Dev, and so is an optimized one compiled with `FUZEN_CHANNEL=dev`. Ask `IS_DEV_BUILD`, never `debug_assertions`. `Scripts\Dev.cmd` runs it with live reload, and `Scripts\Icon Picker Dev - Build-Portable.cmd` builds it into `D:\Dev\Apps\Icon Picker Dev`.
 - The web view's own files go in the data folder's `WebView`. They are never moved: the restart that moves the data deletes them first, waiting for the previous window's web view to let go of them.
 - `src-tauri/src/lib.rs` starts in this order: an elevated copy does its one job and exits; the restart that moves data moves it; the single-instance plugin hands a second launch over; then the window is made, hidden, and the page shows it once drawn (`show_window`, or after 4 seconds if the page never does).
-- A second launch leaves its folder in `RequestedFolder` and emits `folder-requested`. The page takes it with `take_requested_folder`, once at start and at each event, so a folder asked for while the page loads isn't lost.
+- A second launch leaves its folder or file in `RequestedPath` and emits `path-requested`. The page takes it with `take_requested_path`, once at start and at each event, so one asked for while the page loads isn't lost.
 - `src/api.ts` is the only UI file that calls Tauri.
 - Dialogs go through `useDialogs` in `App.tsx`, one at a time. While one is open, the rest of the window is `inert`, except the window buttons.
 - The open folder belongs to `Session` (`session.rs`), not to the page: another page leaves its search running and its picks as they were. Every command in `folder.rs` gives the whole folder as it is afterwards (`FolderView`), and work that goes on by itself sends it with `folder-changed`. Answers and events can cross, so each view has a growing `version` and the page keeps the highest.
@@ -74,9 +74,10 @@ title: AGENTS
 - Exe icons: `core/src/patching/changes.rs` makes each change whole (save the original, patch, record), and `src-tauri/src/exes.rs` runs one at a time, through the elevated copy when Windows refuses. After one, the pictures drawn from that exe get new IDs (`redraw`). When applying again fails, the app keeps the record.
 - Never test patching on an exe in its own place, only on copies in a temporary folder.
 - The right-click entry (`core/src/shell/right_click_entry.rs`) goes under the key `ICON_PICKER_CLASSES_KEY` names, when set. Tests always set it. A terminal inside a packaged app has a private copy of the registry, so the smoke tests read and write it through WMI.
+- The .ico and .svg file types (`core/src/shell/file_types.rs`) go through `fuzen-launch`'s file associations, in the same test key when it is set. The engine always writes an icon's path in quotes and with an index, so `UserRegistry` turns it into the bare `%1` that has each .ico show itself.
 - `core/src/copy_kind.rs` tells an installed copy (`uninstall.exe` beside it, known to Windows) from a portable one (`.meta.json`), and clears away the WinUI app a copy replaced. Updates go through the workspace's shared `tauri-plugin-fuzen-updater`.
 - A 0.x version is published as a normal release, not a pre-release: GitHub's latest release skips those, and the updater reads it.
-- `windows/hooks.nsh` keeps the installer out of the data folder and has the app take its right-click entry away when it is uninstalled. `smoke/packages.py` tests it all with a product of its own.
+- `windows/hooks.nsh` keeps the installer out of the data folder and has the app take its right-click entry and file types away when it is uninstalled. `smoke/packages.py` tests it all with a product of its own.
 
 <!-- koma:start -->
 ## Issue Tracking (Koma)

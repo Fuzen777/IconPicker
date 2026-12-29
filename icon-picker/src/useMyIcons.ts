@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react"
+import { useCallback, useRef, useState } from "react"
 import * as api from "./api"
 import type { SavedIconView } from "./bindings/SavedIconView"
 import { strings } from "./strings"
@@ -23,11 +23,23 @@ export function useMyIcons({ ask, askForText }: Omit<Dialogs, "show">) {
     if (toSelect !== undefined) setSelected(toSelect)
   }
 
+  /** The file the page's next visit starts with. */
+  const awaited = useRef<string | null>(null)
+  const startOnVisit = (file: string) => {
+    awaited.current = file
+  }
+
   /** Starts the page afresh, as each visit does. */
   const open = useCallback(async () => {
     setSelected(null)
-    await Promise.all([start(), api.loadMyIcons().then(setIcons)])
-  }, [start])
+    const startIcon = async () => {
+      await start()
+      if (awaited.current === null) return
+      await openFile(awaited.current)
+      awaited.current = null
+    }
+    await Promise.all([startIcon(), api.loadMyIcons().then(setIcons)])
+  }, [start, openFile])
 
   /** Whether to go on, once the icon being built is saved or let go. */
   const canDiscard = async () => {
@@ -105,6 +117,7 @@ export function useMyIcons({ ask, askForText }: Omit<Dialogs, "show">) {
     select: setSelected,
     startNew,
     startFrom,
+    startOnVisit,
     startFromBuiltIn,
     edit,
     duplicate,

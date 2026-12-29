@@ -55,6 +55,10 @@ class App:
         """What the right-click entry of that name runs on a folder, inside one and on a drive."""
         return read_registry([rf"{self.classes_key}\{place}\shell\{name}\command" for place in PLACES])
 
+    def file_type_command(self, prog_id: str) -> str | None:
+        """What a file type of the app runs, in the test's own part of the registry."""
+        return read_registry([rf"{self.classes_key}\Files\Software\Classes\{prog_id}\shell\open\command"])[0]
+
     def write_entry(self, name: str, program: Path) -> None:
         calls = [
             f"reg CreateKey @{{sSubKeyName='{key}'}} | Out-Null; "

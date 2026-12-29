@@ -89,6 +89,9 @@ def check_installer(app: TestCopy, playwright: Playwright, setup: Path, shoot) -
     page.click("[aria-label=Settings]")
     page.get_by_role("checkbox", name="Right-Click Entry").click()
     choose(page, "Theme", "Dark")
+    page.get_by_role("checkbox", name=".ico").click()
+    file_type, opens = "IconPickerTest.Icon", f'"{app.program}" "%1"'
+    wait_until(lambda: app.file_type_command(file_type) == opens, "the .ico files")
     own = [f'"{app.program}" "%V"'] * 3
     wait_until(lambda: app.entry_commands(ENTRY) == own, "the entry")
     wait_until(lambda: (INSTALLED / "desktop.ini").exists(), "the folder's icon")
@@ -102,17 +105,19 @@ def check_installer(app: TestCopy, playwright: Playwright, setup: Path, shoot) -
     page = app.connect(playwright)
     page.click("[aria-label=Settings]")
     assert is_chosen(page, "Theme", "Dark")
+    assert app.file_type_command(file_type) == opens, "a ticked file type is registered again"
     close(app, page)
     print("installed over itself: settings, entry and the folder's icon are kept")
 
     uninstall = f'start "" /wait "{INSTALLED / "uninstall.exe"}" /S _?={INSTALLED}'
     app.run(uninstall)
     assert app.entry_commands(ENTRY) == [None] * 3 and not shortcuts()
+    assert app.file_type_command(file_type) is None
     assert not app.program.exists() and (DATA / "settings.json").exists()
     # Run from its own folder, an uninstaller can't delete itself.
     left = [path.name for path in INSTALLED.iterdir()] if INSTALLED.exists() else []
     assert left in ([], ["uninstall.exe"]), left
-    print("uninstaller: takes the app, its shortcuts and the entry, and keeps the data")
+    print("uninstaller: takes the app, its shortcuts, the entry and the file types, and keeps the data")
 
     app.run(f'start "" /wait "{setup}" /S')
     assert app.entry_commands(ENTRY) == own

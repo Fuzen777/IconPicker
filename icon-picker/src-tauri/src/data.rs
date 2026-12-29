@@ -13,7 +13,7 @@ use icon_picker_core::icons::{IconSource, IconSourceKind};
 use icon_picker_core::launch::DataMoveRequest;
 use icon_picker_core::patching::{PatchedApp, PatchedAppStore};
 use icon_picker_core::picker::next_id;
-use icon_picker_core::shell::RightClickEntry;
+use icon_picker_core::shell::{FileTypes, RightClickEntry};
 use icon_picker_core::storage::{
     BuiltIconCache, DataLocation, DataMoveError, ErrorLog, JOBS_FOLDER_NAME, RecentIconStore,
     SettingsStore, WEB_VIEW_FOLDER_NAME,
@@ -126,6 +126,7 @@ pub struct AppData {
     pub built_icons: BuiltIconCache,
     pub built_in_icons: BuiltInLibrary,
     pub right_click_entry: RightClickEntry,
+    pub file_types: FileTypes,
     settings: Mutex<SettingsStore>,
 }
 
@@ -151,6 +152,7 @@ impl AppData {
             built_icons: BuiltIconCache::new(&folder),
             built_in_icons: BuiltInLibrary::new(BUILT_IN_ICONS),
             right_click_entry: RightClickEntry::of_this_app(app_name, location.app_root())?,
+            file_types: FileTypes::of_this_app(app_name)?,
             log: ErrorLog::new(&folder),
             settings: Mutex::new(settings),
             location,
@@ -168,6 +170,15 @@ impl AppData {
         if let Err(error) = self.right_click_entry.repair() {
             self.log
                 .write(&format!("The right-click entry wasn't checked: {error}"));
+        }
+    }
+
+    /// Has the ticked file types open this copy again, once it was moved or installed again.
+    pub fn repair_file_types(&self) {
+        let ticked = self.settings().current().file_types.clone();
+        if let Err(error) = self.file_types.repair(&ticked) {
+            self.log
+                .write(&format!("The file types weren't checked: {error}"));
         }
     }
 

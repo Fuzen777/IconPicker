@@ -1,3 +1,4 @@
+import type { FileAssociationsStatus } from "@fuzen/ui/core"
 import { invoke } from "@tauri-apps/api/core"
 import { listen } from "@tauri-apps/api/event"
 import { getCurrentWebview } from "@tauri-apps/api/webview"
@@ -35,6 +36,12 @@ export const showWindow = () => invoke<void>("show_window")
 export const logError = (message: string) => invoke<string>("log_error", { message })
 
 export const loadSettings = () => invoke<SettingsView>("settings")
+/** What opens each file type the app can open. */
+export const loadFileTypes = () => invoke<FileAssociationsStatus>("file_types")
+/** Has the ticked file types open with the app, and gives the others back. */
+export const saveFileTypes = (ticked: string[]) => invoke<FileAssociationsStatus>("save_file_types", { ticked })
+/** Opens Windows' page for the app's file types. */
+export const openDefaultApps = () => invoke<void>("open_default_apps")
 export const saveTheme = (theme: AppTheme) => invoke<void>("save_theme", { theme })
 export const saveIconTarget = (iconTarget: IconTarget) => invoke<void>("save_icon_target", { iconTarget })
 export const saveMyIconsListWidth = (width: number) => invoke<void>("save_my_icons_list_width", { width })
@@ -234,14 +241,14 @@ export const deleteSavedIcon = (id: string) => invoke<void>("delete_saved_icon",
 export const openSavedIconFolder = (id: string) => invoke<void>("open_saved_icon_folder", { id })
 export const copySavedIcon = (id: string, part: CopiedPart) => invoke<void>("copy_saved_icon", { id, part })
 
-/** Follows the folders launches ask for, this one's included. Gives a function that stops it. */
-export function onFolderRequested(open: (path: string) => void): () => void {
+/** Follows the folders and files launches ask for, this one's included. Gives a function that stops it. */
+export function onPathRequested(open: (path: string) => void): () => void {
   const take = async () => {
-    const path = await invoke<string | null>("take_requested_folder")
+    const path = await invoke<string | null>("take_requested_path")
     if (path !== null) open(path)
   }
-  const listening = listen("folder-requested", () => void take())
-  // Once listening, so a folder asked for in between isn't missed.
+  const listening = listen("path-requested", () => void take())
+  // Once listening, so a path asked for in between isn't missed.
   void listening.then(take)
   return () => void listening.then((stop) => stop())
 }

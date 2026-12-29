@@ -7,6 +7,7 @@ import {
 import {
   ChevronDown,
   ChevronUp,
+  FileImage,
   LibraryBig,
   Link,
   MousePointerClick,
@@ -21,6 +22,7 @@ import type { AppTheme } from "./bindings/AppTheme"
 import type { IconTarget } from "./bindings/IconTarget"
 import type { SettingsView } from "./bindings/SettingsView"
 import { BuilderDefaults } from "./BuilderDefaults"
+import { FileTypes } from "./FileTypes"
 import { Button, IconButton } from "./Button"
 import { Checkbox } from "./Checkbox"
 import type { DialogContent } from "./Dialog"
@@ -130,6 +132,12 @@ export function SettingsPage({
             </>
           )}
         </SettingCard>
+        <SettingCard
+          icon={FileImage}
+          name={text.fileTypes}
+          description={text.fileTypesDescription}
+          details={<FileTypes appName={settings.isDev ? strings.devAppName : strings.appName} />}
+        />
         <LibrariesCard onAdd={onAddLibrary} />
         <SettingCard icon={RotateCw} name={text.restartExplorer} description={text.restartExplorerDescription}>
           {(names) => (

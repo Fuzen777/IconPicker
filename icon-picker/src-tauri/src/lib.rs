@@ -21,8 +21,10 @@ use fuzen_launch::{DeelevateOptions, DeelevateOutcome, try_deelevate_current_pro
 use icon_picker_core::applying::{IconFileSelection, run_job_file};
 use icon_picker_core::copy_kind::CopyKind;
 use icon_picker_core::folders::remove_icon;
-use icon_picker_core::launch::{LaunchRequest, folder_of_second_launch};
-use icon_picker_core::shell::{ClipboardPaths, RightClickEntry, is_elevated, read_clipboard_paths};
+use icon_picker_core::launch::{LaunchRequest, path_of_second_launch};
+use icon_picker_core::shell::{
+    ClipboardPaths, FileTypes, RightClickEntry, is_elevated, read_clipboard_paths,
+};
 use icon_picker_core::storage::{DataLocation, UpdateMode as CoreUpdateMode};
 use rfd::FileDialog;
 use tauri::{AppHandle, Config, Context, Emitter, Manager, State, WebviewWindow};
@@ -40,15 +42,15 @@ use window::WindowState;
 /// Whether this is Icon Picker Dev, which runs beside the daily app with its own data and right-click entry.
 pub const IS_DEV_BUILD: bool = tauri_plugin_fuzen_dev::is_dev_build!();
 
-/// Tells the page that a launch asked for a folder, which it then takes with `take_requested_folder`.
-const FOLDER_REQUESTED: &str = "folder-requested";
+/// Tells the page that a launch asked for a folder or a file, which it then takes with `take_requested_path`.
+const PATH_REQUESTED: &str = "path-requested";
 
 /// What `--before-uninstall` answers when it took a right-click entry away. The installer's hooks know it too.
 const ENTRY_WAS_ON: u8 = 10;
 
-/// The folder the command line asked for, this launch's or a later one's, until the page takes it.
+/// The folder or the file the command line asked for, this launch's or a later one's, until the page takes it.
 #[derive(Default)]
-struct RequestedFolder(Mutex<Option<PathBuf>>);
+struct RequestedPath(Mutex<Option<PathBuf>>);
 
 /// How the restart that moved the data went, when this is that restart.
 struct DataMove(Option<DataMoveReport>);
@@ -104,7 +106,7 @@ fn log_error(data: State<'_, AppData>, message: String) -> PathBuf {
 }
 
 #[tauri::command]
-fn take_requested_folder(requested: State<'_, RequestedFolder>) -> Option<PathBuf> {
+fn take_requested_path(requested: State<'_, RequestedPath>) -> Option<PathBuf> {
     let mut requested = requested.0.lock().unwrap_or_else(PoisonError::into_inner);
     requested.take()
 }
@@ -140,16 +142,16 @@ fn is_window_elevated() -> bool {
     is_elevated()
 }
 
-/// A second launch: its folder goes to this window, which comes to the front.
+/// A second launch: its folder or its file goes to this window, which comes to the front.
 fn on_second_launch(app: &AppHandle, arguments: &[String], started_in: &str) {
     window::bring_to_front(app);
-    let Some(folder) = folder_of_second_launch(arguments, Path::new(started_in)) else {
+    let Some(path) = path_of_second_launch(arguments, Path::new(started_in)) else {
         return;
     };
-    let requested = app.state::<RequestedFolder>();
-    *requested.0.lock().unwrap_or_else(PoisonError::into_inner) = Some(folder);
-    // A page that isn't listening yet looks for the folder once it is.
-    let _ = app.emit(FOLDER_REQUESTED, ());
+    let requested = app.state::<RequestedPath>();
+    *requested.0.lock().unwrap_or_else(PoisonError::into_inner) = Some(path);
+    // A page that isn't listening yet looks for the path once it is.
+    let _ = app.emit(PATH_REQUESTED, ());
 }
 
 /// Opens the window, or does an elevated copy's one job and exits without any window or web view.
@@ -173,13 +175,14 @@ pub fn run() -> ExitCode {
     result.unwrap_or_else(|error| failure::fail(&error.to_string()))
 }
 
-/// Takes away the right-click entry, and the icon the app gave its own folder, which would keep the folder there.
+/// Takes away the right-click entry and the file types, and the icon the app gave its own folder, which would keep the folder there.
 fn clean_up_outside(app_name: &str) -> Result<ExitCode, Box<dyn std::error::Error>> {
     let location = DataLocation::of_this_app(app_name)?;
     let app_root = location.app_root();
     if CopyKind::of(app_root) == CopyKind::Installed {
         remove_icon(app_root)?;
     }
+    FileTypes::of_this_app(app_name)?.turn_off_own()?;
     let was_on = RightClickEntry::of_this_app(app_name, app_root)?.turn_off_own()?;
     Ok(if was_on {
         ENTRY_WAS_ON.into()
@@ -216,14 +219,14 @@ fn open_window(
 
     let mut location = DataLocation::of_this_app(app_name)?;
     let mut data_move = None;
-    let mut folder = None;
+    let mut requested = None;
     match request {
         LaunchRequest::MoveData(request) => {
             let (moved, report) = data::move_for_restart(location, request, app_name)?;
             location = moved;
             data_move = Some(report);
         }
-        LaunchRequest::OpenFolder(path) => folder = Some(path),
+        LaunchRequest::Open(path) => requested = Some(path),
         LaunchRequest::Home
         | LaunchRequest::RunElevatedJob(_)
         | LaunchRequest::BeforeUninstall
@@ -267,6 +270,7 @@ fn open_window(
     let initial_mode = map_update_mode(data.settings().current().update_mode);
     failure::watch_panics(data.log.clone());
     data.repair_right_click_entry();
+    data.repair_file_types();
     if IS_DEV_BUILD {
         // What Icon Picker Dev was called before. Its entry would open a program that is no longer built.
         let _ = RightClickEntry::of_this_app("Icon Picker Development", data.location.app_root())
@@ -287,7 +291,7 @@ fn open_window(
         .manage(data)
         .manage(DataMove(data_move))
         .manage(UnsavedWork(busy_flag))
-        .manage(RequestedFolder(Mutex::new(folder)))
+        .manage(RequestedPath(Mutex::new(requested)))
         .manage(Session::default())
         .manage(Builders::default())
         .manage(WindowState::default())
@@ -372,12 +376,15 @@ fn open_window(
             log_error,
             read_clipboard,
             settings::add_library,
+            settings::file_types,
             settings::libraries,
             settings::move_data,
             settings::open_data_folder,
+            settings::open_default_apps,
             settings::open_web_page,
             settings::remove_library,
             settings::restart_explorer,
+            settings::save_file_types,
             settings::save_icon_target,
             settings::save_my_icons_list_width,
             settings::save_picker_panel_width,
@@ -391,7 +398,7 @@ fn open_window(
             set_unsaved_work,
             show_window,
             sort_paths,
-            take_requested_folder,
+            take_requested_path,
         ]);
 
     if IS_DEV_BUILD {

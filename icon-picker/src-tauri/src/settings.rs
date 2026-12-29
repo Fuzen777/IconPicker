@@ -3,6 +3,7 @@
 use std::io;
 use std::path::PathBuf;
 
+use fuzen_launch::FileAssociationsStatus;
 use icon_picker_core::applying::IconTarget;
 use icon_picker_core::shell::{self, RightClickEntryState};
 use icon_picker_core::storage::{AppTheme, DataLocation, SettingsStore, UpdateMode};
@@ -11,7 +12,7 @@ use tauri::{AppHandle, Manager, State};
 use ts_rs::TS;
 
 use crate::data::AppData;
-use crate::{folder, in_background, window};
+use crate::{app_name, folder, in_background, window};
 
 #[derive(Debug, Clone, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -89,6 +90,43 @@ pub async fn save_right_click_entry(
     })
     .await?
     .map_err(|error: io::Error| error.to_string())
+}
+
+/// What opens each file type the app can open.
+#[tauri::command]
+pub async fn file_types(app: AppHandle) -> Result<FileAssociationsStatus, String> {
+    in_background(move || {
+        let data = app.state::<AppData>();
+        let ticked = data.settings().current().file_types.clone();
+        data.file_types.status(&ticked)
+    })
+    .await
+}
+
+/// Has the ticked file types open with this copy, and gives the others back. Gives how they are then.
+#[tauri::command]
+pub async fn save_file_types(
+    app: AppHandle,
+    ticked: Vec<String>,
+) -> Result<FileAssociationsStatus, String> {
+    in_background(move || {
+        let data = app.state::<AppData>();
+        data.file_types.apply(&ticked)?;
+        let status = data.file_types.status(&ticked);
+        data.settings()
+            .update(|settings| settings.file_types = ticked)?;
+        Ok(status)
+    })
+    .await?
+    .map_err(|error: io::Error| error.to_string())
+}
+
+/// Opens Windows' page where the app's file types are confirmed.
+#[tauri::command]
+pub async fn open_default_apps(app: AppHandle) -> Result<(), String> {
+    in_background(move || fuzen_launch::open_default_apps_settings(app_name(app.config())))
+        .await?
+        .map_err(|error| error.to_string())
 }
 
 #[tauri::command]

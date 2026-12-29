@@ -35,7 +35,7 @@ Icon Picker Dev keeps its settings in `%LocalAppData%\Icon Picker Dev`, apart fr
 
 ## Real Window Tests
 
-`python smoke/shell.py <the built exe>` checks the settings and the window's place surviving a restart, a second launch with and without a folder, the themes, a narrow window, the right-click entry under a test key, What's New, and moving the data next to the app and back. `--screenshots <folder>` also saves pictures of the pages.
+`python smoke/shell.py <the built exe>` checks the settings and the window's place surviving a restart, a second launch with and without a folder, the themes, a narrow window, the right-click entry and the file types under a test key, What's New, and moving the data next to the app and back. `--screenshots <folder>` also saves pictures of the pages.
 
 `python smoke/window.py <the built exe> <a folder with many icons>` makes a test library and drives Single through it: Ctrl+V, simulated drops, picks, Browse, shortcuts, applying and removing, recent icons and the divider surviving a restart, a refused folder, and scrolling. The folder with many icons is only searched. `--elevate` also runs the administrator retry, and `--drop` drags a file onto the window with the real mouse once the PC has been idle for 45 seconds. The real drop hasn't run yet: the PC was in use each time. `--screenshots <folder>` saves pictures.
 
