@@ -8,11 +8,13 @@ import {
   removeRowIcons,
   retryAsAdmin,
   selectRow,
+  showHiddenRows,
   tickRow,
   toggleAllRows,
 } from "./api"
 import type { BatchView as Batch } from "./bindings/BatchView"
 import type { FolderView } from "./bindings/FolderView"
+import type { FilterCounts } from "./bindings/FilterCounts"
 import type { RowFilters } from "./bindings/RowFilters"
 import { Button, ToggleButton } from "./Button"
 import { Checkbox } from "./Checkbox"
@@ -109,7 +111,11 @@ export function BatchView({
           />
           {text.selectAll}
         </label>
-        <Filters filters={batch.filters} onFilter={(filters) => void onChange(filterRows(filters))} />
+        <Filters
+          filters={batch.filters}
+          counts={batch.filterCounts}
+          onFilter={(filters) => void onChange(filterRows(filters))}
+        />
         {(batch.isFindingRows || batch.isSearching) && (
           <div className="ml-auto flex items-center gap-3">
             {batch.isSearching && <Progress count={batch.count} searchedCount={batch.searchedCount} />}
@@ -134,7 +140,7 @@ export function BatchView({
           ) : batch.isFindingRows ? (
             <Searching text={folder.isDeep ? text.findingRows : text.findingFolders} />
           ) : (
-            !batch.isSearching && <NoRows batch={batch} isDeep={folder.isDeep} />
+            !batch.isSearching && <NoRows batch={batch} isDeep={folder.isDeep} onShowHidden={() => void onChange(showHiddenRows())} />
           )}
         </div>
         <Divider label={text.resize} {...divider} />
@@ -179,8 +185,14 @@ export function BatchView({
 
 const filterNames = Object.keys(text.filters) as (keyof RowFilters)[]
 
-/** Which kinds of folders are listed. */
-function Filters({ filters, onFilter }: { filters: RowFilters; onFilter: (filters: RowFilters) => void }) {
+type FiltersProps = {
+  filters: RowFilters
+  counts: FilterCounts
+  onFilter: (filters: RowFilters) => void
+}
+
+/** Which kinds of folders are listed, and how many there are of each. */
+function Filters({ filters, counts, onFilter }: FiltersProps) {
   return (
     <div role="group" aria-label={text.show} className="flex items-center gap-2">
       <span className="text-fg-secondary">{text.show}</span>
@@ -193,6 +205,7 @@ function Filters({ filters, onFilter }: { filters: RowFilters; onFilter: (filter
           onClick={() => onFilter({ ...filters, [name]: !filters[name] })}
         >
           {text.filters[name].label}
+          <span className="text-xs text-fg-secondary tabular-nums">{counts[name]}</span>
         </ToggleButton>
       ))}
     </div>
@@ -222,8 +235,16 @@ function Progress({ count, searchedCount }: { count: number; searchedCount: numb
   )
 }
 
-function NoRows({ batch, isDeep }: { batch: Batch; isDeep: boolean }) {
-  if (batch.count > 0) return <EmptyState icon={EyeOff} title={text.allHiddenTitle} text={text.allHidden} />
+function NoRows({ batch, isDeep, onShowHidden }: { batch: Batch; isDeep: boolean; onShowHidden: () => void }) {
+  if (batch.count > 0) {
+    return (
+      <EmptyState icon={EyeOff} title={text.allHiddenTitle} text={text.allHidden}>
+        <Button variant="secondary" onClick={onShowHidden}>
+          {text.showHidden}
+        </Button>
+      </EmptyState>
+    )
+  }
   if (batch.isCancelled) return <EmptyState icon={FolderX} title={text.cancelledTitle} text={text.cancelled} />
   return <EmptyState icon={FolderX} title={text.noRowsTitle} text={isDeep ? text.noRowsDeep : text.noRows} />
 }

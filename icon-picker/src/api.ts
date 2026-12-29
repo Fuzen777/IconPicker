@@ -106,6 +106,8 @@ function changeRows(command: string, values?: Record<string, unknown>): Folder {
 export const selectRow = (row: number) => changeRows("select_row", { row })
 export const tickRow = (row: number, isTicked: boolean) => changeRows("tick_row", { row, isTicked })
 export const toggleAllRows = () => changeRows("toggle_all_rows")
+/** Lists the rows the filters hide too, until a filter changes. */
+export const showHiddenRows = () => changeRows("show_hidden_rows")
 export const filterRows = (filters: RowFilters) => changeRows("filter_rows", { filters })
 
 export const pickIcon = (picker: number, icon: number): Folder => invoke("pick_icon", { picker, icon })

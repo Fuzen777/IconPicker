@@ -131,8 +131,9 @@ fn find_mode(app: &AppHandle, opened: &Opened) {
 /// Shows the open folder in a mode, and searches it.
 fn show_mode(app: &AppHandle, id: u64, mode: OpenMode, is_deep: Option<bool>) {
     let includes_shortcuts = includes_shortcuts(app);
+    let filters = app.state::<AppData>().settings().current().batch_filters;
     let session = app.state::<Session>();
-    let search = session.show_mode(id, mode, is_deep, includes_shortcuts);
+    let search = session.show_mode(id, mode, is_deep, includes_shortcuts, filters);
     publish(app);
     match search {
         Some(Search::Single {
@@ -323,9 +324,28 @@ pub async fn toggle_all_rows(app: AppHandle) -> View {
     change_batch(app, Batch::toggle_all).await
 }
 
+/// Changes which kinds of folders are listed, in every folder from now on.
 #[tauri::command]
 pub async fn filter_rows(app: AppHandle, filters: RowFilters) -> View {
-    change_batch(app, move |batch| batch.set_filters(filters)).await
+    change(app, move |app| {
+        let data = app.state::<AppData>();
+        let result = data
+            .settings()
+            .update(|settings| settings.batch_filters = filters);
+        if let Err(error) = result {
+            data.log
+                .write(&format!("Batch's filters weren't saved: {error}"));
+        }
+        let session = app.state::<Session>();
+        session.change_open_batch(|batch| batch.set_filters(filters));
+    })
+    .await
+}
+
+/// Lists the rows the filters leave out too, until a filter changes.
+#[tauri::command]
+pub async fn show_hidden_rows(app: AppHandle) -> View {
+    change_batch(app, Batch::show_hidden).await
 }
 
 #[tauri::command]

@@ -11,6 +11,7 @@ use common::{
     HIDDEN_SYSTEM, READ_ONLY, attributes, create_folder, icon_exe, icon_file, write_file,
 };
 use icon_picker_core::applying::IconTarget;
+use icon_picker_core::batch::RowFilters;
 use icon_picker_core::builder::{IconShape, MyIconsStore};
 use icon_picker_core::folders::{FolderIconState, IconWritePlan, set_icon};
 use icon_picker_core::icons::{extract_icon_file, render_folder_icon};
@@ -203,6 +204,26 @@ fn older_settings_and_a_byte_order_mark_are_read() {
         ..AppSettings::default()
     };
     assert_eq!(*store.current(), expected);
+}
+
+#[test]
+fn batch_filters_are_kept() {
+    let data = tempfile::tempdir().unwrap();
+    let filters = RowFilters {
+        no_match: false,
+        ..RowFilters::default()
+    };
+    let mut store = SettingsStore::load(data.path()).unwrap();
+    store
+        .update(|settings| settings.batch_filters = filters)
+        .unwrap();
+    let load = || SettingsStore::load(data.path()).unwrap();
+    assert_eq!(load().current().batch_filters, filters);
+
+    // A filter the file doesn't name is on.
+    let text = r#"{ "BatchFilters": { "NoMatch": false } }"#;
+    write_file(data.path(), "settings.json", text);
+    assert_eq!(load().current().batch_filters, filters);
 }
 
 #[test]

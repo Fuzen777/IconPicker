@@ -11,7 +11,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use icon_picker_core::applying::{
     ChangeOutcome, IconChange, IconTarget, link_path, links_into_version_folder,
 };
-use icon_picker_core::batch::{Batch, BatchView, PlannedChange, RowToSearch};
+use icon_picker_core::batch::{Batch, BatchView, PlannedChange, RowFilters, RowToSearch};
 use icon_picker_core::folders::FolderIconState;
 use icon_picker_core::icons::IconSource;
 use icon_picker_core::picker::{
@@ -279,6 +279,7 @@ impl Session {
         mode: OpenMode,
         is_deep: Option<bool>,
         includes_shortcuts: bool,
+        filters: RowFilters,
     ) -> Option<Search> {
         let mut open = self.lock();
         let open = open.as_mut().filter(|open| open.id == id)?;
@@ -296,7 +297,7 @@ impl Session {
         open.report = None;
         open.refused.clear();
         if mode == OpenMode::Batch {
-            let batch = Batch::default();
+            let batch = Batch::new(filters);
             let search = Search::Batch {
                 batch: batch.id(),
                 folders: open.folders.clone(),

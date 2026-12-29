@@ -86,7 +86,8 @@ export const strings = {
     cancelledTitle: "Search Cancelled",
     cancelled: "No folder was found yet. Turn Deep Search off and on to search again.",
     allHiddenTitle: "Every Folder Is Hidden",
-    allHidden: "Turn a filter back on to list them.",
+    allHidden: "Your filters leave out every folder here. Show them for now, or turn a filter back on.",
+    showHidden: "Show Hidden Folders",
     selectRow: "Select a folder to see every icon it can take, or to pick one with Browse.",
     resize: "Resize the Icon Picker",
     summary: (count: number, withIcon: number) =>

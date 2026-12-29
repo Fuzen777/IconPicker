@@ -29,12 +29,25 @@ pub struct RowFilters {
     pub no_match: bool,
 }
 
-impl RowFilters {
-    const ALL: Self = Self {
-        already_set: true,
-        only_pictures: true,
-        no_match: true,
-    };
+impl Default for RowFilters {
+    /// Every folder is listed.
+    fn default() -> Self {
+        Self {
+            already_set: true,
+            only_pictures: true,
+            no_match: true,
+        }
+    }
+}
+
+/// How many rows are of each kind the filters know, hidden ones included. A row can be of two kinds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct FilterCounts {
+    pub already_set: usize,
+    pub only_pictures: usize,
+    pub no_match: usize,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -126,6 +139,7 @@ pub struct BatchView {
     /// How many of them already have an icon, working or not.
     pub with_icon_count: usize,
     pub filters: RowFilters,
+    pub filter_counts: FilterCounts,
     /// Looking for the folders that get a row.
     pub is_finding_rows: bool,
     pub is_searching: bool,
@@ -183,6 +197,8 @@ pub struct Batch {
     id: u64,
     rows: Vec<Row>,
     filters: RowFilters,
+    /// The rows the filters leave out are listed too, until a filter changes.
+    shows_hidden: bool,
     stage: Stage,
     /// The search for the rows themselves.
     progress: Arc<TaskProgress>,
@@ -198,18 +214,23 @@ impl Drop for Batch {
 
 impl Default for Batch {
     fn default() -> Self {
+        Self::new(RowFilters::default())
+    }
+}
+
+impl Batch {
+    pub fn new(filters: RowFilters) -> Self {
         Self {
             id: next_id(),
             rows: Vec::new(),
-            filters: RowFilters::ALL,
+            filters,
+            shows_hidden: false,
             stage: Stage::FindingRows,
             progress: Arc::default(),
             selected: None,
         }
     }
-}
 
-impl Batch {
     pub fn id(&self) -> u64 {
         self.id
     }
@@ -336,6 +357,13 @@ impl Batch {
 
     pub fn set_filters(&mut self, filters: RowFilters) {
         self.filters = filters;
+        self.shows_hidden = false;
+        self.filter_rows();
+    }
+
+    /// Lists the rows the filters leave out too, until a filter changes.
+    pub fn show_hidden(&mut self) {
+        self.shows_hidden = true;
         self.filter_rows();
     }
 
@@ -463,6 +491,7 @@ impl Batch {
             count: self.rows.len(),
             with_icon_count: self.rows.iter().filter(|row| row.has_icon()).count(),
             filters: self.filters,
+            filter_counts: self.filter_counts(),
             is_finding_rows: self.stage == Stage::FindingRows,
             is_searching: self.stage == Stage::Searching,
             is_cancelled: self.stage == Stage::Cancelled,
@@ -482,6 +511,18 @@ impl Batch {
         }
     }
 
+    fn filter_counts(&self) -> FilterCounts {
+        let count = |is_of_kind: fn(&Row) -> bool| {
+            let rows = self.rows.iter().filter(|row| is_of_kind(row));
+            rows.count()
+        };
+        FilterCounts {
+            already_set: count(Row::has_working_icon),
+            only_pictures: count(Row::has_only_pictures),
+            no_match: count(Row::has_no_match),
+        }
+    }
+
     fn shown_rows(&self) -> impl Iterator<Item = &Row> {
         self.rows.iter().filter(|row| row.is_shown)
     }
@@ -493,7 +534,7 @@ impl Batch {
     /// Hides the rows the filters leave out, with the selection when it was on one.
     fn filter_rows(&mut self) {
         for row in &mut self.rows {
-            row.is_shown = row.passes(self.filters);
+            row.is_shown = self.shows_hidden || row.passes(self.filters);
         }
         self.select(self.selected);
     }
@@ -564,14 +605,20 @@ impl Row {
         }
     }
 
+    fn has_only_pictures(&self) -> bool {
+        self.search == RowSearch::Searched
+            && !self.picker.has_user_choice()
+            && self.picker.has_only_pictures()
+    }
+
+    fn has_no_match(&self) -> bool {
+        self.search == RowSearch::Searched && self.choice().is_none()
+    }
+
     fn passes(&self, filters: RowFilters) -> bool {
-        let is_searched = self.search == RowSearch::Searched;
-        let has_only_pictures =
-            is_searched && !self.picker.has_user_choice() && self.picker.has_only_pictures();
-        let has_no_match = is_searched && self.choice().is_none();
         (filters.already_set || !self.has_working_icon())
-            && (filters.only_pictures || !has_only_pictures)
-            && (filters.no_match || !has_no_match)
+            && (filters.only_pictures || !self.has_only_pictures())
+            && (filters.no_match || !self.has_no_match())
     }
 
     fn plan_set(&self) -> Option<PlannedChange> {

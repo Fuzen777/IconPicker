@@ -9,6 +9,7 @@ use ts_rs::TS;
 
 use super::files::{read_json, write_json};
 use crate::applying::IconTarget;
+use crate::batch::RowFilters;
 use crate::search::sort_key;
 
 const FILE_NAME: &str = "settings.json";
@@ -75,6 +76,23 @@ enum SavedIconTarget {
     Link,
 }
 
+/// How the settings file spells `RowFilters`.
+#[derive(Serialize, Deserialize)]
+#[serde(remote = "RowFilters", rename_all = "PascalCase")]
+struct SavedRowFilters {
+    #[serde(default = "is_listed")]
+    already_set: bool,
+    #[serde(default = "is_listed")]
+    only_pictures: bool,
+    #[serde(default = "is_listed")]
+    no_match: bool,
+}
+
+/// A kind of folder the file doesn't mention is listed.
+fn is_listed() -> bool {
+    true
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "PascalCase", default)]
 pub struct AppSettings {
@@ -83,6 +101,9 @@ pub struct AppSettings {
     pub icon_target: IconTarget,
     /// Whether icons shown by shortcuts (.lnk, .url) inside a folder are listed and predicted.
     pub include_shortcuts: bool,
+    /// Which kinds of folders Batch lists, in every folder.
+    #[serde(with = "SavedRowFilters")]
+    pub batch_filters: RowFilters,
     pub libraries: Vec<PathBuf>,
     /// The width of My Icons' list of saved icons, in effective pixels, like the other widths.
     pub my_icons_list_width: f64,
@@ -109,6 +130,7 @@ impl Default for AppSettings {
             theme: AppTheme::System,
             icon_target: IconTarget::Copy,
             include_shortcuts: true,
+            batch_filters: RowFilters::default(),
             libraries: Vec::new(),
             my_icons_list_width: 360.0,
             picker_panel_width: 440.0,

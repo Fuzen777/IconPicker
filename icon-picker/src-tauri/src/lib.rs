@@ -362,6 +362,7 @@ fn open_window(
             folder::select_row,
             folder::set_library,
             folder::show_all_icons,
+            folder::show_hidden_rows,
             folder::switch_mode,
             folder::tick_row,
             folder::toggle_all_rows,

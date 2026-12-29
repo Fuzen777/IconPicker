@@ -151,6 +151,40 @@ class Checks:
         page.wait_for_selector("footer button >> text=Apply (10)")
         print("filters: hidden rows aren't applied, keep their ticks, and Select All skips them")
 
+    def remembered_filters(self) -> None:
+        """The filters are the same in another folder, and an empty list can show what they hide."""
+        page = self.page
+        names = ("Already Set", "Only Pictures", "No Match")
+        pressed = lambda: [page.locator(f"main button:has-text('{name}')").get_attribute("aria-pressed") for name in names]
+        shown = page.locator("main button:has-text('No Match')").inner_text()
+        assert shown.split() == ["No", "Match", "1"], shown
+        for name in names:
+            page.click(f"main button >> text={name}")
+        folder = self.app.work / "Nothing"
+        (folder / "Empty One").mkdir(parents=True)
+        (folder / "Empty Two").mkdir()
+        # The rows ticked by hand haven't been applied.
+        drag(page, "drop", [folder])
+        page.click("[role=alertdialog] button >> text=Discard")
+        title(page, folder).wait_for()
+        self.wait_for_search()
+        page.wait_for_selector("text=Every Folder Is Hidden")
+        assert pressed() == ["false"] * 3
+        self.shoot("all-hidden")
+        page.click("text=Show Hidden Folders")
+        page.wait_for_selector("[role=row] >> text=Empty Two")
+        assert pressed() == ["false"] * 3, "showing them changes no filter"
+        saved = json.loads((self.app.data / "settings.json").read_text("utf-8-sig"))["BatchFilters"]
+        assert saved == {"AlreadySet": False, "OnlyPictures": False, "NoMatch": False}, saved
+        page.click("main button >> text=Only Pictures")
+        page.wait_for_selector("text=Every Folder Is Hidden")
+        for name in ("Already Set", "No Match"):
+            page.click(f"main button >> text={name}")
+        page.wait_for_selector("[role=row] >> text=Empty Two")
+        open_folder(page, self.library)
+        self.wait_for_search()
+        print("filters: counted, kept in another folder, and hidden folders can be shown for now")
+
     def picking(self) -> None:
         page = self.page
         self.row("GameA").click()
@@ -474,6 +508,7 @@ def main() -> None:
             try:
                 checks.starting_rows()
                 checks.filters()
+                checks.remembered_filters()
                 checks.picking()
                 checks.divider()
                 checks.applying(elevate)

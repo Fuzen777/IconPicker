@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use common::{copy_icon_exe, create_folder, create_shortcut, icon_file, write_file, write_picture};
 use icon_picker_core::applying::{ApplyJob, ChangeOutcome, IconChange, IconTarget, apply_changes};
 use icon_picker_core::batch::{
-    Batch, BatchView, PlannedChange, RowFilters, RowSearch, RowView, TickedRows,
+    Batch, BatchView, FilterCounts, PlannedChange, RowFilters, RowSearch, RowView, TickedRows,
 };
 use icon_picker_core::folders::FolderIconState;
 use icon_picker_core::icons::IconSource;
@@ -188,6 +188,46 @@ fn filters_hide_rows_and_keep_their_ticks() {
     assert_eq!(view(&mut batch).ticked_rows, TickedRows::None);
     batch.set_filters(ALL);
     assert_eq!(ticked(&mut batch), ["Picture"]);
+}
+
+#[test]
+fn filters_count_their_rows_whether_they_are_shown_or_not() {
+    let (_root, library) = library();
+    let mut batch = searched(&library);
+    let expected = FilterCounts {
+        already_set: 1,
+        only_pictures: 1,
+        no_match: 1,
+    };
+    assert_eq!(view(&mut batch).filter_counts, expected);
+
+    batch.set_filters(RowFilters {
+        already_set: false,
+        only_pictures: false,
+        no_match: false,
+    });
+    assert_eq!(view(&mut batch).filter_counts, expected);
+}
+
+#[test]
+fn hidden_rows_can_be_shown_until_a_filter_changes() {
+    let (_root, library) = library();
+    let filters = RowFilters {
+        no_match: false,
+        ..ALL
+    };
+    let mut batch = searched(&library);
+    batch.set_filters(filters);
+    let hidden = shown(&mut batch);
+
+    batch.show_hidden();
+    assert_eq!(shown(&mut batch).len(), 5);
+    assert_eq!(view(&mut batch).filters, filters, "the choice is kept");
+    batch.finish_changes();
+    assert_eq!(shown(&mut batch).len(), 5, "a change doesn't hide them");
+
+    batch.set_filters(filters);
+    assert_eq!(shown(&mut batch), hidden);
 }
 
 #[test]
