@@ -219,6 +219,8 @@ pub struct BuilderView {
     pub fill_zoom: f64,
     pub outline: f64,
     pub outline_color: String,
+    /// New icons start with this very look, chosen as the default.
+    pub is_default_style: bool,
     pub problem: Option<BuilderProblem>,
     /// Changed since it was opened or saved.
     pub is_dirty: bool,
@@ -263,6 +265,8 @@ pub struct IconBuilder {
     problem: Option<BuilderProblem>,
     is_dirty: bool,
     module: Option<Module>,
+    /// The look new icons start with, once one was chosen. Until then it depends on what they are made from.
+    default_style: Option<IconStyle>,
 }
 
 impl Default for IconBuilder {
@@ -285,11 +289,77 @@ impl Default for IconBuilder {
             problem: None,
             is_dirty: false,
             module: None,
+            default_style: None,
         }
     }
 }
 
 impl IconBuilder {
+    /// A new icon, starting from nothing with the look chosen as the default.
+    pub fn new(default_style: Option<IconStyle>) -> Self {
+        let mut builder = Self::default();
+        if let Some(style) = &default_style {
+            builder.load(None, style, None);
+        }
+        builder.default_style = default_style;
+        builder
+    }
+
+    /// The default look itself, to change it. It never gets a glyph.
+    pub fn of_default_style(default_style: Option<IconStyle>) -> Self {
+        let mut builder = Self::default();
+        let first = || IconStyle::starting(StartingLook::Customized);
+        builder.load(None, &default_style.clone().unwrap_or_else(first), None);
+        builder.default_style = default_style;
+        builder
+    }
+
+    /// Another look was chosen as the default. The icon being built stays as it is.
+    pub fn set_default_style(&mut self, default_style: Option<IconStyle>) {
+        self.default_style = default_style;
+    }
+
+    /// The look as set in `of_default_style`, where a glyph's color not set is automatic.
+    pub fn edited_default_style(&self) -> IconStyle {
+        IconStyle {
+            icon_color: self.is_recolored.then(|| self.icon_color.clone()),
+            ..self.style.clone()
+        }
+    }
+
+    /// The icon's look, as new icons would start with. Its color is automatic when it is what that would give, and stays as it
+    /// was chosen when this glyph has none to tell.
+    pub fn style_as_default(&self) -> IconStyle {
+        let style = self.current_style().centered();
+        let default = self.default_style.as_ref();
+        let default_color = default.and_then(|default| default.icon_color.clone());
+        let icon_color = if self.can_recolor() {
+            let automatic = style.automatic_icon_color();
+            let is_chosen =
+                |color: &String| default_color.as_ref() == Some(color) || color != automatic;
+            style.icon_color.clone().filter(is_chosen)
+        } else {
+            default_color
+        };
+        IconStyle {
+            icon_color,
+            ..style
+        }
+    }
+
+    /// How a new icon looks at first.
+    fn starting_style(&self, look: StartingLook) -> IconStyle {
+        let Some(style) = self.default_style.clone() else {
+            return IconStyle::starting(look);
+        };
+        let automatic =
+            (look == StartingLook::BuiltIn).then(|| style.automatic_icon_color().into());
+        IconStyle {
+            icon_color: style.icon_color.clone().or(automatic),
+            ..style
+        }
+    }
+
     /// Opens a saved icon to edit it.
     pub fn edit(saved: SavedIcon) -> Self {
         Self::reopen(&BuiltOrigin::of_saved(&saved), Some(saved))
@@ -313,13 +383,10 @@ impl IconBuilder {
     }
 
     /// Opens a picked icon to put it on a background.
-    pub fn customize(source: GlyphSource) -> Self {
-        let mut builder = Self::default();
-        builder.load(
-            Some(source),
-            &IconStyle::starting(StartingLook::Customized),
-            None,
-        );
+    pub fn customize(source: GlyphSource, default_style: Option<IconStyle>) -> Self {
+        let mut builder = Self::new(default_style);
+        let style = builder.starting_style(StartingLook::Customized);
+        builder.load(Some(source), &style, None);
         builder
     }
 
@@ -341,7 +408,7 @@ impl IconBuilder {
         match file {
             GlyphFile::Glyph(source) => {
                 let style = if self.source.is_none() && self.edited_icon.is_none() {
-                    IconStyle::starting(StartingLook::File)
+                    self.starting_style(StartingLook::File)
                 } else {
                     self.centered_style()
                 };
@@ -355,21 +422,27 @@ impl IconBuilder {
         }
     }
 
-    /// Takes a built-in icon. One replacing another keeps the look chosen so far.
+    /// Takes a built-in icon. One replacing another keeps the look chosen so far, and so does one replacing any glyph once new
+    /// icons all start alike.
     pub fn take_built_in(&mut self, source: GlyphSource) {
         self.module = None;
+        let has_chosen_look =
+            self.edited_icon.is_some() || (self.default_style.is_some() && self.source.is_some());
         let had_built_in = self
             .source
             .as_ref()
             .is_some_and(|source| source.built_in.is_some());
-        let style = if had_built_in || self.edited_icon.is_some() {
+        let style = if had_built_in || has_chosen_look {
             let style = self.centered_style();
             IconStyle {
-                icon_color: style.icon_color.or_else(|| Some(FIRST_ICON_COLOR.into())),
+                icon_color: style
+                    .icon_color
+                    .clone()
+                    .or_else(|| Some(style.automatic_icon_color().into())),
                 ..style
             }
         } else {
-            IconStyle::starting(StartingLook::BuiltIn)
+            self.starting_style(StartingLook::BuiltIn)
         };
         self.load(Some(source), &style, None);
     }
@@ -386,11 +459,7 @@ impl IconBuilder {
 
     /// The look with the glyph back in the middle.
     fn centered_style(&self) -> IconStyle {
-        IconStyle {
-            fill_offset_x: 0.0,
-            fill_offset_y: 0.0,
-            ..self.current_style()
-        }
+        self.current_style().centered()
     }
 
     fn load(&mut self, source: Option<GlyphSource>, style: &IconStyle, name: Option<&str>) {
@@ -638,6 +707,10 @@ impl IconBuilder {
             fill_zoom: to_percent(style.fill_zoom),
             outline: to_percent(style.outline_thickness),
             outline_color: style.outline_color.clone(),
+            is_default_style: self
+                .default_style
+                .as_ref()
+                .is_some_and(|default| default.looks_like(&self.style_as_default())),
             problem: self.problem.clone(),
             is_dirty: self.is_dirty,
             module: self.module.as_ref().map(|module| ModuleView {

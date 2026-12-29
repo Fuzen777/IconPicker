@@ -1,5 +1,5 @@
 //! The commands behind My Icons and the builder. There are two builders: My Icons' own, and the one opened from a folder's icon
-//! picker.
+//! picker. A third one, without a glyph, is the look new icons start with, as Settings changes it.
 //!
 //! Each command that changes a builder gives it as it is afterwards. A builder is held only for a moment: files are read and
 //! icons drawn away from it.
@@ -10,8 +10,8 @@ use std::thread;
 
 use icon_picker_core::builder::{
     BuilderChange, BuilderSnapshot, BuilderView, BuiltIcon, BuiltInIconStyle, BuiltOrigin,
-    GlyphFile, GlyphSource, IconBuilder, SavedIcon, canvas_pixels, read_glyph, read_glyph_file,
-    used_colors,
+    GlyphFile, GlyphSource, IconBuilder, IconStyle, SavedIcon, canvas_pixels, read_glyph,
+    read_glyph_file, used_colors,
 };
 use icon_picker_core::icons::SUPPORTED_EXTENSIONS;
 use icon_picker_core::picker::PickerIcon;
@@ -31,7 +31,7 @@ use crate::session::Session;
 /// How many colors are kept to be used again.
 const RECENT_COLOR_COUNT: usize = 8;
 
-/// Which of the two builders.
+/// Which of the builders.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
@@ -39,12 +39,15 @@ pub enum BuilderPlace {
     MyIcons,
     /// Opened from a folder's icon picker.
     Folder,
+    /// The look new icons start with, in Settings.
+    Defaults,
 }
 
 #[derive(Default)]
 pub struct Builders {
     my_icons: Mutex<IconBuilder>,
     folder: Mutex<IconBuilder>,
+    defaults: Mutex<IconBuilder>,
 }
 
 impl Builders {
@@ -52,6 +55,7 @@ impl Builders {
         let builder = match place {
             BuilderPlace::MyIcons => &self.my_icons,
             BuilderPlace::Folder => &self.folder,
+            BuilderPlace::Defaults => &self.defaults,
         };
         // A change is made whole, so a panic elsewhere doesn't spoil the icon.
         builder.lock().unwrap_or_else(PoisonError::into_inner)
@@ -94,11 +98,64 @@ pub async fn builder(app: AppHandle, place: BuilderPlace) -> Result<BuilderView,
     change(app, place, |_| ()).await
 }
 
-/// Starts a new icon from nothing.
+/// The look new icons start with, once one was chosen.
+fn default_style(app: &AppHandle) -> Option<IconStyle> {
+    let data = app.state::<AppData>();
+    let settings = data.settings();
+    settings.current().default_icon_style.clone()
+}
+
+/// Has new icons start with a look, or with the app's own when there is none.
+fn save_default_style(app: &AppHandle, style: Option<IconStyle>) {
+    let data = app.state::<AppData>();
+    let saved = style.clone();
+    let result = data
+        .settings()
+        .update(|settings| settings.default_icon_style = saved);
+    if let Err(error) = result {
+        data.log
+            .write(&format!("The default icon style wasn't saved: {error}"));
+    }
+    let builders = app.state::<Builders>();
+    for place in [
+        BuilderPlace::MyIcons,
+        BuilderPlace::Folder,
+        BuilderPlace::Defaults,
+    ] {
+        builders.at(place).set_default_style(style.clone());
+    }
+}
+
+/// Has new icons start with the look of the icon being built.
+#[tauri::command]
+pub async fn set_default_style(app: AppHandle, place: BuilderPlace) -> Result<BuilderView, String> {
+    change(app, place, move |app| {
+        let style = app.state::<Builders>().at(place).style_as_default();
+        save_default_style(app, Some(style));
+    })
+    .await
+}
+
+/// Has new icons start with the app's own looks again. Gives the default look's builder.
+#[tauri::command]
+pub async fn reset_default_style(app: AppHandle) -> Result<BuilderView, String> {
+    let place = BuilderPlace::Defaults;
+    change(app, place, move |app| {
+        save_default_style(app, None);
+        *app.state::<Builders>().at(place) = IconBuilder::of_default_style(None);
+    })
+    .await
+}
+
+/// Starts a new icon from nothing, or shows the default look as it is saved.
 #[tauri::command]
 pub async fn start_icon(app: AppHandle, place: BuilderPlace) -> Result<BuilderView, String> {
     change(app, place, move |app| {
-        *app.state::<Builders>().at(place) = IconBuilder::default();
+        let default = default_style(app);
+        *app.state::<Builders>().at(place) = match place {
+            BuilderPlace::Defaults => IconBuilder::of_default_style(default),
+            BuilderPlace::MyIcons | BuilderPlace::Folder => IconBuilder::new(default),
+        };
     })
     .await
 }
@@ -110,7 +167,12 @@ pub async fn change_builder(
     change: BuilderChange,
 ) -> Result<BuilderView, String> {
     self::change(app, place, move |app| {
-        app.state::<Builders>().at(place).change(change);
+        let builders = app.state::<Builders>();
+        builders.at(place).change(change);
+        if place == BuilderPlace::Defaults {
+            let style = builders.at(place).edited_default_style();
+            save_default_style(app, Some(style));
+        }
     })
     .await
 }
@@ -370,7 +432,8 @@ async fn with_saved_icon<T: Send + 'static>(
 #[tauri::command]
 pub async fn edit_saved_icon(app: AppHandle, id: String) -> Result<BuilderView, String> {
     with_saved_icon(app, id, |app, saved| {
-        let builder = IconBuilder::edit(saved);
+        let mut builder = IconBuilder::edit(saved);
+        builder.set_default_style(default_style(app));
         *app.state::<Builders>().at(BuilderPlace::MyIcons) = builder;
         Ok(view(app, BuilderPlace::MyIcons))
     })
@@ -410,10 +473,11 @@ pub async fn delete_saved_icon(app: AppHandle, id: String) -> Result<(), String>
     with_saved_icon(app, id, |app, saved| {
         let data = app.state::<AppData>();
         data.my_icons.store().delete(&saved)?;
+        let default = default_style(app);
         let builders = app.state::<Builders>();
         let mut builder = builders.at(BuilderPlace::MyIcons);
         if builder.edited_icon_id() == Some(&saved.id) {
-            *builder = IconBuilder::default();
+            *builder = IconBuilder::new(default);
         }
         Ok(())
     })
@@ -476,7 +540,7 @@ pub async fn find_built_in_icons(
 
 /// Starts the folder's builder on an SVG from Browse.
 pub fn open_from_folder(app: &AppHandle, glyph: GlyphFile) -> BuilderView {
-    let mut builder = IconBuilder::default();
+    let mut builder = IconBuilder::new(default_style(app));
     builder.take_file(glyph);
     *app.state::<Builders>().at(BuilderPlace::Folder) = builder;
     view(app, BuilderPlace::Folder)
@@ -493,12 +557,15 @@ pub async fn customize_icon(app: AppHandle, picker: u64) -> Result<Option<Builde
             let store = app.state::<AppData>();
             let saved = origin.saved_icon.as_ref();
             let saved = saved.and_then(|id| store.my_icons.store().find(id));
-            IconBuilder::reopen(origin, saved)
+            let mut builder = IconBuilder::reopen(origin, saved);
+            builder.set_default_style(default_style(&app));
+            builder
         } else if let GlyphFile::Glyph(source) = read_glyph(icon.source()) {
-            IconBuilder::customize(GlyphSource {
+            let source = GlyphSource {
                 name: icon.name_without_extension(),
                 ..source
-            })
+            };
+            IconBuilder::customize(source, default_style(&app))
         } else {
             session.change_picker(picker, |picker| {
                 picker.add_files(vec![(icon.source().path.clone(), Vec::new())])

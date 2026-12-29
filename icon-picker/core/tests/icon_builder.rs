@@ -111,6 +111,130 @@ fn file_starts_as_it_is_and_the_next_one_keeps_the_look_and_a_typed_name() {
     assert!(replaced.has_several_colors && !replaced.can_recolor);
 }
 
+/// A yellow circle, with nothing said of the glyph's color.
+fn yellow_circle() -> IconStyle {
+    IconStyle {
+        shape: IconShape::Circle,
+        background_color: "#FFB900".into(),
+        icon_scale: 0.7,
+        ..IconStyle::default()
+    }
+}
+
+#[test]
+fn new_icons_of_every_kind_start_with_the_default_look() {
+    let folder = tempfile::tempdir().unwrap();
+    let new = || IconBuilder::new(Some(yellow_circle()));
+    let look = |builder: &IconBuilder| {
+        let view = view(builder);
+        (view.shape, view.background_color, view.icon_size)
+    };
+    let expected = (IconShape::Circle, "#FFB900".to_owned(), 70.0);
+
+    let empty = new();
+    assert_eq!(look(&empty), expected);
+    assert!(!view(&empty).is_dirty && view(&empty).is_default_style);
+
+    let mut from_built_in = new();
+    from_built_in.take_built_in(built_in(folder.path(), "Star"));
+    assert_eq!(look(&from_built_in), expected);
+    let shown = view(&from_built_in);
+    assert_eq!(shown.icon_color, "#000000", "white wouldn't show on yellow");
+    assert!(shown.is_recolored && shown.is_default_style);
+
+    let mut from_file = new();
+    let file = glyph(folder.path(), "file.svg", ONE_COLOR);
+    from_file.take_file(GlyphFile::Glyph(file.clone()));
+    assert_eq!(look(&from_file), expected);
+    assert!(!view(&from_file).is_recolored, "a file keeps its colors");
+
+    let customized = IconBuilder::customize(file, Some(yellow_circle()));
+    assert_eq!(look(&customized), expected);
+}
+
+#[test]
+fn default_icon_color_goes_to_every_glyph_that_can_take_it() {
+    let folder = tempfile::tempdir().unwrap();
+    let default = IconStyle {
+        icon_color: Some("#C42B1C".into()),
+        ..yellow_circle()
+    };
+    let one = glyph(folder.path(), "one.svg", ONE_COLOR);
+    let several = glyph(folder.path(), "several.svg", TWO_COLORS);
+    let color_of = |glyph| {
+        let mut builder = IconBuilder::new(Some(default.clone()));
+        builder.take_file(GlyphFile::Glyph(glyph));
+        assert!(view(&builder).is_default_style);
+        builder.current_style().icon_color
+    };
+    assert_eq!(color_of(one).as_deref(), Some("#C42B1C"));
+    assert_eq!(color_of(several), None);
+}
+
+#[test]
+fn default_look_never_changes_an_icon_already_there() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut builder = IconBuilder::new(Some(yellow_circle()));
+    builder.take_file(GlyphFile::Glyph(glyph(folder.path(), "a.svg", ONE_COLOR)));
+    builder.change(BuilderChange::Shape {
+        shape: IconShape::Square,
+    });
+    assert!(!view(&builder).is_default_style);
+    builder.take_built_in(built_in(folder.path(), "Star"));
+    assert_eq!(view(&builder).shape, IconShape::Square);
+    builder.set_default_style(Some(IconStyle::default()));
+    assert_eq!(view(&builder).shape, IconShape::Square);
+}
+
+#[test]
+fn look_becomes_the_default_without_what_only_suits_its_glyph() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut builder = IconBuilder::default();
+    assert!(!view(&builder).is_default_style, "none was chosen yet");
+    builder.take_built_in(built_in(folder.path(), "Star"));
+    builder.change(BuilderChange::FillShape { is_on: true });
+    builder.change(BuilderChange::FillZoom { percent: 200.0 });
+    builder.change(BuilderChange::Pan { x: 0.2, y: 0.1 });
+
+    let style = builder.style_as_default();
+    assert_eq!((style.fill_offset_x, style.fill_offset_y), (0.0, 0.0));
+    assert_eq!((style.fill_shape, style.fill_zoom), (true, 2.0));
+    assert_eq!(style.icon_color, None, "white is what it would get anyway");
+    builder.change(BuilderChange::IconColor {
+        color: "#FFB900".into(),
+    });
+    let style = builder.style_as_default();
+    assert_eq!(style.icon_color.as_deref(), Some("#FFB900"));
+
+    // A glyph that can't be recolored says nothing of the color chosen before.
+    let mut builder = IconBuilder::new(Some(style.clone()));
+    let several = glyph(folder.path(), "several.svg", TWO_COLORS);
+    builder.take_file(GlyphFile::Glyph(several));
+    assert_eq!(builder.style_as_default().icon_color, style.icon_color);
+}
+
+#[test]
+fn default_look_is_changed_on_its_own() {
+    let mut builder = IconBuilder::of_default_style(None);
+    let first = view(&builder);
+    assert_eq!(first.shape, IconShape::Rounded);
+    assert!(!first.is_default_style && !first.is_recolored);
+
+    builder.change(BuilderChange::BackgroundColor {
+        color: "#107C10".into(),
+    });
+    let style = builder.edited_default_style();
+    assert_eq!(style.background_color, "#107C10");
+    assert_eq!(style.icon_color, None);
+    builder.change(BuilderChange::Recolor { is_on: true });
+    let style = builder.edited_default_style();
+    assert_eq!(style.icon_color.as_deref(), Some("#FFFFFF"));
+    builder.set_default_style(Some(style.clone()));
+    assert!(view(&builder).is_default_style);
+    let reopened = IconBuilder::of_default_style(Some(style.clone()));
+    assert_eq!(reopened.edited_default_style(), style);
+}
+
 #[test]
 fn size_follows_the_shape_until_it_is_changed_by_hand() {
     let folder = tempfile::tempdir().unwrap();

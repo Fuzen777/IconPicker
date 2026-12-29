@@ -5,9 +5,12 @@ import {
   type AboutUpdaterProps,
 } from "@fuzen/ui/react"
 import {
+  ChevronDown,
+  ChevronUp,
   LibraryBig,
   Link,
   MousePointerClick,
+  Palette,
   RotateCw,
   SunMoon,
   type LucideIcon,
@@ -17,7 +20,8 @@ import { removeLibrary } from "./api"
 import type { AppTheme } from "./bindings/AppTheme"
 import type { IconTarget } from "./bindings/IconTarget"
 import type { SettingsView } from "./bindings/SettingsView"
-import { Button } from "./Button"
+import { BuilderDefaults } from "./BuilderDefaults"
+import { Button, IconButton } from "./Button"
 import { Checkbox } from "./Checkbox"
 import type { DialogContent } from "./Dialog"
 import { LibraryList } from "./LibraryList"
@@ -96,6 +100,7 @@ export function SettingsPage({
             />
           )}
         </SettingCard>
+        <BuilderDefaultsCard />
         <SettingCard
           icon={MousePointerClick}
           name={text.rightClickEntry}
@@ -204,6 +209,29 @@ function LibrariesCard({ onAdd }: { onAdd: () => Promise<void> }) {
         >
           {strings.libraries.add}
         </Button>
+      )}
+    </SettingCard>
+  )
+}
+
+/** Opens to show the look new icons start with. */
+function BuilderDefaultsCard() {
+  const [isOpen, setIsOpen] = useState(false)
+  return (
+    <SettingCard
+      icon={Palette}
+      name={text.builderDefaults}
+      description={text.builderDefaultsDescription}
+      details={isOpen && <BuilderDefaults />}
+    >
+      {(names) => (
+        <IconButton
+          icon={isOpen ? ChevronUp : ChevronDown}
+          label={isOpen ? text.hideOptions : text.showOptions}
+          aria-expanded={isOpen}
+          aria-describedby={names["aria-labelledby"]}
+          onClick={() => setIsOpen(!isOpen)}
+        />
       )}
     </SettingCard>
   )

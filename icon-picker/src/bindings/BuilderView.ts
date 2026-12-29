@@ -31,7 +31,11 @@ usesBackgroundColor: boolean, backgroundColor: string, isFillShape: boolean,
 /**
  * The glyph covers its shape, so it has a zoom instead of a size.
  */
-isFilled: boolean, iconSize: number, fillZoom: number, outline: number, outlineColor: string, problem: BuilderProblem | null, 
+isFilled: boolean, iconSize: number, fillZoom: number, outline: number, outlineColor: string, 
+/**
+ * New icons start with this very look, chosen as the default.
+ */
+isDefaultStyle: boolean, problem: BuilderProblem | null, 
 /**
  * Changed since it was opened or saved.
  */

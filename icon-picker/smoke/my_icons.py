@@ -122,6 +122,58 @@ class Checks:
     def set_slider(self, label: str, value: float) -> None:
         self.page.get_by_role("slider", name=label).fill(str(value))
 
+    def default_look(self) -> None:
+        """Chosen in Settings, then from the builder, and put back."""
+        page = self.page
+        settings = self.app.data / "settings.json"
+        saved = lambda: json.loads(settings.read_text("utf-8-sig"))["DefaultIconStyle"]
+        page.click("[aria-label=Settings]")
+        page.click("[aria-label='Show Options']")
+        reset = page.get_by_role("button", name="Reset to Default")
+        reset.wait_for()
+        assert reset.is_disabled(), "nothing was chosen yet"
+        page.click("main >> [aria-label=Circle]")
+        wait_until(lambda: settings.exists() and (saved() or {}).get("Shape") == "Circle", "the default look to be saved")
+        page.get_by_role("checkbox", name="Automatic Icon Color").click()
+        page.wait_for_selector("button >> text=/^Icon Color$/")
+        wait_until(lambda: saved()["IconColor"] == "#FFFFFF", "the default icon color")
+        page.get_by_role("checkbox", name="Automatic Icon Color").click()
+        wait_until(lambda: saved()["IconColor"] is None, "the automatic icon color")
+        self.set_slider("Outline", 2)
+        page.wait_for_selector("text=Outline Color")
+        self.shoot("defaults-light")
+        page.emulate_media(color_scheme="dark")
+        self.shoot("defaults-dark")
+        page.emulate_media(color_scheme="light")
+
+        page.click("nav >> text=My Icons")
+        wait_until(lambda: self.builder()["shape"] == "Circle", "the default look in an empty builder")
+        self.drop("mark.svg", 900)
+        wait_until(lambda: self.builder()["source"] == "mark", "the file")
+        view = self.wait_for_preview()
+        assert (view["shape"], view["outline"], view["isDefaultStyle"]) == ("Circle", 2, True), view
+        choose = page.get_by_role("button", name="Set as Default")
+        assert choose.is_disabled()
+        page.click("[aria-label=Square]")
+        wait_until(choose.is_enabled, "Set as Default")
+        self.shoot("set-as-default")
+        choose.click()
+        wait_until(choose.is_disabled, "the look to be the default")
+        assert saved()["Shape"] == "Square"
+
+        page.click("[aria-label=Settings]")
+        page.click("[role=alertdialog] >> text='Discard'")
+        page.click("[aria-label='Show Options']")
+        page.wait_for_selector("main >> [aria-label=Square][aria-pressed=true]")
+        reset.click()
+        wait_until(lambda: saved() is None, "the app's own looks")
+        page.wait_for_selector("main >> [aria-label='Rounded Square'][aria-pressed=true]")
+        wait_until(reset.is_disabled, "nothing left to reset")
+        page.click("[aria-label='Hide Options']")
+        page.click("nav >> text=My Icons")
+        wait_until(lambda: self.builder()["shape"] == "None", "the empty builder's own look")
+        print("default look: set in Settings and from the builder, taken by new icons, and put back")
+
     def first_icon(self) -> None:
         page = self.page
         page.click("nav >> text=My Icons")
@@ -424,6 +476,7 @@ def main() -> None:
             page.emulate_media(color_scheme="light")
             try:
                 checks = Checks(app, page, files, screenshots)
+                checks.default_look()
                 checks.first_icon()
                 checks.looks()
                 checks.leaving()

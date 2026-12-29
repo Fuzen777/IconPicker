@@ -107,7 +107,7 @@ What each page does is in [FEATURES](./FEATURES.md). Its parts are arranged like
 - **The builder over a folder**: a dialog as large as the window allows, up to 980 by 680 px. It starts with the saved and built-in icons, or with the builder when there is already an icon to change.
 - **Patched Apps**: one card per exe, its actions on the right and its warning, if any, under them. What became of the last change shows above the cards until the page is left.
 - **Patch dialog**: opened by Patch Exe Icon… in Single. The exe (a select when there are several), what patching it means as warnings, then the full copy checkbox. Cancel has the focus, and an exe that can't be patched leaves Patch Exe disabled.
-- **Settings**: one card per setting: an icon, the name with a line of explanation, and the control on the right.
+- **Settings**: one card per setting: an icon, the name with a line of explanation, and the control on the right. Icon Builder Defaults has a chevron there, which opens the builder's own controls under a divider.
 
 ### Batch Rows
 

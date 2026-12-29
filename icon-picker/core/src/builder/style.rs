@@ -108,6 +108,58 @@ impl IconStyle {
         }
     }
 
+    /// The color a one-color glyph gets when none was chosen: white, or black where white would hardly show.
+    pub fn automatic_icon_color(&self) -> &'static str {
+        const WHITE: &str = "#FFFFFF";
+        const BLACK: &str = "#000000";
+        /// The least the WCAG asks of shapes, which keeps white on Windows' blue.
+        const LEAST_CONTRAST: f64 = 3.0;
+        match self.shape {
+            IconShape::None => WHITE,
+            // Windows' folder is light yellow.
+            IconShape::Folder => BLACK,
+            IconShape::Square | IconShape::Rounded | IconShape::Circle => {
+                let contrast = 1.05 / (relative_luminance(&self.background_color) + 0.05);
+                if contrast < LEAST_CONTRAST {
+                    BLACK
+                } else {
+                    WHITE
+                }
+            }
+        }
+    }
+
+    /// The style without where its glyph was moved to, which only suits that glyph.
+    pub fn centered(self) -> Self {
+        Self {
+            fill_offset_x: 0.0,
+            fill_offset_y: 0.0,
+            ..self
+        }
+    }
+
+    /// Whether both look the same, whatever digits a file rounded.
+    pub fn looks_like(&self, other: &Self) -> bool {
+        let numbers = |style: &Self| {
+            [
+                style.icon_scale,
+                style.fill_zoom,
+                style.outline_thickness,
+                style.fill_offset_x,
+                style.fill_offset_y,
+            ]
+        };
+        let pairs = numbers(self).into_iter().zip(numbers(other));
+        self.icon_color == other.icon_color
+            && self.shape == other.shape
+            && self.background_color == other.background_color
+            && self.fill_shape == other.fill_shape
+            && self.outline_color == other.outline_color
+            && pairs
+                .into_iter()
+                .all(|(own, other)| (own - other).abs() < 1e-6)
+    }
+
     pub fn clamped_scale(&self) -> f64 {
         finite_or(self.icon_scale, 1.0).clamp(MINIMUM_SCALE, MAXIMUM_SCALE)
     }
@@ -177,6 +229,21 @@ fn finite_or(value: f64, fallback: f64) -> f64 {
     if value.is_finite() { value } else { fallback }
 }
 
+/// How much light a color gives off, from 0 for black to 1 for white, as the WCAG defines it. Black for one that isn't #RRGGBB.
+fn relative_luminance(color: &str) -> f64 {
+    let digits = color.trim_start_matches('#');
+    let channel = |start: usize| {
+        let digits = digits.get(start..start + 2).unwrap_or("00");
+        let share = f64::from(u8::from_str_radix(digits, 16).unwrap_or(0)) / 255.0;
+        if share <= 0.04045 {
+            share / 12.92
+        } else {
+            ((share + 0.055) / 1.055).powf(2.4)
+        }
+    };
+    0.2126 * channel(0) + 0.7152 * channel(2) + 0.0722 * channel(4)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -187,6 +254,26 @@ mod tests {
             fill_shape: true,
             ..IconStyle::default()
         }
+    }
+
+    #[test]
+    fn automatic_icon_color_shows_on_its_background() {
+        let color = |shape, background: &str| {
+            let style = IconStyle {
+                shape,
+                background_color: background.to_owned(),
+                ..IconStyle::default()
+            };
+            style.automatic_icon_color()
+        };
+        for dark in ["#0078D4", "#000000", "#C42B1C", "#767676"] {
+            assert_eq!(color(IconShape::Rounded, dark), "#FFFFFF", "{dark}");
+        }
+        for light in ["#FFFFFF", "#FFB900", "#00FF00"] {
+            assert_eq!(color(IconShape::Circle, light), "#000000", "{light}");
+        }
+        assert_eq!(color(IconShape::Folder, "#000000"), "#000000");
+        assert_eq!(color(IconShape::None, "#FFFFFF"), "#FFFFFF");
     }
 
     #[test]

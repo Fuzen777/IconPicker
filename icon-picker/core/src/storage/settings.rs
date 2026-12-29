@@ -10,6 +10,7 @@ use ts_rs::TS;
 use super::files::{read_json, write_json};
 use crate::applying::IconTarget;
 use crate::batch::RowFilters;
+use crate::builder::IconStyle;
 use crate::search::sort_key;
 
 const FILE_NAME: &str = "settings.json";
@@ -113,6 +114,8 @@ pub struct AppSettings {
     pub single_mode_column_width: f64,
     /// The app folder that was given the app's icon, so it happens once per location.
     pub app_folder_icon_path: Option<PathBuf>,
+    /// The look new icons start with in the builder, once one was chosen.
+    pub default_icon_style: Option<IconStyle>,
     /// The last colors used on built icons (#RRGGBB), newest first.
     pub recent_colors: Vec<String>,
     pub window_placement: Option<WindowPlacement>,
@@ -136,6 +139,7 @@ impl Default for AppSettings {
             picker_panel_width: 440.0,
             single_mode_column_width: 340.0,
             app_folder_icon_path: None,
+            default_icon_style: None,
             recent_colors: Vec::new(),
             window_placement: None,
             last_seen_version: None,

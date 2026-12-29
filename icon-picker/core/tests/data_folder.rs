@@ -12,7 +12,7 @@ use common::{
 };
 use icon_picker_core::applying::IconTarget;
 use icon_picker_core::batch::RowFilters;
-use icon_picker_core::builder::{IconShape, MyIconsStore};
+use icon_picker_core::builder::{IconShape, IconStyle, MyIconsStore};
 use icon_picker_core::folders::{FolderIconState, IconWritePlan, set_icon};
 use icon_picker_core::icons::{extract_icon_file, render_folder_icon};
 use icon_picker_core::launch::DataMoveRequest;
@@ -224,6 +224,26 @@ fn batch_filters_are_kept() {
     let text = r#"{ "BatchFilters": { "NoMatch": false } }"#;
     write_file(data.path(), "settings.json", text);
     assert_eq!(load().current().batch_filters, filters);
+}
+
+#[test]
+fn default_icon_style_is_kept() {
+    let data = tempfile::tempdir().unwrap();
+    let style = IconStyle {
+        shape: IconShape::Circle,
+        icon_scale: 0.55,
+        outline_thickness: 0.035,
+        ..IconStyle::default()
+    };
+    let mut store = SettingsStore::load(data.path()).unwrap();
+    assert_eq!(store.current().default_icon_style, None);
+    store
+        .update(|settings| settings.default_icon_style = Some(style.clone()))
+        .unwrap();
+
+    let store = SettingsStore::load(data.path()).unwrap();
+    let saved = store.current().default_icon_style.clone().unwrap();
+    assert!(saved.looks_like(&style));
 }
 
 #[test]

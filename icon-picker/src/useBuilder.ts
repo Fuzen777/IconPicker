@@ -28,7 +28,7 @@ function shownBy(change: BuilderChange): Partial<BuilderView> {
   }
 }
 
-/** One of the app's two builders, and what can be done with it. */
+/** One of the app's builders, and what can be done with it. */
 export function useBuilder(place: BuilderPlace) {
   const [view, setView] = useState<BuilderView | null>(null)
   /** The built-in icons show in place of the settings. */
@@ -54,6 +54,8 @@ export function useBuilder(place: BuilderPlace) {
       pickBuiltIn: (id: string, style: BuiltInIconStyle) => show(() => api.pickBuiltInIcon(place, id, style)),
       pickModuleIcon: (icon: number) => show(() => api.pickModuleIcon(place, icon)),
       leaveModule: () => queue.run(() => api.leaveBuilderModule(place)),
+      /** Has new icons start with this look. */
+      setAsDefault: () => queue.run(() => api.setDefaultStyle(place)),
       /** Asks for the builder again, after the app changed it by itself. */
       refresh: () => queue.run(() => api.loadBuilder(place)),
       openList: () => setIsListOpen(true),

@@ -139,6 +139,31 @@ function BuilderSettings({ builder, view }: { builder: Builder; view: BuilderVie
       )}
 
       <h2 className="mt-2 font-semibold">{text.background}</h2>
+      <BackgroundSettings view={view} change={change} />
+      <div className="mt-2 flex">
+        <SizeSlider view={view} change={change} />
+      </div>
+      <div className="flex" data-tooltip={text.setAsDefaultHint}>
+        <Button variant="secondary" disabled={view.isDefaultStyle} onClick={() => void builder.setAsDefault()}>
+          {text.setAsDefault}
+        </Button>
+      </div>
+
+      <label className="flex flex-col gap-1">
+        {text.name}
+        <TextBox value={view.name} onChange={(name) => change({ type: "name", name })} />
+      </label>
+    </div>
+  )
+}
+
+type StyleSettingsProps = { view: BuilderView; change: Builder["change"] }
+
+/** The shape behind the glyph, with its color, its outline and whether the glyph covers it. */
+export function BackgroundSettings({ view, change }: StyleSettingsProps) {
+  const { recentColors } = view
+  return (
+    <>
       <ShapeChoice shape={view.shape} onChange={(shape) => change({ type: "shape", shape })} />
       {view.usesBackgroundColor && (
         <>
@@ -177,26 +202,24 @@ function BuilderSettings({ builder, view }: { builder: Builder; view: BuilderVie
           </div>
         </>
       )}
+    </>
+  )
+}
 
-      <div className="mt-2 flex">
-        <Slider
-          key={view.isFilled ? "zoom" : "size"}
-          label={view.isFilled ? text.zoom : text.iconSize}
-          value={view.isFilled ? view.fillZoom : view.iconSize}
-          minimum={view.isFilled ? 100 : 40}
-          maximum={view.isFilled ? 300 : 100}
-          step={1}
-          onChange={(percent) => change({ type: view.isFilled ? "fillZoom" : "iconSize", percent })}
-          onNudge={(steps) => change({ type: "nudgeSize", steps })}
-          onReset={() => change({ type: "resetSize" })}
-        />
-      </div>
-
-      <label className="flex flex-col gap-1">
-        {text.name}
-        <TextBox value={view.name} onChange={(name) => change({ type: "name", name })} />
-      </label>
-    </div>
+/** How large the glyph is, or its zoom when it covers the shape. */
+export function SizeSlider({ view, change }: StyleSettingsProps) {
+  return (
+    <Slider
+      key={view.isFilled ? "zoom" : "size"}
+      label={view.isFilled ? text.zoom : text.iconSize}
+      value={view.isFilled ? view.fillZoom : view.iconSize}
+      minimum={view.isFilled ? 100 : 40}
+      maximum={view.isFilled ? 300 : 100}
+      step={1}
+      onChange={(percent) => change({ type: view.isFilled ? "fillZoom" : "iconSize", percent })}
+      onNudge={(steps) => change({ type: "nudgeSize", steps })}
+      onReset={() => change({ type: "resetSize" })}
+    />
   )
 }
 

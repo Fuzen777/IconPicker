@@ -241,6 +241,10 @@ export const strings = {
     zoom: "Zoom",
     sliderHint: "Scroll to Adjust\nRight-click to reset",
     percent: (value: number) => `${value}%`,
+    automaticIconColor: "Automatic Icon Color",
+    automaticIconColorHint: "Built-in icons are white or black, whichever shows on the background. Other files keep their colors.",
+    setAsDefault: "Set as Default",
+    setAsDefaultHint: "New icons start with this look. Settings can change it back.",
     name: "Name",
     back: "Back",
     unreadableSource: "This icon's source can no longer be read.",
@@ -379,6 +383,12 @@ export const strings = {
     iconTargetDescription:
       "When the icon comes from an .exe or .ico inside the folder. A copy survives updates that rename or move the file; a link adds no file. Pictures and files from elsewhere are always copied.",
     iconTargets: { copy: "Copy", link: "Link" } satisfies Record<IconTarget, string>,
+    builderDefaults: "Icon Builder Defaults",
+    builderDefaultsDescription:
+      "How new icons start. Until you change it, built-in icons start on a blue rounded square and files without a background.",
+    showOptions: "Show Options",
+    hideOptions: "Hide Options",
+    resetToDefault: "Reset to Default",
     rightClickEntry: "Right-Click Entry",
     useThisCopy: "Use This Copy",
     rightClickEntryElsewhere: (program: string) => `The entry opens another copy of Icon Picker: ${program}`,

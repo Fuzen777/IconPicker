@@ -189,6 +189,10 @@ export const builtInPictureAddress = (id: string, style: BuiltInIconStyle, color
 
 export const loadBuilder = (place: BuilderPlace) => invoke<BuilderView>("builder", { place })
 export const startIcon = (place: BuilderPlace) => invoke<BuilderView>("start_icon", { place })
+/** Has new icons start with the look of the icon being built. */
+export const setDefaultStyle = (place: BuilderPlace) => invoke<BuilderView>("set_default_style", { place })
+/** Has new icons start with the app's own looks again. */
+export const resetDefaultStyle = () => invoke<BuilderView>("reset_default_style")
 export const changeBuilder = (place: BuilderPlace, change: BuilderChange) =>
   invoke<BuilderView>("change_builder", { place, change })
 export const openBuilderFile = (place: BuilderPlace, file: string) =>
