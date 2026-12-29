@@ -13,6 +13,7 @@ import {
 import type { FolderView } from "./bindings/FolderView"
 import type { IconView } from "./bindings/IconView"
 import type { SingleView as Single } from "./bindings/SingleView"
+import { backdropAttributes } from "./backdrops"
 import { Button } from "./Button"
 import { singleColumn } from "./columnWidth"
 import { ContextMenu, type OpenMenu } from "./ContextMenu"
@@ -27,6 +28,7 @@ import { describeReport } from "./report"
 import { ReportMessage } from "./ReportMessage"
 import { StatusMessage } from "./StatusMessage"
 import { strings } from "./strings"
+import { useBackdrops } from "./useBackdrops"
 import { useColumnWidth } from "./useColumnWidth"
 import type { ShowDialog } from "./useDialogs"
 
@@ -138,12 +140,16 @@ export function SingleView(props: SingleViewProps) {
 }
 
 function Preview({ title, icon, description }: { title: string; icon: number | null; description: string }) {
+  const backdrops = useBackdrops(icon)
   return (
     <section className="flex min-w-0 flex-col gap-2">
       {/* As tall as the row of the picker's own heading, beside it. */}
       <h2 className="flex h-8 items-center font-semibold">{title}</h2>
-      <div className="flex h-36 items-center justify-center rounded-xl border border-line bg-card">
-        {icon !== null && <IconPicture key={icon} id={icon} size={112} />}
+      <div
+        className="icon-box flex h-36 items-center justify-center rounded-xl border border-line"
+        {...backdropAttributes(backdrops)}
+      >
+        {icon !== null && <IconPicture key={icon} id={icon} size={112} isInOwnBox />}
       </div>
       <p className="text-xs wrap-anywhere text-fg-secondary select-text">{description}</p>
     </section>

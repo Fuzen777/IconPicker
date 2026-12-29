@@ -161,6 +161,8 @@ pub enum BuilderChange {
     },
     /// Gives the background the nearest shade the glyph shows on.
     FixBackground,
+    /// Gives a glyph that takes a color one that shows on its background.
+    FixIcon,
     FillShape {
         is_on: bool,
     },
@@ -230,6 +232,8 @@ pub struct BuilderView {
     pub is_folder_colored: bool,
     /// The glyph can hardly be seen on its background.
     pub hardly_shows: bool,
+    /// It hardly shows, and another color would mend that.
+    pub can_fix_icon: bool,
     /// The glyph can be moved over the preview.
     pub can_move: bool,
     pub is_fill_shape: bool,
@@ -523,6 +527,18 @@ impl IconBuilder {
         }
     }
 
+    fn fix_icon(&mut self) {
+        let fixed = self
+            .ground_and_ink()
+            .filter(|_| self.can_recolor())
+            .map(|(ground, ink)| ink.readable_color(ground));
+        if let Some(color) = fixed {
+            self.icon_color = color;
+            self.is_recolored = true;
+            self.is_icon_color_automatic = false;
+        }
+    }
+
     /// The look with a glyph covering its shape back in the middle.
     fn centered_style(&self) -> IconStyle {
         self.current_style().centered()
@@ -637,6 +653,7 @@ impl IconBuilder {
                 self.follow_folder_color();
             }
             BuilderChange::FixBackground => self.fix_background(),
+            BuilderChange::FixIcon => self.fix_icon(),
             BuilderChange::FillShape { is_on } => style.fill_shape = is_on,
             BuilderChange::IconSize { percent } => self.set_icon_size(percent),
             BuilderChange::FillZoom { percent } => self.set_fill_zoom(percent),
@@ -797,6 +814,7 @@ impl IconBuilder {
             .source
             .as_ref()
             .is_some_and(|source| source.glyph.is_vector());
+        let hardly_shows = self.hardly_shows();
         BuilderView {
             id: self.id,
             look: self.look,
@@ -812,7 +830,8 @@ impl IconBuilder {
             background_color: style.background_color.clone(),
             folder_color: style.shown_folder_color().to_owned(),
             is_folder_colored: style.folder_color.is_some(),
-            hardly_shows: self.hardly_shows(),
+            hardly_shows,
+            can_fix_icon: hardly_shows && self.can_recolor(),
             can_move: style.fills_shape() || style.shape == IconShape::Folder,
             is_fill_shape: style.fill_shape,
             is_filled: style.fills_shape(),

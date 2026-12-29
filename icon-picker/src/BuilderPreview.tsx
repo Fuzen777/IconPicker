@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react"
 import { drawPreviews, drawQuickPreview } from "./api"
+import { backdropAttributes, OWN_BACKDROPS, readBackdrops } from "./backdrops"
+import type { Backdrops } from "./bindings/Backdrops"
 import type { BuilderView } from "./bindings/BuilderView"
 import { strings } from "./strings"
 import type { Builder } from "./useBuilder"
@@ -47,6 +49,11 @@ export function BuilderPreview({ builder, view, isSmall, isWide }: BuilderPrevie
   /** The icon the previews show, and the look it had. */
   const [drawn, setDrawn] = useState<{ id: number; look: number } | null>(null)
 
+  /** What the large preview is shown on, so its edge can be seen. */
+  const [backdrops, setBackdrops] = useState(OWN_BACKDROPS)
+  const showOn = (next: Backdrops) =>
+    setBackdrops((shown) => (shown.inLight === next.inLight && shown.inDark === next.inDark ? shown : next))
+
   // While the pointer moves the glyph, only the large preview follows, one drawing at a time.
   const motion = useRef<"none" | "drag" | "wheel">("none")
   const [endedDrags, setEndedDrags] = useState(0)
@@ -68,6 +75,7 @@ export function BuilderPreview({ builder, view, isSmall, isWide }: BuilderPrevie
         await refresh()
       } else if (root.current) {
         paint(root.current, SIZES, pixels)
+        showOn(readBackdrops(pixels))
         setDrawn({ id, look })
       }
     }
@@ -81,6 +89,7 @@ export function BuilderPreview({ builder, view, isSmall, isWide }: BuilderPrevie
           const pixels = await drawQuickPreview(place)
           if (motion.current !== "none" && pixels.byteLength > 0 && root.current) {
             paint(root.current, [LARGE_SIZE], pixels)
+            showOn(readBackdrops(pixels))
           }
         }
       } finally {
@@ -146,7 +155,8 @@ export function BuilderPreview({ builder, view, isSmall, isWide }: BuilderPrevie
         role="img"
         aria-label={strings.builder.preview}
         data-tooltip={canMove && dragged === null ? hint : undefined}
-        className={`relative flex shrink-0 touch-none items-center justify-center rounded-lg border border-line bg-card ${isWide ? "row-span-2 w-32" : ""} ${isSmall ? "h-32" : "h-52"} ${canMove ? "cursor-move" : ""}`}
+        {...backdropAttributes(isDrawn ? backdrops : OWN_BACKDROPS)}
+        className={`icon-box relative flex shrink-0 touch-none items-center justify-center rounded-lg border border-line ${isWide ? "row-span-2 w-32" : ""} ${isSmall ? "h-32" : "h-52"} ${canMove ? "cursor-move" : ""}`}
         onPointerDown={(event) => {
           if (!canMove || event.button !== 0) return
           event.currentTarget.setPointerCapture(event.pointerId)

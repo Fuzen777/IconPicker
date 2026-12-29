@@ -8,6 +8,7 @@
 pub mod applying;
 pub mod batch;
 pub mod builder;
+mod colors;
 pub mod copy_kind;
 pub mod folders;
 pub mod icons;

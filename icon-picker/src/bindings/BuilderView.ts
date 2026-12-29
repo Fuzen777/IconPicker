@@ -37,6 +37,10 @@ isFolderColored: boolean,
  */
 hardlyShows: boolean, 
 /**
+ * It hardly shows, and another color would mend that.
+ */
+canFixIcon: boolean, 
+/**
  * The glyph can be moved over the preview.
  */
 canMove: boolean, isFillShape: boolean, 

@@ -160,6 +160,11 @@ function BuilderSettings({ builder, view }: { builder: Builder; view: BuilderVie
       </div>
       {view.hardlyShows && (
         <StatusMessage tone="warning" lines={[text.hardlyShows]}>
+          {view.canFixIcon && (
+            <Button variant="secondary" onClick={() => change({ type: "fixIcon" })}>
+              {text.fixIcon}
+            </Button>
+          )}
           <Button variant="secondary" onClick={() => change({ type: "fixBackground" })}>
             {text.fixBackground}
           </Button>

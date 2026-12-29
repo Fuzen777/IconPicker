@@ -13,7 +13,7 @@ use icon_picker_core::builder::{
     GlyphFile, GlyphSource, IconBuilder, IconStyle, SavedIcon, canvas_pixels, read_glyph,
     read_glyph_file, used_colors,
 };
-use icon_picker_core::icons::SUPPORTED_EXTENSIONS;
+use icon_picker_core::icons::{Backdrops, SUPPORTED_EXTENSIONS};
 use icon_picker_core::picker::PickerIcon;
 use icon_picker_core::progress::TaskProgress;
 use icon_picker_core::shell;
@@ -262,18 +262,23 @@ pub async fn pick_built_in_icon(
     .await
 }
 
-/// The large preview's pixels as they are now, for a glyph following the pointer. Empty when there is nothing to draw.
+/// The large preview's pixels as they are now, for a glyph following the pointer, then the two bytes of what to show it on. Empty
+/// when there is nothing to draw.
 #[tauri::command]
 pub async fn draw_quick_preview(app: AppHandle, place: BuilderPlace) -> Result<Response, String> {
     in_background(move || {
         let drawing = app.state::<Builders>().at(place).drawing();
         let preview = drawing.and_then(|drawing| drawing.draw_quick_preview());
-        Response::new(preview.map_or_else(Vec::new, |preview| canvas_pixels(&preview)))
+        Response::new(preview.map_or_else(Vec::new, |preview| {
+            let mut pixels = canvas_pixels(&preview);
+            pixels.extend(Backdrops::of(&preview).to_bytes());
+            pixels
+        }))
     })
     .await
 }
 
-/// The pixels of every preview, one after the other, for the look the page asks for. Empty when it changed since, and when there
+/// The pixels of every preview, one after the other, then what to show the large one on, for the look the page asks for. Empty when it changed since, and when there
 /// is nothing to draw, which the builder then says.
 #[tauri::command]
 pub async fn draw_previews(
@@ -304,7 +309,15 @@ pub async fn draw_previews(
             // Draws the glyph for the highest zoom ahead of time, so the first wheel notch over the preview doesn't wait for it.
             thread::spawn(move || drawing.draw_quick_preview());
         }
-        Response::new(previews.iter().flat_map(canvas_pixels).collect::<Vec<u8>>())
+        let mut pixels: Vec<u8> = previews.iter().flat_map(canvas_pixels).collect();
+        pixels.extend(
+            previews
+                .first()
+                .map(Backdrops::of)
+                .unwrap_or_default()
+                .to_bytes(),
+        );
+        Response::new(pixels)
     })
     .await
 }

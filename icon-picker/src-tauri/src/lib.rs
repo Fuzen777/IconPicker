@@ -336,6 +336,7 @@ fn open_window(
             builder::start_icon,
             builder::use_built_icon,
             builder::use_saved_icon,
+            thumbnails::icon_backdrops,
             choose_folder,
             data_move_report,
             exes::change_patched_app,

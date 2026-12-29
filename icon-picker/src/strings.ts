@@ -237,6 +237,7 @@ export const strings = {
     folderColor: "Folder Color",
     backToYellow: "Back to Yellow",
     hardlyShows: "The icon hardly shows on this background.",
+    fixIcon: "Fix Icon",
     fixBackground: "Fix Background",
     fillShape: "Fill Shape",
     fillShapeHint: "The icon covers the whole shape. Drag it on the preview to move it.",

@@ -6,6 +6,7 @@ Takes about a minute, with icons, folders and a data folder of its own. The mous
 for a moment: text on it is put back, and with anything else there copying and pasting aren't tried.
 """
 
+import base64
 import ctypes
 import json
 import struct
@@ -274,6 +275,14 @@ class Checks:
         page.wait_for_selector("text=The icon hardly shows on this background.")
         self.wait_for_preview()
         self.shoot("hardly-shows")
+        page.click("text=Fix Icon")
+        page.wait_for_selector("text=The icon hardly shows on this background.", state="detached")
+        view = self.wait_for_preview()
+        assert view["backgroundColor"] == "#F5E9C8" and view["iconColor"] != "#FFFFFF", view
+        self.shoot("fixed-icon")
+        page.click("button >> text=Icon Color")
+        page.click("[role=dialog] >> [aria-label='#FFFFFF']")
+        page.keyboard.press("Escape")
         page.click("text=Fix Background")
         page.wait_for_selector("text=The icon hardly shows on this background.", state="detached")
         assert self.wait_for_preview()["backgroundColor"] not in ("#F5E9C8", "#8764B8")
@@ -297,6 +306,65 @@ class Checks:
         page.click("text=Save to My Icons")
         wait_until(lambda: not self.builder()["isDirty"], "the icon to be saved")
         print("folder: colored, its icon moved, saved and centered; a pale background warned about and fixed; the default look edited")
+
+    def visible_edges(self) -> None:
+        """The preview's box and the tiles of icons whose edge would vanish, in both themes."""
+        page = self.page
+
+        def set_color(button: str, color: str) -> None:
+            page.click(f"button >> text={button}")
+            page.fill("[role=dialog] >> [aria-label='Hex Value']", color)
+            page.keyboard.press("Escape")
+
+        def box() -> str:
+            return page.eval_on_selector("[data-builder] .icon-box", "box => getComputedStyle(box).backgroundColor")
+
+        def beside_icon(name: str) -> list[int]:
+            """The color a tile shows just left of its icon, which has a margin there."""
+            picture = page.locator(f"[data-saved-icons] [role=option]:has-text('{name}') img")
+            shown = base64.b64encode(picture.screenshot()).decode()
+            return page.evaluate("""async (png) => {
+              const image = new Image()
+              image.src = `data:image/png;base64,${png}`
+              await image.decode()
+              const canvas = new OffscreenCanvas(image.width, image.height)
+              const context = canvas.getContext("2d")
+              context.drawImage(image, 0, 0)
+              return [...context.getImageData(image.width * 0.05, image.height / 2, 1, 1).data].slice(0, 3)
+            }""", shown)
+
+        dark, light = "rgb(32, 32, 32)", "rgb(243, 243, 243)"
+        page.click("[aria-label='Rounded Square']")
+        set_color("Background Color", "#000000")
+        self.set_slider("Outline", 4)
+        set_color("Outline Color", "#ffffff")
+        self.wait_for_preview()
+        wait_until(lambda: box() == dark, "a dark box for a white outline")
+        self.shoot("outline-light")
+        page.emulate_media(color_scheme="dark")
+        assert box() not in (dark, light), "the outline shows on the theme's own"
+        self.shoot("outline-dark")
+        self.set_slider("Outline", 0)
+        self.wait_for_preview()
+        wait_until(lambda: box() == light, "a light box for a black shape")
+        page.get_by_label("Name", exact=True).fill("Black Square")
+        page.click("text=Save to My Icons")
+        wait_until(lambda: "Black Square" in self.names(), "the black icon")
+        wait_until(lambda: beside_icon("Black Square") == [243, 243, 243], "a light plate behind the black icon")
+        self.shoot("black-dark")
+        page.emulate_media(color_scheme="light")
+        assert box() not in (dark, light), "a black shape shows on the theme's own"
+        wait_until(lambda: beside_icon("Black Square") != [243, 243, 243], "no plate where it shows")
+        self.shoot("black-light")
+
+        # As it was, for the steps after.
+        page.get_by_label("Name", exact=True).fill("Star One")
+        set_color("Background Color", "#8764b8")
+        self.set_slider("Outline", 4)
+        self.wait_for_preview()
+        page.click("text=Save to My Icons")
+        wait_until(lambda: self.names() == ["Star One"] and not self.builder()["isDirty"], "the icon as it was")
+        print("edges: the box and the tiles turn dark or light where an icon would vanish, in both themes")
 
     def leaving(self) -> None:
         page = self.page
@@ -466,6 +534,9 @@ class Checks:
         page.click("[role=dialog] >> text=Star One")
         page.wait_for_selector("[role=dialog]", state="detached")
         assert page.inner_text("[role=option][aria-selected=true]").startswith("Star One")
+        # Its white outline would vanish in the light theme.
+        page.wait_for_selector("main .icon-box[data-in-light=opposite][data-in-dark=own]")
+        self.shoot("single-light")
         page.click("text=Customize")
         page.wait_for_selector("[role=dialog] >> text=Build an Icon")
         self.wait_for_preview("folder")
@@ -550,6 +621,7 @@ def main() -> None:
                 checks.first_icon()
                 checks.looks()
                 checks.folder_look()
+                checks.visible_edges()
                 checks.leaving()
                 checks.saved_icons()
                 checks.files_in_the_builder()

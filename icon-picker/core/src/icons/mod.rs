@@ -1,5 +1,6 @@
 //! Reading, drawing and building icons.
 
+mod backdrop;
 mod enlarger;
 mod exe_icons;
 mod ico_file;
@@ -11,6 +12,7 @@ mod svg_renderer;
 mod thumbnail;
 mod vector_icon;
 
+pub use backdrop::{Backdrop, Backdrops, Theme, render_on_plate};
 pub(crate) use enlarger::FULL_SIZE;
 pub(crate) use exe_icons::{
     Module, RESOURCE_TYPE_GROUP_ICON, RESOURCE_TYPE_ICON, ResourceName, read_group_entries,

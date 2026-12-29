@@ -1,6 +1,7 @@
 //! Whether a glyph can be seen on what is behind it, and the shades that make sure it can.
 
 use super::glyph::Glyph;
+use crate::colors::{Rgb, contrast, distance, format, ok_lab, parse};
 
 /// The least contrast the WCAG asks of shapes, which keeps white on Windows' blue.
 pub(super) const LEAST_CONTRAST: f64 = 3.0;
@@ -20,13 +21,14 @@ const WANTED_SHOWN_SHARE: f64 = 0.5;
 /// How much of a glyph's visible part must be opaque for it to hide what it covers.
 const OPAQUE_SHARE: f64 = 0.95;
 
+/// How far from gray a color must be, in OKLab, to have shades of its own.
+const LEAST_CHROMA: f64 = 0.04;
+
 /// The size glyphs are drawn at to look at their colors.
 const SAMPLE_SIZE: u32 = 48;
 
 /// How much darker or lighter each shade tried is than the one before.
 const SHADE_STEP: f64 = 0.05;
-
-type Rgb = [f64; 3];
 
 /// A glyph's own colors, as a small drawing of it shows them.
 #[derive(Debug, Clone, Default)]
@@ -69,6 +71,17 @@ impl GlyphTones {
     pub fn is_opaque(&self) -> bool {
         self.is_opaque
     }
+
+    fn average(&self) -> Rgb {
+        let total: f64 = self.pixels.iter().map(|(_, alpha)| alpha).sum();
+        let mut sum = [0.0; 3];
+        for (color, alpha) in &self.pixels {
+            for (sum, part) in sum.iter_mut().zip(color) {
+                *sum += part * alpha;
+            }
+        }
+        sum.map(|part| part / total.max(f64::EPSILON))
+    }
 }
 
 /// What a glyph is drawn with.
@@ -104,6 +117,23 @@ impl Ink<'_> {
 
     pub fn hardly_shows_on(&self, ground: &str) -> bool {
         self.shown_share(parse(ground)) < LEAST_SHOWN_SHARE
+    }
+
+    /// The color for the glyph to show on a ground: the nearest darker or lighter shade of its own, or a shade of the ground for
+    /// a white, a gray or a black one, whose shades would only be grays.
+    pub fn readable_color(&self, ground: &str) -> String {
+        let own = match self {
+            Self::Color(color) => parse(color),
+            Self::Own(tones) => tones.average(),
+        };
+        let [_, green_red, blue_yellow] = ok_lab(own);
+        if green_red.hypot(blue_yellow) < LEAST_CHROMA {
+            return emblem_shade(ground);
+        }
+        let ground_color = parse(ground);
+        let mut readable =
+            shades(own).filter(|shade| contrast(*shade, ground_color) >= LEAST_CONTRAST);
+        readable.next().map_or_else(|| emblem_shade(ground), format)
     }
 
     /// The nearest darker or lighter shade of a color the glyph shows on, or the best there is.
@@ -170,64 +200,10 @@ fn readable_digits(color: Rgb) -> Rgb {
     color.map(|part| (part * 255.0).round() / 255.0)
 }
 
-/// The WCAG's contrast between two colors, from 1 to 21.
-fn contrast(one: Rgb, other: Rgb) -> f64 {
-    let (one, other) = (relative_luminance(one), relative_luminance(other));
-    (one.max(other) + 0.05) / (one.min(other) + 0.05)
-}
-
-/// How much light a color gives off, from 0 for black to 1 for white, as the WCAG defines it.
-fn relative_luminance(color: Rgb) -> f64 {
-    let [red, green, blue] = color.map(linear);
-    0.2126 * red + 0.7152 * green + 0.0722 * blue
-}
-
-fn linear(part: f64) -> f64 {
-    if part <= 0.04045 {
-        part / 12.92
-    } else {
-        ((part + 0.055) / 1.055).powf(2.4)
-    }
-}
-
-/// The color in OKLab, where distances are close to how different colors look.
-fn ok_lab(color: Rgb) -> Rgb {
-    let [red, green, blue] = color.map(linear);
-    let long = (0.412_221_470_8 * red + 0.536_332_536_3 * green + 0.051_445_994_6 * blue).cbrt();
-    let medium = (0.211_903_498_2 * red + 0.680_699_545_1 * green + 0.107_396_956_6 * blue).cbrt();
-    let short = (0.088_302_461_9 * red + 0.281_718_837_6 * green + 0.629_978_700_5 * blue).cbrt();
-    [
-        0.210_454_255_3 * long + 0.793_617_785 * medium - 0.004_072_046_8 * short,
-        1.977_998_495_1 * long - 2.428_592_205 * medium + 0.450_593_709_9 * short,
-        0.025_904_037_1 * long + 0.782_771_766_2 * medium - 0.808_675_766 * short,
-    ]
-}
-
-fn distance(one: Rgb, other: Rgb) -> f64 {
-    let squares = one
-        .iter()
-        .zip(other)
-        .map(|(one, other)| (one - other).powi(2));
-    squares.sum::<f64>().sqrt()
-}
-
-/// Black for one that isn't #RRGGBB.
-fn parse(color: &str) -> Rgb {
-    let digits = color.trim_start_matches('#');
-    [0, 2, 4].map(|start| {
-        let digits = digits.get(start..start + 2).unwrap_or("00");
-        f64::from(u8::from_str_radix(digits, 16).unwrap_or(0)) / 255.0
-    })
-}
-
-fn format(color: Rgb) -> String {
-    let [red, green, blue] = color.map(|part| (part * 255.0).round() as u8);
-    format!("#{red:02X}{green:02X}{blue:02X}")
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::colors::relative_luminance;
 
     #[test]
     fn emblem_is_a_shade_that_shows_on_its_ground() {
@@ -256,6 +232,27 @@ mod tests {
         assert!((3.0..3.7).contains(&reached), "{ground}: {reached}");
         let black = Ink::Color("#000000");
         assert!(!black.hardly_shows_on(&black.readable_ground("#101010")));
+    }
+
+    #[test]
+    fn icon_is_given_a_shade_of_its_own_color_or_of_its_ground() {
+        for (color, ground) in [
+            ("#2B88D8", "#0078D4"),
+            ("#FFFFFF", "#F5E9C8"),
+            ("#000000", "#101010"),
+        ] {
+            let fixed = Ink::Color(color).readable_color(ground);
+            assert!(
+                !Ink::Color(&fixed).hardly_shows_on(ground),
+                "{color} on {ground}: {fixed}"
+            );
+        }
+        let blue = parse(&Ink::Color("#2B88D8").readable_color("#0078D4"));
+        assert!(blue[2] > blue[0], "still a blue: {blue:?}");
+        assert_eq!(
+            Ink::Color("#FFFFFF").readable_color("#F5E9C8"),
+            emblem_shade("#F5E9C8")
+        );
     }
 
     #[test]

@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core"
 import { listen } from "@tauri-apps/api/event"
 import { getCurrentWebview } from "@tauri-apps/api/webview"
 import type { AppTheme } from "./bindings/AppTheme"
+import type { Backdrops } from "./bindings/Backdrops"
 import type { BrowseResult } from "./bindings/BrowseResult"
 import type { BuilderChange } from "./bindings/BuilderChange"
 import type { BuilderPlace } from "./bindings/BuilderPlace"
@@ -185,8 +186,11 @@ export const sortPaths = (paths: string[]) => invoke<IconFileSelection>("sort_pa
 /** The folder and icon files among what was copied. */
 export const readClipboard = () => invoke<IconFileSelection>("read_clipboard")
 
-/** The picture of an icon, or of the open folder's own, `size` pixels wide. */
-export const pictureAddress = (id: number, size: number) => `http://thumbnail.localhost/${id}/${size}`
+/** The picture of an icon, or of the open folder's own, `size` pixels wide. With a theme, on a plate if it would vanish in it. */
+export const pictureAddress = (id: number, size: number, theme?: "light" | "dark") =>
+  `http://thumbnail.localhost/${id}/${size}${theme ? `/${theme}` : ""}`
+/** What to show an icon on, for a box of its own. */
+export const loadBackdrops = (id: number) => invoke<Backdrops>("icon_backdrops", { id })
 
 /** A built-in icon's picture, in a color of six hexadecimal digits. */
 export const builtInPictureAddress = (id: string, style: BuiltInIconStyle, color: string, size: number) =>
@@ -216,10 +220,13 @@ export const editSavedIcon = (id: string) => invoke<BuilderView>("edit_saved_ico
 /** Opens a picker's icon in the folder's builder. Null when it can't be read, which the picker then says. */
 export const customizeIcon = (picker: number) => invoke<BuilderView | null>("customize_icon", { picker })
 
-/** Every preview's pixels, the largest first, for the look asked for. Empty when it changed or draws nothing. */
+/**
+ * Every preview's pixels, the largest first, then what to show that one on (`readBackdrops`), for the look asked for. Empty
+ * when it changed or draws nothing.
+ */
 export const drawPreviews = (place: BuilderPlace, look: number) =>
   invoke<ArrayBuffer>("draw_previews", { place, look })
-/** The large preview's pixels, as the builder is now. */
+/** The large preview's pixels, as the builder is now, then what to show it on. */
 export const drawQuickPreview = (place: BuilderPlace) => invoke<ArrayBuffer>("draw_quick_preview", { place })
 
 /** The built-in icons matching a search, the best first. */

@@ -1,4 +1,5 @@
-//! Serves the pictures of icons to the page, at `http://thumbnail.localhost/<id>/<size>`, and at
+//! Serves the pictures of icons to the page, at `http://thumbnail.localhost/<id>/<size>`, with `/light` or
+//! `/dark` after it for a small plate behind one that would vanish in that theme, and at
 //! `http://thumbnail.localhost/built-in/<id>/<style>/<color>/<size>` for the built-in icons.
 
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
@@ -6,24 +7,29 @@ use std::thread;
 
 use icon_picker_core::builder::BuiltInIconStyle;
 use icon_picker_core::icons::{
-    IconSource, IconSourceKind, SvgFile, SvgRendering, render_folder_icon, render_svg,
-    render_thumbnail,
+    Backdrops, IconSource, IconSourceError, IconSourceKind, SvgFile, SvgRendering, Theme,
+    render_folder_icon, render_on_plate, render_svg, render_thumbnail,
 };
 use tauri::http::{Response, StatusCode, Uri, header};
 use tauri::{AppHandle, Manager, UriSchemeResponder};
 
 use crate::builder::Builders;
 use crate::data::AppData;
+use crate::in_background;
 use crate::session::{Picture, Session};
 
 const MAXIMUM_SIZE: u32 = 512;
+
+/// The size an icon is drawn at to look at its edge.
+const BACKDROP_SAMPLE_SIZE: u32 = 128;
 
 /// Few enough to leave the window its share of the processor.
 const MAXIMUM_WORKERS: usize = 6;
 
 #[derive(Debug, Clone, PartialEq)]
 enum Subject {
-    Icon(u64),
+    /// With the theme it is shown in, for a plate where it needs one.
+    Icon(u64, Option<Theme>),
     BuiltIn {
         id: String,
         style: BuiltInIconStyle,
@@ -101,10 +107,14 @@ impl Pending {
 
 fn draw(app: &AppHandle, subject: &Subject, size: u32) -> Option<Vec<u8>> {
     match subject {
-        Subject::Icon(id) => match find_picture(app, *id)? {
-            Picture::Icon(source) => render_thumbnail(&source, size).ok(),
-            Picture::Folder(state) => render_folder_icon(&state, size).ok(),
-        },
+        Subject::Icon(id, theme) => {
+            let picture = find_picture(app, *id)?;
+            let render = |size| render(&picture, size);
+            match theme {
+                Some(theme) => render_on_plate(size, *theme, render).ok(),
+                None => render(size).ok(),
+            }
+        }
         Subject::BuiltIn { id, style, color } => {
             let svg = app.state::<AppData>().built_in_icons.read_svg(id, *style)?;
             let svg = SvgFile::parse(&svg)?.recolor(&format!("#{color}"));
@@ -114,6 +124,24 @@ fn draw(app: &AppHandle, subject: &Subject, size: u32) -> Option<Vec<u8>> {
             }
         }
     }
+}
+
+fn render(picture: &Picture, size: u32) -> Result<Vec<u8>, IconSourceError> {
+    match picture {
+        Picture::Icon(source) => render_thumbnail(source, size),
+        Picture::Folder(state) => render_folder_icon(state, size),
+    }
+}
+
+/// What to show an icon on, for a box of its own.
+#[tauri::command]
+pub async fn icon_backdrops(app: AppHandle, id: u64) -> Result<Backdrops, String> {
+    in_background(move || {
+        let picture = find_picture(&app, id);
+        let png = picture.and_then(|picture| render(&picture, BACKDROP_SAMPLE_SIZE).ok());
+        png.map(|png| Backdrops::of_png(&png)).unwrap_or_default()
+    })
+    .await
 }
 
 /// Looks for an icon in the open folder, the builders, My Icons and Patched Apps.
@@ -134,7 +162,15 @@ fn find_picture(app: &AppHandle, id: u64) -> Option<Picture> {
 fn parse_path(path: &str) -> Option<(Subject, u32)> {
     let parts: Vec<&str> = path.trim_start_matches('/').split('/').collect();
     let (subject, size) = match parts.as_slice() {
-        [id, size] => (Subject::Icon(id.parse().ok()?), size),
+        [id, size] => (Subject::Icon(id.parse().ok()?, None), size),
+        [id, size, theme] => {
+            let theme = match *theme {
+                "light" => Theme::Light,
+                "dark" => Theme::Dark,
+                _ => return None,
+            };
+            (Subject::Icon(id.parse().ok()?, Some(theme)), size)
+        }
         ["built-in", id, style, color, size] => {
             let is_color = color.len() == 6 && color.bytes().all(|byte| byte.is_ascii_hexdigit());
             let subject = Subject::BuiltIn {
@@ -174,10 +210,13 @@ fn to_response(picture: Option<Vec<u8>>) -> Response<Vec<u8>> {
 mod tests {
     use super::{Subject, parse_path};
     use icon_picker_core::builder::BuiltInIconStyle;
+    use icon_picker_core::icons::Theme;
 
     #[test]
     fn only_an_id_and_a_reasonable_size_are_accepted() {
-        assert_eq!(parse_path("/12/96"), Some((Subject::Icon(12), 96)));
+        assert_eq!(parse_path("/12/96"), Some((Subject::Icon(12, None), 96)));
+        let dark = Subject::Icon(12, Some(Theme::Dark));
+        assert_eq!(parse_path("/12/96/dark"), Some((dark, 96)));
         let built_in = Subject::BuiltIn {
             id: "folder_open".into(),
             style: BuiltInIconStyle::Filled,

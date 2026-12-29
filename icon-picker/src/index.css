@@ -26,6 +26,8 @@
   /* The same in both themes: they show how an icon reads on each. */
   --color-backdrop-light: #f3f3f3;
   --color-backdrop-dark: #202020;
+  /* Where an icon that is both light and dark shows. The three are also in core/src/icons/backdrop.rs, which picks one. */
+  --color-backdrop-gray: #808080;
 
   --color-signature: light-dark(#875400, #8f5c00);
   --color-signature-hover: light-dark(#6e4400, #9e6700);
@@ -73,6 +75,27 @@
 
 :root[data-theme="Dark"] {
   color-scheme: dark;
+}
+
+/* A box showing one icon: the theme's card, or what the icon's edge shows on. Each theme has its own, so a switch needs nothing. */
+.icon-box {
+  background-color: light-dark(var(--box-in-light, var(--color-card)), var(--box-in-dark, var(--color-card)));
+}
+
+.icon-box[data-in-light="opposite"] {
+  --box-in-light: var(--color-backdrop-dark);
+}
+
+.icon-box[data-in-dark="opposite"] {
+  --box-in-dark: var(--color-backdrop-light);
+}
+
+.icon-box[data-in-light="gray"] {
+  --box-in-light: var(--color-backdrop-gray);
+}
+
+.icon-box[data-in-dark="gray"] {
+  --box-in-dark: var(--color-backdrop-gray);
 }
 
 /* What's New covers the window under its title bar, and stays under a dialog, as every dialog of the app's own. */

@@ -352,6 +352,22 @@ fn new_icon_starts_on_a_background_it_shows_on() {
     let fixed = set(&mut builder, BuilderChange::FixBackground);
     assert!(!fixed.hardly_shows && fixed.background_color != "#F5E9C8");
 
+    // Or its icon is fixed instead, which only one in a single color can be.
+    let color = "#F5E9C8".to_owned();
+    assert!(set(&mut builder, BuilderChange::BackgroundColor { color }).can_fix_icon);
+    let fixed = set(&mut builder, BuilderChange::FixIcon);
+    assert!(fixed.is_recolored && !fixed.hardly_shows && !fixed.can_fix_icon);
+    assert_eq!(fixed.background_color, "#F5E9C8");
+    let pale = TWO_COLORS
+        .replace("#ff0000", "#ffffff")
+        .replace("#00ff00", "#fff8e0");
+    builder.take_file(GlyphFile::Glyph(glyph(folder.path(), "pale.svg", &pale)));
+    let several = view(&builder);
+    assert!(several.hardly_shows && !several.can_fix_icon);
+    let look = builder.look();
+    builder.change(BuilderChange::FixIcon);
+    assert_eq!(builder.look(), look);
+
     // Nothing is known of what is behind an icon without a background.
     let shape = IconShape::None;
     assert!(!set(&mut builder, BuilderChange::Shape { shape }).hardly_shows);
