@@ -3,7 +3,7 @@ import { resetDefaultStyle } from "./api"
 import { Button } from "./Button"
 import { Checkbox } from "./Checkbox"
 import { ColorButton } from "./ColorButton"
-import { BackgroundSettings, SizeSlider } from "./IconBuilder"
+import { BackgroundSettings, SizeSlider } from "./LookSettings"
 import { strings } from "./strings"
 import { useBuilder } from "./useBuilder"
 

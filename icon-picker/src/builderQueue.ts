@@ -23,6 +23,7 @@ const latestCounts: ReadonlySet<BuilderChange["type"]> = new Set<BuilderChange["
   "name",
   "iconColor",
   "backgroundColor",
+  "folderColor",
   "outlineColor",
   "iconSize",
   "fillZoom",

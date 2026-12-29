@@ -3,13 +3,13 @@
 use std::sync::Arc;
 
 use resvg::tiny_skia::{
-    BlendMode, Color, FillRule, FilterQuality, Mask, Paint, Path, PathBuilder, Pixmap, PixmapPaint,
-    Rect, Stroke, Transform,
+    BlendMode, Color, ColorU8, FillRule, FilterQuality, Mask, Paint, Path, PathBuilder, Pixmap,
+    PixmapPaint, Rect, Stroke, Transform,
 };
 
 use super::cache::{GlyphRenderCache, RenderedGlyph};
 use super::glyph::Glyph;
-use super::style::{IconShape, IconStyle, MAXIMUM_FILL_ZOOM};
+use super::style::{FOLDER_EMBLEM_CENTER, FOLDER_YELLOW, IconShape, IconStyle, MAXIMUM_FILL_ZOOM};
 use crate::icons::{ICON_SIZES, IcoImage, build_ico, render_standard_folder};
 use crate::progress::{Cancelled, TaskProgress};
 
@@ -19,8 +19,9 @@ const CORNER_RADIUS_RATIO: f32 = 0.22;
 /// Shapes keep a thin margin, like Windows' own icons, so neighboring icons don't touch.
 const SHAPE_MARGIN_RATIO: f32 = 0.04;
 
-/// Where the glyph's center sits on the folder: the middle of its front panel.
-const FOLDER_EMBLEM_CENTER_RATIO: f32 = 0.58;
+/// How a folder's darker and lighter parts are carried over to another color: by its shadows' strength and its highlights'.
+const FOLDER_SHADOW_POWER: f32 = 1.3;
+const FOLDER_HIGHLIGHT_STRENGTH: f32 = 1.6;
 
 /// The size a glyph covering its shape is first drawn at, to find where its visible part lies.
 const COVER_PROBE_SIZE: u32 = 256;
@@ -110,7 +111,11 @@ pub fn measure_content_aspect(
 fn compose(glyph: &DrawnGlyph, style: &IconStyle, size: u32, is_quick: bool) -> Option<Pixmap> {
     let bounds = shape_bounds(size)?;
     let mut icon = if style.shape == IconShape::Folder {
-        render_standard_folder(size).or_else(|| Pixmap::new(size, size))?
+        let mut folder = render_standard_folder(size).or_else(|| Pixmap::new(size, size))?;
+        if let Some(color) = style.folder_color.as_deref().and_then(parse_color) {
+            tint_folder(&mut folder, color);
+        }
+        folder
     } else {
         Pixmap::new(size, size)?
     };
@@ -135,6 +140,32 @@ fn compose(glyph: &DrawnGlyph, style: &IconStyle, size: u32, is_quick: bool) -> 
         draw_outline(&mut icon, style, bounds, size)?;
     }
     Some(icon)
+}
+
+/// Gives Windows' yellow folder another color, keeping its light and shade.
+fn tint_folder(folder: &mut Pixmap, color: Color) {
+    let brightness = |red: f32, green: f32, blue: f32| 0.3 * red + 0.59 * green + 0.11 * blue;
+    let yellow = parse_color(FOLDER_YELLOW).unwrap_or(Color::WHITE);
+    let front = brightness(yellow.red(), yellow.green(), yellow.blue());
+    let wanted = [color.red(), color.green(), color.blue()];
+    for pixel in folder.pixels_mut() {
+        if pixel.alpha() == 0 {
+            continue;
+        }
+        let old = pixel.demultiply();
+        let [red, green, blue] =
+            [old.red(), old.green(), old.blue()].map(|part| f32::from(part) / 255.0);
+        let light = brightness(red, green, blue) / front;
+        let [red, green, blue] = wanted.map(|part| {
+            let shaded = if light < 1.0 {
+                part * light.powf(FOLDER_SHADOW_POWER)
+            } else {
+                part + (1.0 - part) * ((light - 1.0) * FOLDER_HIGHLIGHT_STRENGTH).min(1.0)
+            };
+            (shaded * 255.0).round() as u8
+        });
+        *pixel = ColorU8::from_rgba(red, green, blue, old.alpha()).premultiply();
+    }
 }
 
 /// The glyph as drawn: recolored when it can take the style's color, and through the cache when there is one.
@@ -178,20 +209,25 @@ impl<'a> DrawnGlyph<'a> {
     }
 }
 
-/// Draws the glyph whole, centered, or on the folder's front.
+/// Draws the glyph whole, centered, or where it was put on the folder.
 fn draw_glyph(icon: &mut Pixmap, glyph: &DrawnGlyph, style: &IconStyle, size: u32) -> Option<()> {
     let glyph_size = round(f64::from(size) * style.clamped_scale()).max(1);
     let rendered = glyph.render(glyph_size.cast_unsigned())?;
     let room = size.cast_signed() - glyph_size;
-    let top = if style.shape == IconShape::Folder {
-        let center = f64::from(size as f32 * FOLDER_EMBLEM_CENTER_RATIO);
-        round(center - f64::from(glyph_size) / 2.0)
+    let (left, top) = if style.shape == IconShape::Folder {
+        let side = f64::from(size);
+        let place = style.clone().with_clamped_folder_offset();
+        let center = (FOLDER_EMBLEM_CENTER + place.folder_offset_y) * side;
+        (
+            room / 2 + round(place.folder_offset_x * side),
+            round(center - f64::from(glyph_size) / 2.0),
+        )
     } else {
-        room / 2
+        (room / 2, room / 2)
     };
     // At its own size, so no resampling happens.
     icon.draw_pixmap(
-        room / 2,
+        left.clamp(0, room),
         top.clamp(0, room),
         rendered.pixmap.as_ref(),
         &PixmapPaint::default(),

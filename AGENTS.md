@@ -68,6 +68,8 @@ title: AGENTS
 - `RowList.tsx` draws only the rows near the view, so a row that isn't on screen isn't in the document. `api.ts` sends select, tick and filter commands one after the other: quick key presses could otherwise arrive in the wrong order.
 - Each `IconBuilder` (`core/src/builder/icon_builder.rs`) lives in the app, not in the page: `builder.rs` holds one for My Icons and one for the open folder, besides the default look's. The page sends one change at a time (`builderQueue.ts`, which joins a drag's waiting ones) and gets the whole builder back.
 - The look new icons start with is `default_icon_style` in the settings, none until chosen. Settings changes it through a third `IconBuilder` (`BuilderPlace::Defaults`), which never has a glyph; `save_default_style` tells the other two.
+- `core/src/builder/readability.rs` decides whether a glyph shows on its background and picks the shades that make it. It looks at a small drawing of the glyph (`GlyphSource::tones`), made once as a file is read, away from the builder's lock.
+- A folder's color and the glyph's place on it are fields of their own in `IconStyle`, empty in icons saved before them, which so keep their look. The place is kept as it was dragged and only drawn within the icon, so a glyph made larger then smaller goes back where it was.
 - The builder's previews are raw pixels put on canvases. While the pointer drags or zooms, only the large one is drawn (`draw_quick_preview`); all are drawn again once it rests.
 - `TileList.tsx` draws every grid of icons, and only the rows near the view. The element that scrolls it must have `data-scroller`.
 - The UI isn't formatted with Prettier's defaults: two spaces, no semicolons, and lines up to 120 characters.

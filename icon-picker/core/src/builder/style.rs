@@ -3,11 +3,22 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use super::readability::{LEAST_CONTRAST, contrast_with_white, emblem_shade};
+
 pub const MINIMUM_SCALE: f64 = 0.4;
 pub const MAXIMUM_SCALE: f64 = 1.0;
 pub const MINIMUM_FILL_ZOOM: f64 = 1.0;
 pub const MAXIMUM_FILL_ZOOM: f64 = 3.0;
 pub const MAXIMUM_OUTLINE_THICKNESS: f64 = 0.1;
+
+/// A glyph can be a small badge on a folder.
+const MINIMUM_FOLDER_SCALE: f64 = 0.25;
+
+/// The front of Windows' own folder.
+pub const FOLDER_YELLOW: &str = "#FFD75E";
+
+/// How far down the folder the glyph's center sits until it is moved: the middle of its front panel.
+pub(super) const FOLDER_EMBLEM_CENTER: f64 = 0.58;
 
 /// What a built icon's glyph sits on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
@@ -18,7 +29,7 @@ pub enum IconShape {
     Square,
     Rounded,
     Circle,
-    /// Windows' own folder, with the glyph on its front as an emblem. The background color doesn't apply.
+    /// Windows' own folder, with the glyph on its front as an emblem. It has a color of its own.
     Folder,
 }
 
@@ -29,6 +40,14 @@ impl IconShape {
             Self::None => 1.0,
             Self::Folder => 0.55,
             Self::Square | Self::Rounded | Self::Circle => 0.6,
+        }
+    }
+
+    /// The smallest the glyph can be on it.
+    pub fn minimum_scale(self) -> f64 {
+        match self {
+            Self::Folder => MINIMUM_FOLDER_SCALE,
+            Self::None | Self::Square | Self::Rounded | Self::Circle => MINIMUM_SCALE,
         }
     }
 
@@ -46,7 +65,7 @@ pub struct IconStyle {
     pub icon_color: Option<String>,
     pub shape: IconShape,
     pub background_color: String,
-    /// How much of the icon the glyph fills, from `MINIMUM_SCALE` to `MAXIMUM_SCALE`.
+    /// How much of the icon the glyph fills, from the shape's `minimum_scale` to `MAXIMUM_SCALE`.
     pub icon_scale: f64,
     /// Whether the glyph covers the shape instead, clipped to it (cropped, centered, keeping its proportions).
     pub fill_shape: bool,
@@ -60,6 +79,13 @@ pub struct IconStyle {
     pub fill_offset_x: f64,
     /// The same, downward.
     pub fill_offset_y: f64,
+    /// The folder's color, or none for Windows' yellow.
+    pub folder_color: Option<String>,
+    /// How far the glyph is moved right from its place on the folder (left when negative), as a share of the icon's side. Drawn
+    /// within `with_clamped_folder_offset`.
+    pub folder_offset_x: f64,
+    /// The same, downward.
+    pub folder_offset_y: f64,
 }
 
 impl Default for IconStyle {
@@ -75,6 +101,9 @@ impl Default for IconStyle {
             outline_thickness: 0.0,
             fill_offset_x: 0.0,
             fill_offset_y: 0.0,
+            folder_color: None,
+            folder_offset_x: 0.0,
+            folder_offset_y: 0.0,
         }
     }
 }
@@ -108,28 +137,70 @@ impl IconStyle {
         }
     }
 
-    /// The color a one-color glyph gets when none was chosen: white, or black where white would hardly show.
-    pub fn automatic_icon_color(&self) -> &'static str {
-        const WHITE: &str = "#FFFFFF";
-        const BLACK: &str = "#000000";
-        /// The least the WCAG asks of shapes, which keeps white on Windows' blue.
-        const LEAST_CONTRAST: f64 = 3.0;
-        match self.shape {
-            IconShape::None => WHITE,
-            // Windows' folder is light yellow.
-            IconShape::Folder => BLACK,
+    /// The color a one-color glyph gets when none was chosen: white, or black where white would hardly show. On a folder, a
+    /// darker or lighter shade of it.
+    pub fn automatic_icon_color(&self) -> String {
+        let color = match self.shape {
+            IconShape::Folder => return emblem_shade(self.shown_folder_color()),
+            IconShape::None => "#FFFFFF",
             IconShape::Square | IconShape::Rounded | IconShape::Circle => {
-                let contrast = 1.05 / (relative_luminance(&self.background_color) + 0.05);
-                if contrast < LEAST_CONTRAST {
-                    BLACK
+                if contrast_with_white(&self.background_color) < LEAST_CONTRAST {
+                    "#000000"
                 } else {
-                    WHITE
+                    "#FFFFFF"
                 }
+            }
+        };
+        color.to_owned()
+    }
+
+    /// The folder's color, Windows' yellow unless another was chosen.
+    pub fn shown_folder_color(&self) -> &str {
+        self.folder_color.as_deref().unwrap_or(FOLDER_YELLOW)
+    }
+
+    /// The color behind the glyph, or none when it has no background.
+    pub fn ground_color(&self) -> Option<&str> {
+        match self.shape {
+            IconShape::None => None,
+            IconShape::Folder => Some(self.shown_folder_color()),
+            IconShape::Square | IconShape::Rounded | IconShape::Circle => {
+                Some(&self.background_color)
             }
         }
     }
 
-    /// The style without where its glyph was moved to, which only suits that glyph.
+    /// The style with another color behind the glyph.
+    pub fn with_ground_color(self, color: String) -> Self {
+        match self.shape {
+            IconShape::None => self,
+            IconShape::Folder => Self {
+                folder_color: Some(color),
+                ..self
+            },
+            IconShape::Square | IconShape::Rounded | IconShape::Circle => Self {
+                background_color: color,
+                ..self
+            },
+        }
+    }
+
+    /// The style with its place on the folder kept where the glyph stays whole within the icon. A larger glyph has less room,
+    /// so this only counts for its size now.
+    pub fn with_clamped_folder_offset(self) -> Self {
+        let half = self.clamped_scale() / 2.0;
+        let clamp =
+            |offset: f64, center: f64| (center + finite_or(offset, 0.0)).clamp(half, 1.0 - half);
+        Self {
+            folder_offset_x: clamp(self.folder_offset_x, 0.5) - 0.5,
+            folder_offset_y: clamp(self.folder_offset_y, FOLDER_EMBLEM_CENTER)
+                - FOLDER_EMBLEM_CENTER,
+            ..self
+        }
+    }
+
+    /// The style without where a glyph covering its shape was moved to, which only suits that glyph. A place on the folder suits
+    /// any.
     pub fn centered(self) -> Self {
         Self {
             fill_offset_x: 0.0,
@@ -147,6 +218,8 @@ impl IconStyle {
                 style.outline_thickness,
                 style.fill_offset_x,
                 style.fill_offset_y,
+                style.folder_offset_x,
+                style.folder_offset_y,
             ]
         };
         let pairs = numbers(self).into_iter().zip(numbers(other));
@@ -155,13 +228,14 @@ impl IconStyle {
             && self.background_color == other.background_color
             && self.fill_shape == other.fill_shape
             && self.outline_color == other.outline_color
+            && self.folder_color == other.folder_color
             && pairs
                 .into_iter()
                 .all(|(own, other)| (own - other).abs() < 1e-6)
     }
 
     pub fn clamped_scale(&self) -> f64 {
-        finite_or(self.icon_scale, 1.0).clamp(MINIMUM_SCALE, MAXIMUM_SCALE)
+        finite_or(self.icon_scale, 1.0).clamp(self.shape.minimum_scale(), MAXIMUM_SCALE)
     }
 
     pub fn clamped_fill_zoom(&self) -> f64 {
@@ -229,21 +303,6 @@ fn finite_or(value: f64, fallback: f64) -> f64 {
     if value.is_finite() { value } else { fallback }
 }
 
-/// How much light a color gives off, from 0 for black to 1 for white, as the WCAG defines it. Black for one that isn't #RRGGBB.
-fn relative_luminance(color: &str) -> f64 {
-    let digits = color.trim_start_matches('#');
-    let channel = |start: usize| {
-        let digits = digits.get(start..start + 2).unwrap_or("00");
-        let share = f64::from(u8::from_str_radix(digits, 16).unwrap_or(0)) / 255.0;
-        if share <= 0.04045 {
-            share / 12.92
-        } else {
-            ((share + 0.055) / 1.055).powf(2.4)
-        }
-    };
-    0.2126 * channel(0) + 0.7152 * channel(2) + 0.0722 * channel(4)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -272,7 +331,10 @@ mod tests {
         for light in ["#FFFFFF", "#FFB900", "#00FF00"] {
             assert_eq!(color(IconShape::Circle, light), "#000000", "{light}");
         }
-        assert_eq!(color(IconShape::Folder, "#000000"), "#000000");
+        assert_eq!(
+            color(IconShape::Folder, "#000000"),
+            emblem_shade(FOLDER_YELLOW)
+        );
         assert_eq!(color(IconShape::None, "#FFFFFF"), "#FFFFFF");
     }
 

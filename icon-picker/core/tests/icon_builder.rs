@@ -257,6 +257,107 @@ fn size_follows_the_shape_until_it_is_changed_by_hand() {
 }
 
 #[test]
+fn icon_on_a_folder_moves_and_its_place_is_part_of_the_default_look() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut builder = IconBuilder::default();
+    builder.take_built_in(built_in(folder.path(), "Star"));
+    assert!(!view(&builder).can_move);
+    let shape = IconShape::Folder;
+    assert!(set(&mut builder, BuilderChange::Shape { shape }).can_move);
+    builder.change(BuilderChange::IconSize { percent: 10.0 });
+    assert_eq!(view(&builder).icon_size, 25.0);
+
+    builder.change(BuilderChange::Pan { x: 0.1, y: 0.0 });
+    let moved = builder.current_style();
+    assert!((moved.folder_offset_x - 0.1 * 236.0 / 256.0).abs() < 1e-9);
+    // Past the edge, then back: the way back counts at once.
+    builder.change(BuilderChange::Pan { x: 9.0, y: 9.0 });
+    let corner = builder.current_style();
+    assert!((corner.folder_offset_x - 0.375).abs() < 1e-9, "{corner:?}");
+    assert!((corner.folder_offset_y - 0.295).abs() < 1e-9, "{corner:?}");
+
+    let default = builder.style_as_default();
+    assert_eq!(default.folder_offset_x, corner.folder_offset_x);
+    let mut next = IconBuilder::new(Some(default));
+    next.take_built_in(built_in(folder.path(), "Folder"));
+    assert_eq!(next.current_style().folder_offset_x, corner.folder_offset_x);
+
+    builder.change(BuilderChange::Center);
+    let centered = builder.current_style();
+    assert_eq!(
+        (centered.folder_offset_x, centered.folder_offset_y),
+        (0.0, 0.0)
+    );
+    let shape = IconShape::Circle;
+    assert_eq!(
+        set(&mut builder, BuilderChange::Shape { shape }).icon_size,
+        40.0
+    );
+}
+
+#[test]
+fn built_in_icon_follows_the_folders_color_until_one_is_chosen() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut builder = IconBuilder::default();
+    builder.take_built_in(built_in(folder.path(), "Star"));
+    let to = |shape| BuilderChange::Shape { shape };
+    let color = |color: &str| BuilderChange::FolderColor {
+        color: Some(color.into()),
+    };
+
+    let on_yellow = set(&mut builder, to(IconShape::Folder));
+    assert!(!on_yellow.is_folder_colored && !on_yellow.hardly_shows);
+    assert_ne!(on_yellow.icon_color, "#FFFFFF");
+    let on_blue = set(&mut builder, color("#3b8ee0"));
+    assert_eq!(on_blue.folder_color, "#3B8EE0");
+    assert_ne!(on_blue.icon_color, on_yellow.icon_color);
+    assert!(!on_blue.hardly_shows);
+    assert_eq!(used_colors(&builder.current_style())[0], "#3B8EE0");
+    assert_eq!(
+        set(&mut builder, to(IconShape::Rounded)).icon_color,
+        "#FFFFFF"
+    );
+
+    builder.change(to(IconShape::Folder));
+    builder.change(BuilderChange::IconColor {
+        color: "#C42B1C".into(),
+    });
+    assert_eq!(set(&mut builder, color("#107C10")).icon_color, "#C42B1C");
+    let back = set(&mut builder, BuilderChange::FolderColor { color: None });
+    assert!(!back.is_folder_colored);
+}
+
+#[test]
+fn new_icon_starts_on_a_background_it_shows_on() {
+    let folder = tempfile::tempdir().unwrap();
+    let white = ONE_COLOR.replace("#123456", "#ffffff");
+    let white = glyph(folder.path(), "white.svg", &white);
+    let on_white = IconStyle {
+        background_color: "#FFFFFF".into(),
+        ..yellow_circle()
+    };
+    let mut builder = IconBuilder::new(Some(on_white.clone()));
+    builder.take_file(GlyphFile::Glyph(white.clone()));
+    let started = view(&builder);
+    assert_ne!(started.background_color, "#FFFFFF");
+    assert!(!started.hardly_shows);
+    let customized = IconBuilder::customize(white.clone(), Some(on_white));
+    assert_eq!(view(&customized).background_color, started.background_color);
+
+    // One chosen by hand stays, until the fix is asked for.
+    let color = "#F5E9C8".to_owned();
+    let chosen = set(&mut builder, BuilderChange::BackgroundColor { color });
+    assert_eq!(chosen.background_color, "#F5E9C8");
+    assert!(chosen.hardly_shows);
+    let fixed = set(&mut builder, BuilderChange::FixBackground);
+    assert!(!fixed.hardly_shows && fixed.background_color != "#F5E9C8");
+
+    // Nothing is known of what is behind an icon without a background.
+    let shape = IconShape::None;
+    assert!(!set(&mut builder, BuilderChange::Shape { shape }).hardly_shows);
+}
+
+#[test]
 fn outline_moves_by_half_percents_within_its_range() {
     let folder = tempfile::tempdir().unwrap();
     let mut builder = IconBuilder::default();
@@ -311,7 +412,7 @@ fn filled_glyph_moves_and_zooms_without_leaving_a_gap() {
     let reset = set(&mut builder, BuilderChange::ResetSize);
     assert_eq!(reset.fill_zoom, 100.0);
     assert!(builder.current_style().fill_offset_y.abs() < 0.001);
-    builder.change(BuilderChange::CenterFill);
+    builder.change(BuilderChange::Center);
     assert_eq!(builder.current_style().fill_offset_x, 0.0);
 }
 

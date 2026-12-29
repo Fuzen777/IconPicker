@@ -37,7 +37,8 @@ type BuilderPreviewProps = {
   isWide: boolean
 }
 
-/** The icon as it is, large, then small on light and on dark. A glyph covering its shape is moved and zoomed right on it. */
+/** The icon as it is, large, then small on light and on dark. A glyph covering its shape or on a folder is
+ * moved and resized right on it. */
 export function BuilderPreview({ builder, view, isSmall, isWide }: BuilderPreviewProps) {
   const root = useRef<HTMLDivElement>(null)
   const large = useRef<HTMLDivElement>(null)
@@ -107,7 +108,7 @@ export function BuilderPreview({ builder, view, isSmall, isWide }: BuilderPrevie
     })
   })
 
-  const canMove = source !== null && isFilled
+  const canMove = source !== null && view.canMove
   const [dragged, setDragged] = useState<{ x: number; y: number } | null>(null)
   const move = (event: React.PointerEvent) => {
     if (dragged === null) return
@@ -123,6 +124,7 @@ export function BuilderPreview({ builder, view, isSmall, isWide }: BuilderPrevie
     setEndedDrags(endedDrags + 1)
   }
 
+  const hint = isFilled ? strings.builder.previewHint : strings.builder.folderPreviewHint
   const isDrawn = source !== null && drawn?.id === id
   const hiddenUntilDrawn = isDrawn ? "" : "invisible"
   const strip = (backdrop: string) => (
@@ -143,7 +145,7 @@ export function BuilderPreview({ builder, view, isSmall, isWide }: BuilderPrevie
         ref={large}
         role="img"
         aria-label={strings.builder.preview}
-        data-tooltip={canMove && dragged === null ? strings.builder.previewHint : undefined}
+        data-tooltip={canMove && dragged === null ? hint : undefined}
         className={`relative flex shrink-0 touch-none items-center justify-center rounded-lg border border-line bg-card ${isWide ? "row-span-2 w-32" : ""} ${isSmall ? "h-32" : "h-52"} ${canMove ? "cursor-move" : ""}`}
         onPointerDown={(event) => {
           if (!canMove || event.button !== 0) return
@@ -152,10 +154,10 @@ export function BuilderPreview({ builder, view, isSmall, isWide }: BuilderPrevie
         }}
         onPointerMove={move}
         onLostPointerCapture={endDrag}
-        onDoubleClick={() => canMove && change({ type: "centerFill" })}
+        onDoubleClick={() => canMove && change({ type: "center" })}
         onContextMenu={(event) => {
           event.preventDefault()
-          if (source !== null) change({ type: isFilled ? "centerFill" : "resetSize" })
+          if (source !== null) change({ type: isFilled ? "center" : "resetSize" })
         }}
       >
         <canvas

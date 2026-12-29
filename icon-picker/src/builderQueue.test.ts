@@ -55,7 +55,7 @@ test("a failed change reports its error and lets the next one through", async ()
     (view) => received.push(view.look),
   )
   const failed = queue.change({ type: "resetSize" })
-  const next = queue.change({ type: "centerFill" })
+  const next = queue.change({ type: "center" })
   await expect(failed).rejects.toThrow("no")
   await next
   expect(received).toEqual([7])

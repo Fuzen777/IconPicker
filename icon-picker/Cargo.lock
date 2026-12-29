@@ -1805,7 +1805,7 @@ dependencies = [
 
 [[package]]
 name = "icon-picker"
-version = "0.5.8"
+version = "0.5.9"
 dependencies = [
  "fuzen-launch",
  "icon-picker-core",
@@ -1823,7 +1823,7 @@ dependencies = [
 
 [[package]]
 name = "icon-picker-core"
-version = "0.5.8"
+version = "0.5.9"
 dependencies = [
  "base64 0.22.1",
  "encoding_rs",

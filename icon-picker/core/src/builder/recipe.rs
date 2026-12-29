@@ -43,6 +43,8 @@ mod tests {
                 outline_thickness: 0.05,
                 fill_offset_x: 0.25,
                 fill_offset_y: -0.1,
+                folder_color: Some("#3B8EE0".into()),
+                folder_offset_x: 0.2,
                 ..IconStyle::default()
             },
             created: Timestamp::now(),

@@ -14,12 +14,14 @@ use super::built_in::BuiltInLibrary;
 use super::cache::GlyphRenderCache;
 use super::composer::{
     BuiltIcon, build_icon, compose_icon, compose_quick_preview, measure_content_aspect,
+    shape_side_share,
 };
 use super::glyph::{Glyph, GlyphSource};
 use super::my_icons::SavedIcon;
+use super::readability::Ink;
 use super::style::{
     IconShape, IconStyle, MAXIMUM_FILL_ZOOM, MAXIMUM_OUTLINE_THICKNESS, MAXIMUM_SCALE,
-    MINIMUM_FILL_ZOOM, MINIMUM_SCALE, StartingLook,
+    MINIMUM_FILL_ZOOM, StartingLook,
 };
 use crate::icons::{IconSource, IconSourceKind};
 use crate::picker::{IconView, PickerIcon, next_id};
@@ -95,7 +97,11 @@ pub fn read_glyph_file(path: &Path) -> GlyphFile {
 /// Reads one icon, such as the one picked among an executable's.
 pub fn read_glyph(source: &IconSource) -> GlyphFile {
     match GlyphSource::from_file(source) {
-        Some(glyph) => GlyphFile::Glyph(glyph),
+        Some(glyph) => {
+            // Looked at here, away from the builder, since a large picture takes a moment.
+            glyph.tones();
+            GlyphFile::Glyph(glyph)
+        }
         None => GlyphFile::Problem(BuilderProblem::UnreadableFile {
             file: file_name(&source.path),
         }),
@@ -149,6 +155,12 @@ pub enum BuilderChange {
     BackgroundColor {
         color: String,
     },
+    /// None gives back Windows' yellow.
+    FolderColor {
+        color: Option<String>,
+    },
+    /// Gives the background the nearest shade the glyph shows on.
+    FixBackground,
     FillShape {
         is_on: bool,
     },
@@ -170,12 +182,13 @@ pub enum BuilderChange {
         x: f64,
         y: f64,
     },
-    /// Moves a glyph covering its shape, by shares of the shape's side.
+    /// Moves a glyph covering its shape or on a folder, by shares of the shape's side.
     Pan {
         x: f64,
         y: f64,
     },
-    CenterFill,
+    /// Puts a glyph that was moved back in its place.
+    Center,
     Outline {
         percent: f64,
     },
@@ -212,10 +225,18 @@ pub struct BuilderView {
     /// The shape has a color, an outline and can be covered by the glyph.
     pub uses_background_color: bool,
     pub background_color: String,
+    pub folder_color: String,
+    /// The folder isn't Windows' yellow.
+    pub is_folder_colored: bool,
+    /// The glyph can hardly be seen on its background.
+    pub hardly_shows: bool,
+    /// The glyph can be moved over the preview.
+    pub can_move: bool,
     pub is_fill_shape: bool,
     /// The glyph covers its shape, so it has a zoom instead of a size.
     pub is_filled: bool,
     pub icon_size: f64,
+    pub minimum_icon_size: f64,
     pub fill_zoom: f64,
     pub outline: f64,
     pub outline_color: String,
@@ -254,6 +275,8 @@ pub struct IconBuilder {
     is_recolored: bool,
     /// Kept while the glyph isn't recolored.
     icon_color: String,
+    /// A built-in icon's color that nobody chose, so it follows the folder's.
+    is_icon_color_automatic: bool,
     /// The rest of the look. `icon_color` stays empty here.
     style: IconStyle,
     /// Changed by hand, so another shape doesn't bring its natural size.
@@ -282,6 +305,7 @@ impl Default for IconBuilder {
             is_name_chosen: false,
             is_recolored: false,
             icon_color: FIRST_ICON_COLOR.to_owned(),
+            is_icon_color_automatic: false,
             style: IconStyle::default(),
             is_scale_chosen: false,
             content_aspect: None,
@@ -336,7 +360,7 @@ impl IconBuilder {
         let icon_color = if self.can_recolor() {
             let automatic = style.automatic_icon_color();
             let is_chosen =
-                |color: &String| default_color.as_ref() == Some(color) || color != automatic;
+                |color: &String| default_color.as_ref() == Some(color) || *color != automatic;
             style.icon_color.clone().filter(is_chosen)
         } else {
             default_color
@@ -352,8 +376,7 @@ impl IconBuilder {
         let Some(style) = self.default_style.clone() else {
             return IconStyle::starting(look);
         };
-        let automatic =
-            (look == StartingLook::BuiltIn).then(|| style.automatic_icon_color().into());
+        let automatic = (look == StartingLook::BuiltIn).then(|| style.automatic_icon_color());
         IconStyle {
             icon_color: style.icon_color.clone().or(automatic),
             ..style
@@ -387,6 +410,7 @@ impl IconBuilder {
         let mut builder = Self::new(default_style);
         let style = builder.starting_style(StartingLook::Customized);
         builder.load(Some(source), &style, None);
+        builder.start_readable();
         builder
     }
 
@@ -407,12 +431,16 @@ impl IconBuilder {
         self.module = None;
         match file {
             GlyphFile::Glyph(source) => {
-                let style = if self.source.is_none() && self.edited_icon.is_none() {
+                let is_new = self.source.is_none() && self.edited_icon.is_none();
+                let style = if is_new {
                     self.starting_style(StartingLook::File)
                 } else {
                     self.centered_style()
                 };
                 self.load(Some(source), &style, None);
+                if is_new {
+                    self.start_readable();
+                }
             }
             GlyphFile::Module { name, icons } => {
                 let icons = icons.into_iter().map(PickerIcon::new).collect();
@@ -432,19 +460,23 @@ impl IconBuilder {
             .source
             .as_ref()
             .is_some_and(|source| source.built_in.is_some());
-        let style = if had_built_in || has_chosen_look {
+        let keeps_look = had_built_in || has_chosen_look;
+        let style = if keeps_look {
             let style = self.centered_style();
             IconStyle {
                 icon_color: style
                     .icon_color
                     .clone()
-                    .or_else(|| Some(style.automatic_icon_color().into())),
+                    .or_else(|| Some(style.automatic_icon_color())),
                 ..style
             }
         } else {
             self.starting_style(StartingLook::BuiltIn)
         };
         self.load(Some(source), &style, None);
+        if !keeps_look {
+            self.start_readable();
+        }
     }
 
     /// Goes back from an executable's icons to the settings.
@@ -457,7 +489,41 @@ impl IconBuilder {
         icons.find(|icon| icon.id == id)
     }
 
-    /// The look with the glyph back in the middle.
+    /// Has a new icon start on a background it shows on.
+    fn start_readable(&mut self) {
+        if self.hardly_shows() {
+            self.fix_background();
+        }
+    }
+
+    /// The color behind the glyph and what the glyph is drawn with, where both can be seen.
+    fn ground_and_ink(&self) -> Option<(&str, Ink<'_>)> {
+        let source = self.source.as_ref()?;
+        let ground = self.style.ground_color()?;
+        if self.is_recolored && self.can_recolor() {
+            return Some((ground, Ink::Color(&self.icon_color)));
+        }
+        let tones = source.tones();
+        // One without holes that covers its shape leaves nothing of the background.
+        let is_covered = self.style.fills_shape() && tones.is_opaque();
+        (!is_covered).then_some((ground, Ink::Own(tones)))
+    }
+
+    fn hardly_shows(&self) -> bool {
+        self.ground_and_ink()
+            .is_some_and(|(ground, ink)| ink.hardly_shows_on(ground))
+    }
+
+    fn fix_background(&mut self) {
+        let fixed = self
+            .ground_and_ink()
+            .map(|(ground, ink)| ink.readable_ground(ground));
+        if let Some(color) = fixed {
+            self.style = self.style.clone().with_ground_color(color);
+        }
+    }
+
+    /// The look with a glyph covering its shape back in the middle.
     fn centered_style(&self) -> IconStyle {
         self.current_style().centered()
     }
@@ -472,12 +538,19 @@ impl IconBuilder {
         self.style = IconStyle {
             icon_color: None,
             background_color: readable_color(&style.background_color),
+            folder_color: style.folder_color.as_deref().and_then(parse_hex_color),
             icon_scale: style.clamped_scale(),
             fill_zoom: style.clamped_fill_zoom(),
             outline_color: readable_color(&style.outline_color),
             outline_thickness: style.clamped_outline_thickness(),
             ..style.clone()
         };
+        let is_built_in = source
+            .as_ref()
+            .is_some_and(|source| source.built_in.is_some());
+        self.is_icon_color_automatic = is_built_in
+            && self.is_recolored
+            && self.icon_color == self.style.automatic_icon_color();
         self.is_scale_chosen = (self.style.icon_scale - style.shape.default_scale()).abs() > 0.001;
         if let Some(name) = name {
             name.clone_into(&mut self.name);
@@ -537,17 +610,33 @@ impl IconBuilder {
                 self.is_name_chosen = true;
             }
             BuilderChange::Recolor { is_on } => self.is_recolored = is_on,
-            BuilderChange::IconColor { color } => set_color(&mut self.icon_color, &color),
+            BuilderChange::IconColor { color } => {
+                set_color(&mut self.icon_color, &color);
+                self.is_icon_color_automatic = false;
+            }
             BuilderChange::BackgroundColor { color } => {
                 set_color(&mut style.background_color, &color);
             }
             BuilderChange::OutlineColor { color } => set_color(&mut style.outline_color, &color),
             BuilderChange::Shape { shape } => {
+                let involves_folder = [style.shape, shape].contains(&IconShape::Folder);
                 style.shape = shape;
                 if !self.is_scale_chosen {
                     style.icon_scale = shape.default_scale();
                 }
+                style.icon_scale = style.clamped_scale();
+                if involves_folder {
+                    self.follow_folder_color();
+                }
             }
+            BuilderChange::FolderColor { color } => {
+                style.folder_color = match color {
+                    Some(color) => parse_hex_color(&color).or(style.folder_color.take()),
+                    None => None,
+                };
+                self.follow_folder_color();
+            }
+            BuilderChange::FixBackground => self.fix_background(),
             BuilderChange::FillShape { is_on } => style.fill_shape = is_on,
             BuilderChange::IconSize { percent } => self.set_icon_size(percent),
             BuilderChange::FillZoom { percent } => self.set_fill_zoom(percent),
@@ -580,8 +669,21 @@ impl IconBuilder {
                 style.fill_offset_y += y;
                 self.keep_fill_offset_inside();
             }
+            BuilderChange::Pan { x, y }
+                if style.shape == IconShape::Folder && x.is_finite() && y.is_finite() =>
+            {
+                let share = shape_side_share(PREVIEW_SIZES[0]);
+                // From where it is drawn, or a drag the other way would first have to make up for what was cut off.
+                let mut moved = style.clone().with_clamped_folder_offset();
+                moved.folder_offset_x += x * share;
+                moved.folder_offset_y += y * share;
+                *style = moved.with_clamped_folder_offset();
+            }
             BuilderChange::ZoomAt { .. } | BuilderChange::Pan { .. } => {}
-            BuilderChange::CenterFill => {
+            BuilderChange::Center if style.shape == IconShape::Folder => {
+                (style.folder_offset_x, style.folder_offset_y) = (0.0, 0.0);
+            }
+            BuilderChange::Center => {
                 (style.fill_offset_x, style.fill_offset_y) = (0.0, 0.0);
             }
             BuilderChange::Outline { percent } => set_outline(style, percent),
@@ -593,8 +695,15 @@ impl IconBuilder {
         }
     }
 
+    /// Gives a glyph whose color nobody chose the shade that goes with the folder, or the usual color off it.
+    fn follow_folder_color(&mut self) {
+        if self.is_icon_color_automatic {
+            self.icon_color = self.style.automatic_icon_color();
+        }
+    }
+
     fn set_icon_size(&mut self, percent: f64) {
-        let scale = in_range(percent, MINIMUM_SCALE, MAXIMUM_SCALE);
+        let scale = in_range(percent, self.style.shape.minimum_scale(), MAXIMUM_SCALE);
         if scale != self.style.icon_scale {
             self.style.icon_scale = scale;
             self.is_scale_chosen = true;
@@ -701,9 +810,14 @@ impl IconBuilder {
             shape: style.shape,
             uses_background_color: style.shape.uses_background_color(),
             background_color: style.background_color.clone(),
+            folder_color: style.shown_folder_color().to_owned(),
+            is_folder_colored: style.folder_color.is_some(),
+            hardly_shows: self.hardly_shows(),
+            can_move: style.fills_shape() || style.shape == IconShape::Folder,
             is_fill_shape: style.fill_shape,
             is_filled: style.fills_shape(),
             icon_size: to_percent(style.icon_scale),
+            minimum_icon_size: to_percent(style.shape.minimum_scale()),
             fill_zoom: to_percent(style.fill_zoom),
             outline: to_percent(style.outline_thickness),
             outline_color: style.outline_color.clone(),
@@ -727,7 +841,11 @@ pub fn used_colors(style: &IconStyle) -> Vec<String> {
     let background = style
         .shape
         .uses_background_color()
-        .then(|| style.background_color.clone());
+        .then(|| style.background_color.clone())
+        .or_else(|| {
+            let folder_color = style.folder_color.clone();
+            folder_color.filter(|_| style.shape == IconShape::Folder)
+        });
     let outline = style.has_outline().then(|| style.outline_color.clone());
     let colors = [background, style.icon_color.clone(), outline];
     colors.into_iter().flatten().collect()

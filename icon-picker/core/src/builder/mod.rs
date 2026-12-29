@@ -6,6 +6,7 @@ mod composer;
 mod glyph;
 mod icon_builder;
 mod my_icons;
+mod readability;
 mod recipe;
 mod style;
 
@@ -22,8 +23,9 @@ pub use icon_builder::{
     used_colors,
 };
 pub use my_icons::{MyIconsStore, SavedIcon, shows_own_folder_icon};
+pub use readability::GlyphTones;
 pub use recipe::IconRecipe;
 pub use style::{
-    IconShape, IconStyle, MAXIMUM_FILL_ZOOM, MAXIMUM_OUTLINE_THICKNESS, MAXIMUM_SCALE,
-    MINIMUM_FILL_ZOOM, MINIMUM_SCALE, StartingLook,
+    FOLDER_YELLOW, IconShape, IconStyle, MAXIMUM_FILL_ZOOM, MAXIMUM_OUTLINE_THICKNESS,
+    MAXIMUM_SCALE, MINIMUM_FILL_ZOOM, MINIMUM_SCALE, StartingLook,
 };

@@ -2,14 +2,14 @@ import { useRef, useState, type ReactNode } from "react"
 import { ArrowLeft, FolderSearch, Palette } from "lucide-react"
 import type { BuilderProblem } from "./bindings/BuilderProblem"
 import type { BuilderView } from "./bindings/BuilderView"
-import type { IconShape } from "./bindings/IconShape"
+import { BuilderDefaults } from "./BuilderDefaults"
 import { BuilderPreview } from "./BuilderPreview"
 import { Button } from "./Button"
 import { Checkbox } from "./Checkbox"
 import { ColorButton } from "./ColorButton"
 import { IconGrid } from "./IconGrid"
 import { IconList } from "./IconList"
-import { Slider } from "./Slider"
+import { BackgroundSettings, SizeSlider } from "./LookSettings"
 import { StatusMessage } from "./StatusMessage"
 import { strings } from "./strings"
 import { TextBox } from "./TextBox"
@@ -55,6 +55,13 @@ export function IconBuilder({ builder }: { builder: Builder }) {
             <Pane title={text.builtInIcons} onBack={builder.closeList}>
               <IconList onPickBuiltIn={(id, style) => void builder.pickBuiltIn(id, style)} />
             </Pane>
+          ) : builder.isDefaultLookOpen ? (
+            <Pane title={text.defaultLook} onBack={() => void builder.closeDefaultLook()}>
+              <div className="-m-1 min-h-0 flex-1 overflow-y-auto p-1 pr-3">
+                <p className="mb-3 text-fg-secondary">{text.defaultLookDescription}</p>
+                <BuilderDefaults />
+              </div>
+            </Pane>
           ) : (
             <BuilderSettings builder={builder} view={view} />
           )}
@@ -64,7 +71,7 @@ export function IconBuilder({ builder }: { builder: Builder }) {
   )
 }
 
-/** Icons to pick from, in place of the settings. */
+/** Something else in place of the settings: icons to pick from, or the default look. */
 function Pane({ title, onBack, children }: { title: string; onBack: () => void; children: ReactNode }) {
   return (
     <section aria-label={title} className="flex min-h-0 min-w-0 flex-1 flex-col gap-3">
@@ -138,123 +145,35 @@ function BuilderSettings({ builder, view }: { builder: Builder; view: BuilderVie
         </div>
       )}
 
-      <h2 className="mt-2 font-semibold">{text.background}</h2>
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+        <h2 className="font-semibold">{text.background}</h2>
+        <div className="flex flex-wrap gap-2">
+          <div className="flex" data-tooltip={text.setAsDefaultHint}>
+            <Button variant="secondary" disabled={view.isDefaultStyle} onClick={() => void builder.setAsDefault()}>
+              {text.setAsDefault}
+            </Button>
+          </div>
+          <Button variant="secondary" onClick={builder.openDefaultLook}>
+            {text.editDefaultLook}
+          </Button>
+        </div>
+      </div>
+      {view.hardlyShows && (
+        <StatusMessage tone="warning" lines={[text.hardlyShows]}>
+          <Button variant="secondary" onClick={() => change({ type: "fixBackground" })}>
+            {text.fixBackground}
+          </Button>
+        </StatusMessage>
+      )}
       <BackgroundSettings view={view} change={change} />
       <div className="mt-2 flex">
         <SizeSlider view={view} change={change} />
-      </div>
-      <div className="flex" data-tooltip={text.setAsDefaultHint}>
-        <Button variant="secondary" disabled={view.isDefaultStyle} onClick={() => void builder.setAsDefault()}>
-          {text.setAsDefault}
-        </Button>
       </div>
 
       <label className="flex flex-col gap-1">
         {text.name}
         <TextBox value={view.name} onChange={(name) => change({ type: "name", name })} />
       </label>
-    </div>
-  )
-}
-
-type StyleSettingsProps = { view: BuilderView; change: Builder["change"] }
-
-/** The shape behind the glyph, with its color, its outline and whether the glyph covers it. */
-export function BackgroundSettings({ view, change }: StyleSettingsProps) {
-  const { recentColors } = view
-  return (
-    <>
-      <ShapeChoice shape={view.shape} onChange={(shape) => change({ type: "shape", shape })} />
-      {view.usesBackgroundColor && (
-        <>
-          <ColorButton
-            label={text.backgroundColor}
-            color={view.backgroundColor}
-            recentColors={recentColors}
-            onChange={(color) => change({ type: "backgroundColor", color })}
-          />
-          <label className="flex h-8 w-fit items-center gap-2" data-tooltip={text.fillShapeHint}>
-            <Checkbox
-              checked={view.isFillShape}
-              onChange={(event) => change({ type: "fillShape", isOn: event.target.checked })}
-            />
-            {text.fillShape}
-          </label>
-          <div className="flex flex-wrap items-end gap-x-3 gap-y-2">
-            <Slider
-              label={text.outline}
-              value={view.outline}
-              minimum={0}
-              maximum={10}
-              step={0.5}
-              onChange={(percent) => change({ type: "outline", percent })}
-              onNudge={(steps) => change({ type: "nudgeOutline", steps })}
-              onReset={() => change({ type: "resetOutline" })}
-            />
-            {view.outline > 0 && (
-              <ColorButton
-                label={text.outlineColor}
-                color={view.outlineColor}
-                recentColors={recentColors}
-                onChange={(color) => change({ type: "outlineColor", color })}
-              />
-            )}
-          </div>
-        </>
-      )}
-    </>
-  )
-}
-
-/** How large the glyph is, or its zoom when it covers the shape. */
-export function SizeSlider({ view, change }: StyleSettingsProps) {
-  return (
-    <Slider
-      key={view.isFilled ? "zoom" : "size"}
-      label={view.isFilled ? text.zoom : text.iconSize}
-      value={view.isFilled ? view.fillZoom : view.iconSize}
-      minimum={view.isFilled ? 100 : 40}
-      maximum={view.isFilled ? 300 : 100}
-      step={1}
-      onChange={(percent) => change({ type: view.isFilled ? "fillZoom" : "iconSize", percent })}
-      onNudge={(steps) => change({ type: "nudgeSize", steps })}
-      onReset={() => change({ type: "resetSize" })}
-    />
-  )
-}
-
-/** Each shape drawn as it looks. */
-const shapes: { shape: IconShape; picture: ReactNode }[] = [
-  { shape: "None", picture: <span className="size-6 rounded border-2 border-dashed border-current" /> },
-  { shape: "Square", picture: <span className="size-6 bg-current" /> },
-  { shape: "Rounded", picture: <span className="size-6 rounded-md bg-current" /> },
-  { shape: "Circle", picture: <span className="size-6 rounded-full bg-current" /> },
-  {
-    shape: "Folder",
-    picture: (
-      <svg viewBox="0 0 26 22" aria-hidden className="w-6.5 fill-current">
-        <path d="M0 2C0 .9.9 0 2 0h7l3 3h12c1.1 0 2 .9 2 2v15c0 1.1-.9 2-2 2H2c-1.1 0-2-.9-2-2Z" />
-      </svg>
-    ),
-  },
-]
-
-function ShapeChoice({ shape, onChange }: { shape: IconShape; onChange: (shape: IconShape) => void }) {
-  return (
-    <div role="group" aria-label={text.shape} className="flex gap-2">
-      {shapes.map((option) => (
-        <button
-          key={option.shape}
-          type="button"
-          aria-label={text.shapes[option.shape]}
-          aria-pressed={option.shape === shape}
-          data-tooltip={text.shapes[option.shape]}
-          onClick={() => onChange(option.shape)}
-          className="flex size-11 items-center justify-center rounded-lg border border-line bg-card text-fg-secondary ring-accent outline-offset-1 hover:ring-2 focus-visible:outline-2 focus-visible:outline-signature-text aria-pressed:border-accent aria-pressed:bg-active aria-pressed:text-fg"
-        >
-          {option.picture}
-        </button>
-      ))}
     </div>
   )
 }

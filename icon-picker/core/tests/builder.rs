@@ -362,6 +362,55 @@ fn folder_is_windows_own_and_ignores_the_background_color() {
 }
 
 #[test]
+fn folder_takes_a_color_and_keeps_its_light_and_shade() {
+    let colored = |folder_color: Option<&str>| {
+        let style = IconStyle {
+            icon_color: Some(GREEN.into()),
+            icon_scale: 0.25,
+            folder_color: folder_color.map(Into::into),
+            ..style(IconShape::Folder)
+        };
+        compose(&vector(SQUARE), &style)
+    };
+    let (yellow, blue) = (colored(None), colored(Some("#3B8EE0")));
+
+    for (x, y) in [(40, 180), (200, 100)] {
+        let [red, _, blue_part, alpha] = pixel(&blue, x, y);
+        assert!(blue_part > red && alpha == 255, "at {x}, {y}");
+        assert!(pixel(&yellow, x, y)[0] > pixel(&yellow, x, y)[2]);
+    }
+    // The back, seen above the front, is darker than it.
+    let brightness = |color: [u8; 4]| color[..3].iter().map(|part| u32::from(*part)).sum::<u32>();
+    assert!(brightness(pixel(&blue, 40, 50)) < brightness(pixel(&blue, 40, 120)));
+    let outline =
+        |icon: &Pixmap| -> Vec<u8> { icon.pixels().iter().map(|pixel| pixel.alpha()).collect() };
+    assert_eq!(outline(&yellow), outline(&blue));
+}
+
+#[test]
+fn emblem_moves_on_the_folder_and_stays_whole() {
+    let at = |x: f64, y: f64| {
+        let style = IconStyle {
+            icon_color: Some(GREEN.into()),
+            icon_scale: 0.25,
+            folder_offset_x: x,
+            folder_offset_y: y,
+            ..style(IconShape::Folder)
+        };
+        let icon = compose(&vector(SQUARE), &style);
+        let places = (0..SIZE * SIZE)
+            .filter(|index| pixel(&icon, index % SIZE, index / SIZE) == GREEN_PIXEL);
+        let places: Vec<(u32, u32)> = places.map(|index| (index % SIZE, index / SIZE)).collect();
+        (*places.first().unwrap(), places.len())
+    };
+    let ((left, top), area) = at(0.0, 0.0);
+    let ((moved_left, moved_top), moved_area) = at(0.25, 0.125);
+    assert_eq!((moved_left - left, moved_top - top), (64, 32));
+    assert_eq!(moved_area, area);
+    assert_eq!(at(5.0, -5.0).1, area, "whole in the corner");
+}
+
+#[test]
 fn small_raster_icon_is_enlarged_smoothly() {
     let folder = tempfile::tempdir().unwrap();
     // 32 px, left half red and right half blue.

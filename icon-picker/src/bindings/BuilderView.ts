@@ -27,11 +27,23 @@ hasSeveralColors: boolean, isRecolored: boolean, iconColor: string, shape: IconS
 /**
  * The shape has a color, an outline and can be covered by the glyph.
  */
-usesBackgroundColor: boolean, backgroundColor: string, isFillShape: boolean, 
+usesBackgroundColor: boolean, backgroundColor: string, folderColor: string, 
+/**
+ * The folder isn't Windows' yellow.
+ */
+isFolderColored: boolean, 
+/**
+ * The glyph can hardly be seen on its background.
+ */
+hardlyShows: boolean, 
+/**
+ * The glyph can be moved over the preview.
+ */
+canMove: boolean, isFillShape: boolean, 
 /**
  * The glyph covers its shape, so it has a zoom instead of a size.
  */
-isFilled: boolean, iconSize: number, fillZoom: number, outline: number, outlineColor: string, 
+isFilled: boolean, iconSize: number, minimumIconSize: number, fillZoom: number, outline: number, outlineColor: string, 
 /**
  * New icons start with this very look, chosen as the default.
  */

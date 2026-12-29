@@ -15,6 +15,8 @@ function shownBy(change: BuilderChange): Partial<BuilderView> {
       return { iconColor: change.color }
     case "backgroundColor":
       return { backgroundColor: change.color }
+    case "folderColor":
+      return change.color === null ? {} : { folderColor: change.color }
     case "outlineColor":
       return { outlineColor: change.color }
     case "iconSize":
@@ -33,6 +35,8 @@ export function useBuilder(place: BuilderPlace) {
   const [view, setView] = useState<BuilderView | null>(null)
   /** The built-in icons show in place of the settings. */
   const [isListOpen, setIsListOpen] = useState(false)
+  /** So does the look new icons start with. */
+  const [isDefaultLookOpen, setIsDefaultLookOpen] = useState(false)
 
   const actions = useMemo(() => {
     const queue = createBuilderQueue((change) => api.changeBuilder(place, change), setView)
@@ -40,6 +44,7 @@ export function useBuilder(place: BuilderPlace) {
     const show = async (load: () => Promise<BuilderView | null>) => {
       await queue.run(load)
       setIsListOpen(false)
+      setIsDefaultLookOpen(false)
     }
     return {
       change: (change: BuilderChange) => {
@@ -60,10 +65,17 @@ export function useBuilder(place: BuilderPlace) {
       refresh: () => queue.run(() => api.loadBuilder(place)),
       openList: () => setIsListOpen(true),
       closeList: () => setIsListOpen(false),
+      openDefaultLook: () => setIsDefaultLookOpen(true),
+      /** An icon not started yet takes the look as it is now. */
+      closeDefaultLook: () =>
+        show(async () => {
+          const view = await api.loadBuilder(place)
+          return view.source === null && view.editedIcon === null ? api.startIcon(place) : view
+        }),
     }
   }, [place])
 
-  return { place, view, isListOpen, ...actions }
+  return { place, view, isListOpen, isDefaultLookOpen, ...actions }
 }
 
 export type Builder = ReturnType<typeof useBuilder>

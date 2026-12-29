@@ -228,6 +228,76 @@ class Checks:
         self.shoot("saved-light")
         print("looks: shape, colors, outline, wheel and right-click; the saved folder shows its own icon")
 
+    def folder_look(self) -> None:
+        """An icon moved on a colored folder, saved and opened again, and one that hardly shows. The default look from the builder."""
+        page = self.page
+        page.click("[aria-label='Windows Folder']")
+        view = self.wait_for_preview()
+        assert not view["isFolderColored"] and view["iconColor"] != "#FFFFFF" and not view["hardlyShows"], view
+        self.shoot("folder-yellow")
+        page.click("button >> text=Folder Color")
+        page.fill("[role=dialog] >> [aria-label='Hex Value']", "#3b8ee0")
+        page.keyboard.press("Escape")
+        self.set_slider("Icon Size", 30)
+        assert self.wait_for_preview()["folderColor"] == "#3B8EE0"
+        box = page.locator("canvas[width='256']").bounding_box()
+        x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+        page.evaluate(WATCH_DRAWINGS)
+        page.mouse.move(x, y)
+        page.mouse.down()
+        for step in range(1, 41):
+            page.mouse.move(x + step, y + step / 2)
+            page.wait_for_timeout(8)
+        assert len(page.evaluate("window.drawings")) > 5, "the preview didn't follow the pointer"
+        page.mouse.up()
+        self.wait_for_preview()
+        self.shoot("folder-moved-light")
+        page.emulate_media(color_scheme="dark")
+        self.shoot("folder-moved-dark")
+        page.emulate_media(color_scheme="light")
+        page.click("text=Save to My Icons")
+        recipe = self.icon_folders()["Star One"] / "recipe.json"
+        style = lambda: json.loads(recipe.read_text("utf-8-sig"))["Style"]
+        wait_until(lambda: style()["FolderColor"] == "#3B8EE0", "the folder to be saved")
+        assert style()["FolderOffsetX"] > 0.1 and style()["FolderOffsetY"] > 0.05, style()
+        page.locator("canvas[width='256']").dblclick()
+        page.click("button >> text=Back to Yellow")
+        assert not self.wait_for_preview()["isFolderColored"]
+
+        page.click("[aria-label='Rounded Square']")
+        page.click("button >> text=Icon Color")
+        page.click("[role=dialog] >> [aria-label='#FFFFFF']")
+        page.keyboard.press("Escape")
+        page.click("button >> text=Background Color")
+        page.fill("[role=dialog] >> [aria-label='Hex Value']", "#f5e9c8")
+        page.keyboard.press("Escape")
+        page.wait_for_selector("text=The icon hardly shows on this background.")
+        self.wait_for_preview()
+        self.shoot("hardly-shows")
+        page.click("text=Fix Background")
+        page.wait_for_selector("text=The icon hardly shows on this background.", state="detached")
+        assert self.wait_for_preview()["backgroundColor"] not in ("#F5E9C8", "#8764B8")
+        page.click("button >> text=Background Color")
+        page.fill("[role=dialog] >> [aria-label='Hex Value']", "#8764b8")
+        page.keyboard.press("Escape")
+
+        look = self.wait_for_preview()["look"]
+        page.click("text=Edit Default Look")
+        page.wait_for_selector("h2 >> text=Default Look")
+        self.shoot("default-look")
+        page.click("[data-builder] >> [aria-label=Circle]")
+        # The button says what is saved. The file itself can't be read while the app replaces it.
+        reset = page.get_by_role("button", name="Reset to Default")
+        wait_until(reset.is_enabled, "the default look")
+        reset.click()
+        wait_until(reset.is_disabled, "the app's own looks")
+        page.click("[data-builder] >> text=Back")
+        page.wait_for_selector("button >> text=Set as Default")
+        assert self.builder()["look"] == look, "the icon being built changed"
+        page.click("text=Save to My Icons")
+        wait_until(lambda: not self.builder()["isDirty"], "the icon to be saved")
+        print("folder: colored, its icon moved, saved and centered; a pale background warned about and fixed; the default look edited")
+
     def leaving(self) -> None:
         page = self.page
         page.click("[aria-label=Circle]")
@@ -479,6 +549,7 @@ def main() -> None:
                 checks.default_look()
                 checks.first_icon()
                 checks.looks()
+                checks.folder_look()
                 checks.leaving()
                 checks.saved_icons()
                 checks.files_in_the_builder()

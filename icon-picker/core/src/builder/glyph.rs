@@ -6,6 +6,7 @@ use std::sync::{Arc, OnceLock};
 use resvg::tiny_skia::Pixmap;
 
 use super::built_in::{BuiltInIcon, BuiltInIconStyle};
+use super::readability::GlyphTones;
 use crate::icons::{
     IconSource, IconSourceKind, SvgColors, SvgFile, SvgRendering, analyze_colors,
     extract_icon_file, has_visible_pixels, render_svg, render_to_fill,
@@ -100,9 +101,17 @@ pub struct GlyphSource {
     /// A name for the built icon, from the source.
     pub name: String,
     pub built_in: Option<(String, BuiltInIconStyle)>,
+    /// Its own colors, once looked at.
+    pub tones: OnceLock<Arc<GlyphTones>>,
 }
 
 impl GlyphSource {
+    /// Its own colors. The first call draws it, which takes a moment with a large picture.
+    pub fn tones(&self) -> &GlyphTones {
+        self.tones
+            .get_or_init(|| Arc::new(GlyphTones::measure(self.glyph.as_ref())))
+    }
+
     /// A built-in icon's glyph, or none when its SVG can't be read.
     pub fn from_built_in(icon: &BuiltInIcon, style: BuiltInIconStyle, svg: &[u8]) -> Option<Self> {
         Some(Self {
@@ -133,6 +142,7 @@ impl GlyphSource {
             file_extension,
             name,
             built_in: None,
+            tones: OnceLock::new(),
         })
     }
 
@@ -143,6 +153,7 @@ impl GlyphSource {
             file_extension: "svg".to_owned(),
             name,
             built_in: None,
+            tones: OnceLock::new(),
         }
     }
 }
