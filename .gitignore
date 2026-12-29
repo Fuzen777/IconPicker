@@ -8,3 +8,6 @@ artifacts/
 /icon-picker/dist/
 /icon-picker/target/
 /icon-picker/src-tauri/gen/
+
+# Koma tasks are kept in a private repository.
+/.tasks/
