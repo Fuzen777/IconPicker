@@ -53,7 +53,7 @@ fn copied_sizes(plan: IconWritePlan) -> Vec<u32> {
 
 #[test]
 fn link_setting_links_files_inside_the_folder() {
-    let root = tempfile::tempdir().unwrap();
+    let root = common::temporary_folder();
     let game = create_folder(root.path(), "Game");
     let exe = copy_icon_exe(&game, r"bin\Game.exe");
 
@@ -68,7 +68,7 @@ fn link_setting_links_files_inside_the_folder() {
 
 #[test]
 fn icon_is_copied_when_a_link_isnt_possible() {
-    let root = tempfile::tempdir().unwrap();
+    let root = common::temporary_folder();
     let game = create_folder(root.path(), "Game");
     let exe = copy_icon_exe(&game, "Game.exe");
     let picture = write_picture(&game, "cover.png", 64, 64);
@@ -97,7 +97,7 @@ fn icon_is_copied_when_a_link_isnt_possible() {
 
 #[test]
 fn only_links_through_a_version_folder_are_told() {
-    let root = tempfile::tempdir().unwrap();
+    let root = common::temporary_folder();
     let updater = create_folder(root.path(), "Updater");
     let versioned = source(&copy_icon_exe(&updater, r"app-1.2.3\Updater.exe"));
     let plain = source(&copy_icon_exe(&updater, "Updater.exe"));
@@ -114,7 +114,7 @@ fn only_links_through_a_version_folder_are_told() {
 
 #[test]
 fn files_that_give_no_icon_say_why() {
-    let root = tempfile::tempdir().unwrap();
+    let root = common::temporary_folder();
     let empty = r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"/>"#;
     for (name, content, expected) in [
         ("fake.exe", "x", IconSourceProblem::NoIcon),
@@ -132,7 +132,7 @@ fn files_that_give_no_icon_say_why() {
 
 #[test]
 fn picture_that_isnt_square_is_padded_and_not_cropped() {
-    let root = tempfile::tempdir().unwrap();
+    let root = common::temporary_folder();
     let cover = write_picture(root.path(), "cover.png", 300, 150);
 
     let icon = create_icon_file(&source(&cover)).unwrap();
@@ -149,7 +149,7 @@ fn picture_that_isnt_square_is_padded_and_not_cropped() {
 
 #[test]
 fn each_change_has_its_outcome() {
-    let root = tempfile::tempdir().unwrap();
+    let root = common::temporary_folder();
     let game = create_folder(root.path(), "Game");
     let empty = create_folder(root.path(), "Empty");
     let exe = copy_icon_exe(&game, "Game.exe");
@@ -173,7 +173,7 @@ fn each_change_has_its_outcome() {
 
 #[test]
 fn cancelling_stops_before_the_next_change() {
-    let root = tempfile::tempdir().unwrap();
+    let root = common::temporary_folder();
     let game = create_folder(root.path(), "Game");
     let exe = copy_icon_exe(&game, "Game.exe");
     let job = ApplyJob {
@@ -189,7 +189,7 @@ fn cancelling_stops_before_the_next_change() {
 
 #[test]
 fn shortcut_is_pointed_at_the_icon_its_folder_gets() {
-    let root = tempfile::tempdir().unwrap();
+    let root = common::temporary_folder();
     let library = create_folder(root.path(), r"SteamLibrary\common");
     let exe = copy_icon_exe(root.path(), r"Apps\Steam.exe");
     let shortcut = create_shortcut(root.path(), r"Games\Steam.lnk", &library, None);
@@ -213,7 +213,7 @@ fn shortcut_is_pointed_at_the_icon_its_folder_gets() {
 
 #[test]
 fn removing_through_a_shortcut_takes_off_only_the_folders_icon() {
-    let root = tempfile::tempdir().unwrap();
+    let root = common::temporary_folder();
     let library = create_folder(root.path(), r"SteamLibrary\common");
     let other = create_folder(root.path(), "Other");
     let exe = copy_icon_exe(root.path(), r"Apps\Steam.exe");
@@ -243,7 +243,7 @@ fn removing_through_a_shortcut_takes_off_only_the_folders_icon() {
 
 #[test]
 fn thumbnail_fits_within_its_size_and_isnt_enlarged() {
-    let root = tempfile::tempdir().unwrap();
+    let root = common::temporary_folder();
     let size = |path: &Path| {
         let thumbnail = render_thumbnail(&source(path), 96).unwrap();
         let thumbnail = image::load_from_memory(&thumbnail).unwrap();

@@ -38,7 +38,7 @@ fn choice(picker: &IconPicker) -> Option<String> {
 
 /// A game with three pictures, `Game.png` ranked first, and one more picture elsewhere.
 fn game() -> (tempfile::TempDir, PathBuf, PathBuf) {
-    let root = tempfile::tempdir().unwrap();
+    let root = common::temporary_folder();
     let game = create_folder(root.path(), "Game");
     for name in ["Game.png", "first.png", "second.png"] {
         write_picture(&game, name, 64, 64);
@@ -125,7 +125,7 @@ fn added_files_come_first_in_order_and_unusable_ones_are_named() {
 
 #[test]
 fn file_with_several_icons_shows_them_to_pick_from() {
-    let root = tempfile::tempdir().unwrap();
+    let root = common::temporary_folder();
     let game = create_folder(root.path(), "Game");
     write_picture(&game, "Game.png", 64, 64);
     let mut picker = searched_picker(&game);
@@ -174,7 +174,7 @@ fn browsing_a_file_with_one_icon_picks_it() {
 
 #[test]
 fn shortcuts_can_be_hidden_unless_picked_or_added() {
-    let root = tempfile::tempdir().unwrap();
+    let root = common::temporary_folder();
     let game = create_folder(root.path(), "Game");
     let app = copy_icon_exe(root.path(), r"Elsewhere\App.exe");
     create_shortcut(&game, "Game.lnk", &app, None);
@@ -215,7 +215,7 @@ fn shortcuts_can_be_hidden_unless_picked_or_added() {
 
 #[test]
 fn only_the_first_page_shows_until_all_are_asked_for() {
-    let root = tempfile::tempdir().unwrap();
+    let root = common::temporary_folder();
     let game = create_folder(root.path(), "Game");
     for number in 0..FIRST_PAGE_LENGTH + 5 {
         write_picture(&game, &format!("{number}.png"), 16, 16);

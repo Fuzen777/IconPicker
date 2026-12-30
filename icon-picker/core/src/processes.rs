@@ -79,6 +79,7 @@ pub fn terminate(id: u32, timeout: Duration) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use std::process::{Command, Stdio};
+    use std::time::Instant;
 
     use super::*;
 
@@ -94,6 +95,14 @@ mod tests {
         terminate(process.id(), Duration::from_secs(10)).unwrap();
 
         assert!(process.try_wait().unwrap().is_some());
-        assert!(!in_this_session("ping.exe").contains(&process.id()));
+        // Windows can list a process for a moment after it has ended.
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while in_this_session("ping.exe").contains(&process.id()) {
+            assert!(
+                Instant::now() < deadline,
+                "the ended process is still listed"
+            );
+            std::thread::sleep(Duration::from_millis(10));
+        }
     }
 }

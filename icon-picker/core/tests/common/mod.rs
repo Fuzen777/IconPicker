@@ -9,6 +9,7 @@ use std::process::Command;
 
 use icon_picker_core::icons::{IcoImage, build_ico};
 use image::{DynamicImage, ImageFormat, Rgba, RgbaImage};
+use tempfile::TempDir;
 use windows::Win32::System::Com::{
     CLSCTX_INPROC_SERVER, CoCreateInstance, CoIncrementMTAUsage, IPersistFile,
 };
@@ -17,6 +18,14 @@ use windows::core::{HSTRING, Interface};
 
 pub const READ_ONLY: u32 = 0x1;
 pub const HIDDEN_SYSTEM: u32 = 0x2 | 0x4;
+
+/// A temporary folder, deleted once dropped, whose path has no short names: Windows writes them out (`RUNNER~1` becomes
+/// `runneradmin`) in the paths it gives back, which tests compare with their own.
+pub fn temporary_folder() -> TempDir {
+    let parent = std::env::temp_dir().canonicalize().unwrap();
+    let parent = parent.to_str().unwrap();
+    tempfile::tempdir_in(parent.strip_prefix(r"\\?\").unwrap_or(parent)).unwrap()
+}
 
 /// An executable that holds icons and a signature of its own. Tests only ever change copies of it.
 pub fn icon_exe() -> PathBuf {

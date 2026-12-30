@@ -24,7 +24,7 @@ const ALL: RowFilters = RowFilters {
 /// Folders in every state: `App` with an exe, `Broken` whose icon file is gone, `Empty`, `Picture` with only a picture, and
 /// `Set` which has an icon.
 fn library() -> (tempfile::TempDir, PathBuf) {
-    let root = tempfile::tempdir().unwrap();
+    let root = common::temporary_folder();
     let library = create_folder(root.path(), "Library");
     copy_icon_exe(&library, r"App\App.exe");
     copy_icon_exe(&library, r"Broken\Broken.exe");
@@ -490,7 +490,7 @@ fn several_libraries_share_a_list() {
 
 #[test]
 fn link_into_a_version_folder_is_marked() {
-    let root = tempfile::tempdir().unwrap();
+    let root = common::temporary_folder();
     copy_icon_exe(root.path(), r"Updater\app-1.2.3\updater.exe");
     let mut batch = searched(root.path());
 

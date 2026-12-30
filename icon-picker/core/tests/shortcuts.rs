@@ -13,7 +13,7 @@ use icon_picker_core::shell::{ShortcutIcon, read_folder_target, read_shortcut_ic
 
 #[test]
 fn shortcut_with_its_own_icon_gives_that_icon() {
-    let root = tempfile::tempdir().unwrap();
+    let root = common::temporary_folder();
     let icon = write_file(root.path(), r"Icons\game.ico", icon_file([255, 0, 0]));
     let shortcut = create_shortcut(root.path(), "Game.lnk", &icon_exe(), Some((&icon, 0)));
 
@@ -26,7 +26,7 @@ fn shortcut_with_its_own_icon_gives_that_icon() {
 
 #[test]
 fn shortcut_to_an_executable_gives_its_first_icon() {
-    let root = tempfile::tempdir().unwrap();
+    let root = common::temporary_folder();
     let exe = copy_icon_exe(root.path(), r"Apps\Game.exe");
     let shortcut = create_shortcut(root.path(), "Game.lnk", &exe, None);
 
@@ -40,7 +40,7 @@ fn shortcut_to_an_executable_gives_its_first_icon() {
 #[test]
 fn shortcut_to_a_document_gives_nothing() {
     // Its icon is the file type's, which says nothing about the app.
-    let root = tempfile::tempdir().unwrap();
+    let root = common::temporary_folder();
     let document = write_file(root.path(), "readme.txt", "text");
     let shortcut = create_shortcut(root.path(), "Readme.lnk", &document, None);
     let fake = write_file(root.path(), "Fake.lnk", "not a shortcut");
@@ -52,7 +52,7 @@ fn shortcut_to_a_document_gives_nothing() {
 #[test]
 fn internet_shortcut_gives_its_icon_file() {
     // As Steam writes them: the icon is the game's .ico in Steam's folder.
-    let root = tempfile::tempdir().unwrap();
+    let root = common::temporary_folder();
     let icon = write_file(root.path(), r"Steam\games\5f3a.ico", icon_file([255, 0, 0]));
     let content = format!(
         "[{{000214A0-0000-0000-C000-000000000046}}]\r\nProp3=19,0\r\nIconIndex=7\r\n[InternetShortcut]\r\nIDList=\r\nIconIndex=2\r\nURL=steam://rungameid/1145360\r\nIconFile={}\r\n",
@@ -69,7 +69,7 @@ fn internet_shortcut_gives_its_icon_file() {
 
 #[test]
 fn internet_shortcut_without_a_local_icon_gives_nothing() {
-    let root = tempfile::tempdir().unwrap();
+    let root = common::temporary_folder();
     for icon in [
         "https://example.com/favicon.ico",
         r"C:\Nowhere\missing.ico",
@@ -83,7 +83,7 @@ fn internet_shortcut_without_a_local_icon_gives_nothing() {
 
 #[test]
 fn folder_target_is_only_for_shortcuts_to_existing_folders() {
-    let root = tempfile::tempdir().unwrap();
+    let root = common::temporary_folder();
     let library = create_folder(root.path(), r"Library\common");
     let drive = root.path().ancestors().last().unwrap();
     let gone = create_folder(root.path(), "Gone");
@@ -105,7 +105,7 @@ fn folder_target_is_only_for_shortcuts_to_existing_folders() {
 
 #[test]
 fn dropped_paths_are_sorted_into_a_folder_and_icon_files() {
-    let root = tempfile::tempdir().unwrap();
+    let root = common::temporary_folder();
     let games = create_folder(root.path(), "Games");
     let exe = copy_icon_exe(&games, "Game.exe");
     let picture = write_picture(&games, "cover.png", 16, 16);

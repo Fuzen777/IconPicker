@@ -48,7 +48,7 @@ fn relative_folders(rows: &[BatchRow], root: &Path) -> Vec<String> {
 }
 
 fn library() -> TempDir {
-    let root = tempfile::tempdir().unwrap();
+    let root = common::temporary_folder();
     for exe in [
         r"GameA\GameA.exe",
         r"Tools\Release\tool.exe",
@@ -98,7 +98,7 @@ fn direct_rows_are_the_subfolders_worth_searching() {
 
 #[test]
 fn direct_rows_list_shortcuts_to_folders_among_the_subfolders() {
-    let root = tempfile::tempdir().unwrap();
+    let root = common::temporary_folder();
     let games = create_folder(root.path(), "Games");
     create_folder(&games, "Bluecrates");
     create_folder(&games, "Zorva");
@@ -138,7 +138,7 @@ fn deep_rows_put_outer_folders_above_their_app() {
 
 #[test]
 fn repository_counts_in_a_deep_search_only_with_an_exe_at_its_top() {
-    let root = tempfile::tempdir().unwrap();
+    let root = common::temporary_folder();
     // A second app at the top, so the library itself doesn't become the outer folder of the only app.
     copy_icon_exe(root.path(), r"GameA\GameA.exe");
     copy_icon_exe(root.path(), r"Tools\IvyOak Arranger\ArrangeTilesUI.exe");
@@ -157,7 +157,7 @@ fn repository_counts_in_a_deep_search_only_with_an_exe_at_its_top() {
 
 #[test]
 fn deep_rows_walk_through_hidden_folders_without_listing_them() {
-    let root = tempfile::tempdir().unwrap();
+    let root = common::temporary_folder();
     copy_icon_exe(root.path(), r"AppData\Local\Programs\Tool\Tool.exe");
     copy_icon_exe(root.path(), r"AppData\Local\Programs\Other\Other.exe");
     copy_icon_exe(root.path(), r".cache\Helper.exe");
@@ -191,7 +191,7 @@ fn searches_count_their_steps_and_can_be_cancelled() {
 
 #[test]
 fn folder_candidates_are_found_and_ranked() {
-    let root = tempfile::tempdir().unwrap();
+    let root = common::temporary_folder();
     let halda = create_folder(root.path(), "Halda");
     for exe in ["Halda.exe", "unins000.exe", r"Tools\Editor.exe"] {
         copy_icon_exe(&halda, exe);
@@ -227,7 +227,7 @@ fn folder_candidates_are_found_and_ranked() {
 #[test]
 fn size_variants_of_one_icon_come_largest_first() {
     // The layout reported in kMapViewer: the unsuffixed copy is 32 px, the middle size.
-    let root = tempfile::tempdir().unwrap();
+    let root = common::temporary_folder();
     let folder = create_folder(root.path(), "kMapViewer");
     for (name, size) in [("", 32), ("16", 16), ("24", 24), ("48", 48), ("256", 256)] {
         let path = format!(r"Libraries\Native\kMapViewer{name}.bmp");
@@ -241,7 +241,7 @@ fn size_variants_of_one_icon_come_largest_first() {
 
 #[test]
 fn every_picture_format_is_read() {
-    let root = tempfile::tempdir().unwrap();
+    let root = common::temporary_folder();
     let folder = create_folder(root.path(), "Pictures");
     let extensions = ["bmp", "gif", "jpg", "png", "tif", "tiff", "webp"];
     for extension in extensions {
@@ -267,7 +267,7 @@ fn every_picture_format_is_read() {
 #[test]
 fn dll_is_searched_only_when_named_like_the_folder() {
     // Apps started through dotnet keep their icon in their main .dll (kMapViewer.dll).
-    let root = tempfile::tempdir().unwrap();
+    let root = common::temporary_folder();
     let game = create_folder(root.path(), "Game");
     for dll in ["Game.dll", "Other.dll", "Game64.dll"] {
         copy_icon_exe(&game, dll);
@@ -281,7 +281,7 @@ fn dll_is_searched_only_when_named_like_the_folder() {
 
 #[test]
 fn executables_give_their_product_name() {
-    let root = tempfile::tempdir().unwrap();
+    let root = common::temporary_folder();
     copy_icon_exe(root.path(), r"Tools\host.exe");
 
     let candidates = find(&root.path().join("Tools"));
@@ -292,7 +292,7 @@ fn executables_give_their_product_name() {
 
 #[test]
 fn inspecting_a_file_outside_the_folder_keeps_its_full_path() {
-    let root = tempfile::tempdir().unwrap();
+    let root = common::temporary_folder();
     let halda = create_folder(root.path(), "Halda");
     let outside = write_file(root.path(), r"Icons\halda.ico", icon_file([0, 0, 255]));
     let inside = write_file(&halda, r"art\halda.ico", icon_file([0, 0, 255]));
@@ -316,7 +316,7 @@ fn inspecting_a_file_outside_the_folder_keeps_its_full_path() {
 
 #[test]
 fn inspecting_a_shortcut_offers_the_icon_it_shows() {
-    let root = tempfile::tempdir().unwrap();
+    let root = common::temporary_folder();
     let halda = create_folder(root.path(), "Halda");
     let exe = copy_icon_exe(root.path(), r"Elsewhere\Game.exe");
     let shortcut = create_shortcut(root.path(), r"Desktop\Game.lnk", &exe, None);
@@ -337,7 +337,7 @@ fn write_internet_shortcut(folder: &Path, name: &str, icon: &Path) -> PathBuf {
 
 #[test]
 fn shortcut_is_a_candidate_named_after_it() {
-    let root = tempfile::tempdir().unwrap();
+    let root = common::temporary_folder();
     let halda = create_folder(root.path(), "Halda");
     let icon = write_file(root.path(), r"Steam\games\5f3a.ico", icon_file([255, 0, 0]));
     let shortcut = write_internet_shortcut(&halda, "Halda.url", &icon);
@@ -354,7 +354,7 @@ fn shortcut_is_a_candidate_named_after_it() {
 
 #[test]
 fn shortcuts_that_repeat_an_icon_are_left_out() {
-    let root = tempfile::tempdir().unwrap();
+    let root = common::temporary_folder();
     let game = create_folder(root.path(), "Game");
     let exe = copy_icon_exe(&game, r"bin\Game.exe");
     create_shortcut(&game, "Game.lnk", &exe, None);
@@ -372,7 +372,7 @@ fn shortcuts_that_repeat_an_icon_are_left_out() {
 
 #[test]
 fn shortcuts_to_helpers_are_left_out() {
-    let root = tempfile::tempdir().unwrap();
+    let root = common::temporary_folder();
     let game = create_folder(root.path(), "Game");
     let exe = copy_icon_exe(root.path(), r"Elsewhere\Game.exe");
     let uninstaller = copy_icon_exe(root.path(), r"Elsewhere\unins000.exe");
@@ -384,7 +384,7 @@ fn shortcuts_to_helpers_are_left_out() {
 
 #[test]
 fn square_svg_ranks_with_pictures_below_executables() {
-    let root = tempfile::tempdir().unwrap();
+    let root = common::temporary_folder();
     let game = create_folder(root.path(), "Game");
     copy_icon_exe(&game, "Game.exe");
     write_file(&game, "logo.svg", SQUARE_LOGO);
@@ -400,7 +400,7 @@ fn square_svg_ranks_with_pictures_below_executables() {
 
 #[test]
 fn svgs_that_draw_nothing_or_cant_be_read_are_left_out() {
-    let root = tempfile::tempdir().unwrap();
+    let root = common::temporary_folder();
     let folder = create_folder(root.path(), "Icons");
     let svg = |attributes: &str, content: &str| {
         format!(r#"<svg xmlns="http://www.w3.org/2000/svg" {attributes}>{content}</svg>"#)
@@ -434,7 +434,7 @@ fn svgs_that_draw_nothing_or_cant_be_read_are_left_out() {
 
 #[test]
 fn large_svgs_are_left_out() {
-    let root = tempfile::tempdir().unwrap();
+    let root = common::temporary_folder();
     let folder = create_folder(root.path(), "Art");
     let padding = " ".repeat(usize::try_from(MAXIMUM_SEARCHED_SVG_SIZE).unwrap());
     let poster = SQUARE_LOGO.replace("</svg>", &format!("{padding}</svg>"));
@@ -445,7 +445,7 @@ fn large_svgs_are_left_out() {
 
 #[test]
 fn only_the_best_of_many_svgs_are_opened() {
-    let root = tempfile::tempdir().unwrap();
+    let root = common::temporary_folder();
     let app = create_folder(root.path(), "App");
     for index in 0..OPENED_VECTOR_LIMIT + 20 {
         write_file(&app, &format!(r"ui\glyph{index:03}.svg"), SQUARE_LOGO);

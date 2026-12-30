@@ -20,7 +20,7 @@ struct Game {
 
 impl Game {
     fn new() -> Self {
-        let root = tempfile::tempdir().unwrap();
+        let root = common::temporary_folder();
         let folder = root.path().join("Game");
         fs::create_dir(&folder).unwrap();
         Self { root, folder }
@@ -201,7 +201,7 @@ fn older_icon_file_setting_reads_its_index_and_variables() {
 
 #[test]
 fn folder_past_the_old_path_limit_gets_its_icon() {
-    let root = tempfile::tempdir().unwrap();
+    let root = common::temporary_folder();
     let folder = root.path().join("a".repeat(120)).join("b".repeat(120));
     fs::create_dir_all(&folder).unwrap();
 

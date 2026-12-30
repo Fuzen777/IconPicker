@@ -47,7 +47,7 @@ fn remove(folder: impl Into<PathBuf>) -> IconChange {
 
 #[test]
 fn job_sets_and_removes_folder_icons() {
-    let jobs = tempfile::tempdir().unwrap();
+    let jobs = common::temporary_folder();
     let folder = jobs.path().join("Game");
     let exe = copy_icon_exe(&folder, "game.exe");
     let kind = || FolderIconState::read(&folder).unwrap().kind;
@@ -76,7 +76,7 @@ fn job_sets_and_removes_folder_icons() {
 
 #[test]
 fn job_touches_only_existing_folders_by_full_path() {
-    let jobs = tempfile::tempdir().unwrap();
+    let jobs = common::temporary_folder();
     let existing = create_folder(jobs.path(), "Existing");
 
     let outcomes = run(
@@ -103,7 +103,7 @@ fn job_touches_only_existing_folders_by_full_path() {
 
 #[test]
 fn job_changes_shortcuts_to_folders_only() {
-    let jobs = tempfile::tempdir().unwrap();
+    let jobs = common::temporary_folder();
     let library = create_folder(jobs.path(), r"SteamLibrary\common");
     let exe = copy_icon_exe(jobs.path(), r"Apps\Steam.exe");
     let to_folder = create_shortcut(jobs.path(), r"Games\Steam.lnk", &library, None);
@@ -120,7 +120,7 @@ fn job_changes_shortcuts_to_folders_only() {
 
 #[test]
 fn job_patches_only_an_existing_exe_by_full_path() {
-    let jobs = tempfile::tempdir().unwrap();
+    let jobs = common::temporary_folder();
     let icon = jobs.path().join("icon.ico");
     fs::write(&icon, icon_file([255, 0, 0])).unwrap();
     let patch = |exe: PathBuf, icon_file: PathBuf| -> ExeIconOutcome {
@@ -150,7 +150,7 @@ fn job_patches_only_an_existing_exe_by_full_path() {
 
 #[test]
 fn unreadable_job_changes_nothing() {
-    let jobs = tempfile::tempdir().unwrap();
+    let jobs = common::temporary_folder();
     let job = jobs.path().join("job.json");
     let content = r#"{"changeIcons":{"target":"copy","changes":[{"change":"formatDrive"}]}}"#;
     fs::write(&job, content).unwrap();
