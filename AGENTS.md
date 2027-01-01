@@ -37,7 +37,8 @@ title: AGENTS
 
 | Script | What it does |
 | --- | --- |
-| `Scripts\Check-App.cmd` | Checks formatting, lint and types, and runs the Rust and UI tests. Run it before every commit. |
+| `Scripts\Check-App.cmd` | Checks formatting, lint and types, and runs the Rust and UI tests. Run it before every commit. Passed or not, it then runs `Prune-Build.ps1` and keeps the checks' exit code. |
+| `Scripts\Prune-Build.ps1` | Deletes old builds of our own crates from the build folder (copied from Tsundoku's). `-WhatIf` only lists. The daily Cap Build Folders task runs it too. |
 | `Scripts\Package-App.ps1 -OutputFolder <folder>` | Makes the release's installer and portable zip, with a `.sha256` of each. Publishes nothing. Needs PowerShell 7. |
 | `Scripts\Icon Picker - Build-Portable.cmd` | Publishes the app to the portable copy in use on this PC, through the workspace's `Publish-Portable.ps1` |
 | `tests\Make-TestLibrary.ps1` | Builds the test library in `%TEMP%\IconPicker\test-library` (or `-Path`) |
