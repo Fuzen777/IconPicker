@@ -11,7 +11,7 @@ The choices marked *as previewed* were shown in the clickable preview of 2026-12
 
 | Declaration | Choice |
 | --- | --- |
-| Signature color | Folder Amber: Fill `#875400` in light and `#8f5c00` in dark, Text `#875400` in light and `#e0b062` in dark |
+| Signature color | Blue: Fill `#166ada` in light and `#1c6fdf` in dark, Text `#166ada` in light and `#82adec` in dark |
 | Density | Comfortable |
 | Icon set | Lucide |
 | Touch support | No |
@@ -34,13 +34,13 @@ Every color is a token in the UI's `@theme` block, written `light-dark(light, da
 
 | Role | Light | Dark | Usage |
 | --- | --- | --- | --- |
-| Signature Text | `#875400` | `#e0b062` | The focus ring, links, checkboxes and sliders, the folder icon in Home's drop zone |
-| Signature Text, hovered | `#6e4400` | `#e8c283` | Links |
-| Signature Fill | `#875400` | `#8f5c00` | Primary buttons |
-| Signature Fill, hovered | `#6e4400` | `#9e6700` | Primary buttons |
+| Signature Text | `#166ada` | `#82adec` | The focus ring, links, checkboxes and sliders, the folder icon in Home's drop zone |
+| Signature Text, hovered | `#1358b6` | `#99bcf1` | Links |
+| Signature Fill | `#166ada` | `#1c6fdf` | Primary buttons |
+| Signature Fill, hovered | `#1358b6` | `#207bf5` | Primary buttons |
 | On Signature | `#ffffff` | `#ffffff` | Text and icons on the fill |
 
-The signature is close to the amber of warnings. A warning therefore always carries its icon and its words, and never relies on color alone. The signature is never used for a status.
+The light values are slightly darker, so the signature stays readable as text on the light gray window. The app icon keeps its own folder colors, and only the ribbon of the Dev icon takes the signature. The signature is never used for a status, and a warning always carries its icon and its words.
 
 ### Neutrals
 

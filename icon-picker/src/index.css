@@ -29,9 +29,9 @@
   /* Where an icon that is both light and dark shows. The three are also in core/src/icons/backdrop.rs, which picks one. */
   --color-backdrop-gray: #808080;
 
-  --color-signature: light-dark(#875400, #8f5c00);
-  --color-signature-hover: light-dark(#6e4400, #9e6700);
-  --color-signature-text: light-dark(#875400, #e0b062);
+  --color-signature: light-dark(#166ada, #1c6fdf);
+  --color-signature-hover: light-dark(#1358b6, #207bf5);
+  --color-signature-text: light-dark(#166ada, #82adec);
   --color-on-signature: #ffffff;
 
   --color-danger: light-dark(#b3261e, #f87171);
